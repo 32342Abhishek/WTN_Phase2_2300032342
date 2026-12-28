@@ -1,14 +1,14 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useStore } from '../context/StoreContext.jsx';
-import { ProductCard, SkeletonGrid } from '../components/ui.jsx';
-import { categories, categoryEmoji, discountPct } from '../data/catalog.js';
+import { ProductCard, ProductImg, SkeletonGrid } from '../components/ui.jsx';
+import { discountPct } from '../data/catalog.js';
 
 const slides = [
-  { title: 'Big Saving Days are LIVE! 🎉', sub: 'Up to 70% off Electronics, Fashion & more', cta: 'Shop Electronics', to: '/products?cat=Electronics', cls: 'slide-1' },
-  { title: 'Fashion Fiesta 👗', sub: 'Trending styles starting at just ₹599', cta: 'Shop Fashion', to: '/products?cat=Fashion', cls: 'slide-2' },
-  { title: 'Home Makeover Sale 🏠', sub: 'Cookware, chairs & bedsheets up to 60% off', cta: 'Shop Home & Kitchen', to: '/products?cat=Home%20%26%20Kitchen', cls: 'slide-3' },
-  { title: 'Books Bestsellers 📚', sub: 'Atomic Habits & more — readers’ favourites', cta: 'Shop Books', to: '/products?cat=Books', cls: 'slide-4' },
+  { title: 'Big Saving Days are LIVE!', sub: 'Up to 70% off Electronics, Fashion & more', cta: 'Shop Electronics', to: '/products?cat=Electronics', cls: 'slide-1', cat: 'Electronics' },
+  { title: 'Fashion Fiesta', sub: 'Trending styles starting at just ₹599', cta: 'Shop Fashion', to: '/products?cat=Fashion', cls: 'slide-2', cat: 'Fashion' },
+  { title: 'Home Makeover Sale', sub: 'Cookware, chairs & bedsheets up to 60% off', cta: 'Shop Home & Kitchen', to: '/products?cat=Home%20%26%20Kitchen', cls: 'slide-3', cat: 'Home & Kitchen' },
+  { title: 'Books Bestsellers', sub: 'Atomic Habits & more — readers’ favourites', cta: 'Shop Books', to: '/products?cat=Books', cls: 'slide-4', cat: 'Books' },
 ];
 
 function useCountdown() {
@@ -35,7 +35,7 @@ function Rail({ title, icon, items, to }) {
 }
 
 export default function Home() {
-  const { products, loadingProducts, addDemoTrio } = useStore();
+  const { products, loadingProducts, addDemoTrio, categoriesList } = useStore();
   const [slide, setSlide] = useState(0);
   const countdown = useCountdown();
   const navigate = useNavigate();
@@ -59,16 +59,26 @@ export default function Home() {
           </div>
           <small>Case study: a customer buys 3 products, pays, and tracks delivery stages.</small>
         </div>
+        {(() => { const hp = products.find((x) => x.category === slides[slide].cat); return hp ? (
+          <Link to={`/product/${hp.id}`} className="hero-photo" key={`ph-${slide}`} aria-label={hp.name}>
+            <ProductImg p={hp} /><span>{hp.name}</span>
+          </Link>) : null; })()}
         <button className="hero-arrow right" onClick={() => setSlide((slide + 1) % slides.length)} aria-label="Next">›</button>
         <div className="hero-dots">{slides.map((_, i) => <button key={i} className={i === slide ? 'on' : ''} onClick={() => setSlide(i)} aria-label={`Slide ${i + 1}`} />)}</div>
       </section>
 
       <section className="cat-tiles">
-        {categories.map((c) => (
-          <Link key={c} to={`/products?cat=${encodeURIComponent(c)}`} className="cat-tile">
-            <span>{categoryEmoji[c]}</span><b>{c}</b><small>From ₹{Math.min(...products.filter((p) => p.category === c).map((p) => p.price), 499).toLocaleString('en-IN')}</small>
-          </Link>
-        ))}
+        {categoriesList.map((c) => {
+          const inCat = products.filter((p) => p.category === c.name);
+          const cover = inCat[0];
+          return (
+            <Link key={c.id} to={`/products?cat=${encodeURIComponent(c.name)}`} className="cat-tile">
+              {cover && <ProductImg p={cover} className="cat-photo" />}
+              <span className="cat-tile-label"><b>{c.name}</b>
+              <small>{inCat.length ? `From ₹${Math.min(...inCat.map((p) => p.price)).toLocaleString('en-IN')}` : 'Shop now'}</small></span>
+            </Link>
+          );
+        })}
       </section>
 
       <div className="features">
@@ -87,13 +97,21 @@ export default function Home() {
           </section>
 
           <div className="promo-row">
-            <Link to="/products?cat=Beauty" className="promo promo-a"><b>Beauty Bonanza 💄</b><span>Serums & lipsticks from ₹499</span></Link>
-            <Link to="/products?cat=Sports" className="promo promo-b"><b>Sports Store 🏏</b><span>Yoga, gym & cricket gear</span></Link>
-            <Link to="/products?q=SoundWave" className="promo promo-c"><b>SoundWave Audio 🎧</b><span>Earbuds & speakers up to 60% off</span></Link>
+            {[['Beauty', 'promo-a', 'Beauty Bonanza', 'Serums & lipsticks from ₹499', '/products?cat=Beauty'],
+              ['Sports', 'promo-b', 'Sports Store', 'Yoga, gym & cricket gear', '/products?cat=Sports'],
+              ['Electronics', 'promo-c', 'SoundWave Audio', 'Earbuds & speakers up to 60% off', '/products?q=SoundWave']].map(([cat, cls, title, sub, to]) => {
+              const cover = products.find((x) => x.category === cat);
+              return (
+                <Link key={cls} to={to} className={`promo ${cls}`}>
+                  {cover && <ProductImg p={cover} className="promo-photo" />}
+                  <span className="promo-text"><b>{title}</b><span>{sub}</span></span>
+                </Link>
+              );
+            })}
           </div>
 
-          <Rail title="Best of Electronics" icon="📱" items={electronics} to="/products?cat=Electronics" />
-          <Rail title="Fashion Trends" icon="👕" items={fashion} to="/products?cat=Fashion" />
+          <Rail title="Best of Electronics" icon="" items={electronics} to="/products?cat=Electronics" />
+          <Rail title="Fashion Trends" icon="" items={fashion} to="/products?cat=Fashion" />
           <Rail title="Top Rated by Customers" icon="⭐" items={topRated} to="/products?sort=rating" />
         </>
       )}

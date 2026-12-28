@@ -1,7 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { STAGES, stageLabel, useStore } from '../context/StoreContext.jsx';
-import { ProductCard } from '../components/ui.jsx';
+import { ProductCard, ProductImg } from '../components/ui.jsx';
+import OtpScreen from '../components/Otp.jsx';
 import { coupons, formatINR } from '../data/catalog.js';
 
 export function priceSummary(cartDetailed, couponCode) {
@@ -59,7 +60,7 @@ export function Cart() {
         <section className="panel">
           {cartDetailed.map(({ product: p, qty }) => (
             <article key={p.id} className="cart-item">
-              <Link to={`/product/${p.id}`}><img src={p.image} alt={p.name} /></Link>
+              <Link to={`/product/${p.id}`}><ProductImg p={p} /></Link>
               <div className="cart-item-info">
                 <Link to={`/product/${p.id}`}><b>{p.name}</b></Link>
                 <span className="muted">{p.brand} · {p.category}</span>
@@ -235,7 +236,7 @@ export function Orders() {
         <article key={o.id} className="order-card">
           <div className="order-head"><span>Order <b>{o.id}</b> · {new Date(o.placedAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</span>
             <span className={statusClass(o.status)}>{stageLabel(o.status)}</span></div>
-          <div className="order-items">{o.items.map((i) => <span key={i.id}><img src={i.image} alt="" />{i.name} × {i.qty}</span>)}</div>
+          <div className="order-items">{o.items.map((i) => <span key={i.id}><ProductImg src={i.image} id={i.id} />{i.name} × {i.qty}</span>)}</div>
           <div className="order-foot"><b>{formatINR(o.total)}</b><span className="muted">{o.payment}</span>
             <Link className="btn btn-small" to={`/orders/${o.id}`}>Track / Details →</Link></div>
         </article>
@@ -274,7 +275,7 @@ export function OrderDetail() {
           </div>
           <h2>Items</h2>
           {o.items.map((i) => (
-            <div key={i.id} className="cart-item"><img src={i.image} alt="" />
+            <div key={i.id} className="cart-item"><ProductImg src={i.image} id={i.id} />
               <div className="cart-item-info"><Link to={`/product/${i.id}`}><b>{i.name}</b></Link>
               <span className="muted">Qty {i.qty} · {formatINR(i.price)} each</span></div><b>{formatINR(i.price * i.qty)}</b></div>
           ))}
@@ -297,53 +298,174 @@ export function OrderDetail() {
 }
 
 export function Login() {
-  const { login } = useStore();
+  const { login, requestLoginOtp, resendOtp } = useStore();
   const navigate = useNavigate(); const location = useLocation();
+  const [tab, setTab] = useState('password'); // 'password' | 'otp'
   const [form, setForm] = useState({ email: '', password: '' });
+  const [showPw, setShowPw] = useState(false);
   const [error, setError] = useState(''); const [busy, setBusy] = useState(false);
+  const [needsVerify, setNeedsVerify] = useState(false);
+  const [otpStep, setOtpStep] = useState(null); // {email, purpose, demoOtp, offline}
+
+  const goAfterLogin = (u) => navigate(location.state?.from || (u.role === 'ADMIN' ? '/admin' : '/'));
+
   const submit = async (e) => {
-    e.preventDefault(); setBusy(true); setError('');
+    e.preventDefault(); setBusy(true); setError(''); setNeedsVerify(false);
     const r = await login(form.email, form.password);
     setBusy(false);
-    if (r.ok) navigate(location.state?.from || (r.user.role === 'ADMIN' ? '/admin' : '/'));
+    if (r.ok) goAfterLogin(r.user);
+    else { setError(r.error); setNeedsVerify(!!r.needsVerify); }
+  };
+
+  // Unverified account: resend a REGISTER OTP and jump into verification.
+  const verifyNow = async () => {
+    setBusy(true); setError('');
+    const r = await resendOtp({ email: form.email, purpose: 'REGISTER' });
+    setBusy(false);
+    if (r.ok) setOtpStep({ email: form.email.trim().toLowerCase(), purpose: 'REGISTER', demoOtp: r.demoOtp, offline: r.offline });
     else setError(r.error);
   };
-  const quick = (email, password) => setForm({ email, password });
+
+  const sendLoginOtp = async (e) => {
+    e.preventDefault(); setBusy(true); setError('');
+    const r = await requestLoginOtp(form.email);
+    setBusy(false);
+    if (r.ok) setOtpStep({ email: form.email.trim().toLowerCase(), purpose: 'LOGIN', demoOtp: r.demoOtp, offline: r.offline });
+    else setError(r.error);
+  };
+
+  const quick = (email, password) => { setTab('password'); setForm({ email, password }); setError(''); setNeedsVerify(false); };
+
+  if (otpStep) return (
+    <main className="page auth-page"><div className="auth-card">
+      <OtpScreen {...otpStep} onSuccess={goAfterLogin} onBack={() => setOtpStep(null)} />
+    </div></main>
+  );
+
   return (
-    <main className="page auth-page"><form className="auth-card" onSubmit={submit}>
+    <main className="page auth-page"><div className="auth-card">
       <h1>Login to ShopKart</h1><p className="muted">Get access to your orders, wishlist and recommendations.</p>
-      <label className="field">Email<input type="email" required value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} placeholder="you@example.com" /></label>
-      <label className="field">Password<input type="password" required value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} placeholder="••••••••" /></label>
-      {error && <p className="error-box">⚠️ {error}</p>}
-      <button className="btn btn-buy big full" disabled={busy}>{busy ? 'Logging in…' : 'Login'}</button>
+      <div className="auth-tabs" role="tablist">
+        <button type="button" role="tab" aria-selected={tab === 'password'} className={tab === 'password' ? 'on' : ''}
+          onClick={() => { setTab('password'); setError(''); }}>Password Login</button>
+        <button type="button" role="tab" aria-selected={tab === 'otp'} className={tab === 'otp' ? 'on' : ''}
+          onClick={() => { setTab('otp'); setError(''); }}>Login with OTP</button>
+      </div>
+      {tab === 'password' ? (
+        <form onSubmit={submit}>
+          <label className="field">Email<input type="email" required value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} placeholder="you@example.com" /></label>
+          <label className="field">Password
+            <span className="pw-wrap">
+              <input type={showPw ? 'text' : 'password'} required value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} placeholder="••••••••" />
+              <button type="button" className="pw-toggle" onClick={() => setShowPw((v) => !v)}>{showPw ? 'Hide' : 'Show'}</button>
+            </span></label>
+          {error && <p className="error-box">⚠️ {error}</p>}
+          {needsVerify && (
+            <button type="button" className="btn btn-yellow full" disabled={busy} onClick={verifyNow}>
+              {busy ? 'Sending OTP…' : '📩 Verify with OTP instead'}
+            </button>
+          )}
+          <button className="btn btn-buy big full" disabled={busy}>{busy ? 'Logging in…' : 'Login'}</button>
+        </form>
+      ) : (
+        <form onSubmit={sendLoginOtp}>
+          <label className="field">Email<input type="email" required value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} placeholder="you@example.com" /></label>
+          <p className="muted small">We will email you a 6-digit OTP. No password needed.</p>
+          {error && <p className="error-box">⚠️ {error}</p>}
+          <button className="btn btn-buy big full" disabled={busy}>{busy ? 'Sending OTP…' : 'Send OTP'}</button>
+        </form>
+      )}
       <div className="demo-box"><b>Demo accounts (click to fill):</b>
         <button type="button" onClick={() => quick('customer@shopkart.in', 'customer123')}>👤 Customer — customer@shopkart.in / customer123</button>
         <button type="button" onClick={() => quick('admin@shopkart.in', 'admin123')}>🛡️ Admin — admin@shopkart.in / admin123</button>
       </div>
       <p>New to ShopKart? <Link to="/register">Create an account</Link></p>
-    </form></main>
+    </div></main>
   );
 }
 
 export function Register() {
-  const { register } = useStore();
+  const { registerAccount } = useStore();
   const navigate = useNavigate();
-  const [form, setForm] = useState({ name: '', email: '', password: '' });
+  const [role, setRole] = useState('CUSTOMER');
+  const [form, setForm] = useState({ name: '', email: '', phone: '', password: '', confirm: '', adminCode: '' });
+  const [showPw, setShowPw] = useState(false);
   const [error, setError] = useState(''); const [busy, setBusy] = useState(false);
+  const [otpStep, setOtpStep] = useState(null);
+  const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
+
+  const validate = () => {
+    if (form.name.trim().length < 3) return 'Please enter your full name';
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) return 'Please enter a valid email address';
+    if (!/^\d{10}$/.test(form.phone)) return 'Phone number must be exactly 10 digits';
+    if (form.password.length < 6) return 'Password must be at least 6 characters';
+    if (form.password !== form.confirm) return 'Passwords do not match. Please re-enter.';
+    if (role === 'ADMIN' && !form.adminCode.trim()) return 'Please enter the Admin Secret Code';
+    return '';
+  };
+
   const submit = async (e) => {
     e.preventDefault();
-    if (form.password.length < 6) { setError('Password must be at least 6 characters'); return; }
-    setBusy(true); const r = await register(form.name, form.email, form.password); setBusy(false);
-    if (r.ok) navigate('/'); else setError(r.error);
+    const err = validate();
+    if (err) { setError(err); return; }
+    setBusy(true); setError('');
+    const r = await registerAccount({
+      name: form.name.trim(), email: form.email, phone: form.phone,
+      password: form.password, role, adminCode: form.adminCode.trim(),
+    });
+    setBusy(false);
+    if (r.ok) setOtpStep({ email: r.email, purpose: 'REGISTER', demoOtp: r.demoOtp, offline: r.offline });
+    else setError(r.error);
   };
+
+  if (otpStep) return (
+    <main className="page auth-page"><div className="auth-card">
+      <OtpScreen {...otpStep}
+        onSuccess={(u) => navigate(u.role === 'ADMIN' ? '/admin' : '/')}
+        onBack={() => setOtpStep(null)} />
+    </div></main>
+  );
+
+  const pwField = (label, key, placeholder) => (
+    <label className="field">{label}
+      <span className="pw-wrap">
+        <input type={showPw ? 'text' : 'password'} required value={form[key]} onChange={set(key)} placeholder={placeholder} />
+        <button type="button" className="pw-toggle" onClick={() => setShowPw((v) => !v)}>{showPw ? 'Hide' : 'Show'}</button>
+      </span></label>
+  );
+
   return (
-    <main className="page auth-page"><form className="auth-card" onSubmit={submit}>
-      <h1>Create your account</h1><p className="muted">Join ShopKart for faster checkout and order tracking.</p>
-      <label className="field">Full name<input required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></label>
-      <label className="field">Email<input type="email" required value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></label>
-      <label className="field">Password<input type="password" required value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} /></label>
+    <main className="page auth-page"><form className="auth-card auth-wide" onSubmit={submit}>
+      <h1>Create your account</h1>
+      <p className="muted">Choose how you want to join ShopKart. We will verify your email with an OTP.</p>
+      <div className="role-cards">
+        <button type="button" className={role === 'CUSTOMER' ? 'role-card on' : 'role-card'} onClick={() => setRole('CUSTOMER')}>
+          <span className="role-icon">🛒</span><b>Register as Customer</b>
+          <small>Browse, order, pay &amp; track delivery</small>
+        </button>
+        <button type="button" className={role === 'ADMIN' ? 'role-card on' : 'role-card'} onClick={() => setRole('ADMIN')}>
+          <span className="role-icon">🛡️</span><b>Register as Admin</b>
+          <small>Full control: products, orders, users &amp; more</small>
+        </button>
+      </div>
+      <label className="field">Full name<input required value={form.name} onChange={set('name')} placeholder="e.g. Abhishek Kumar" /></label>
+      <label className="field">Email<input type="email" required value={form.email} onChange={set('email')} placeholder="you@example.com" /></label>
+      <label className="field">Phone (10 digits)
+        <input required value={form.phone} inputMode="numeric" maxLength={10} placeholder="9876543210"
+          onChange={(e) => setForm({ ...form, phone: e.target.value.replace(/\D/g, '').slice(0, 10) })} /></label>
+      {pwField('Password', 'password', 'At least 6 characters')}
+      {pwField('Confirm password', 'confirm', 'Re-enter your password')}
+      {form.confirm && form.password !== form.confirm && <p className="field-hint danger">Passwords do not match</p>}
+      {role === 'ADMIN' && (
+        <label className="field">Admin Secret Code
+          <input required value={form.adminCode} onChange={set('adminCode')} placeholder="Enter the secret code" autoComplete="off" />
+          <small className="field-hint">Ask the store owner for the admin code (demo code is in the project README)</small>
+        </label>
+      )}
       {error && <p className="error-box">⚠️ {error}</p>}
-      <button className="btn btn-buy big full" disabled={busy}>{busy ? 'Creating…' : 'Register'}</button>
+      <button className="btn btn-buy big full" disabled={busy}>
+        {busy ? 'Sending OTP…' : `Register as ${role === 'ADMIN' ? 'Admin' : 'Customer'} & Send OTP`}
+      </button>
       <p>Already have an account? <Link to="/login">Login</Link></p>
     </form></main>
   );
@@ -359,7 +481,7 @@ export function Profile() {
       <div className="two-col">
         <section className="panel profile-card">
           <div className="avatar">{user.name.charAt(0).toUpperCase()}</div>
-          <h2>{user.name}</h2><p className="muted">{user.email}</p>
+          <h2>{user.name}</h2><p className="muted">{user.email}{user.phone ? ` · 📞 ${user.phone}` : ''}</p>
           <span className="chip">{user.role}</span>
           <div className="row-center"><Link className="btn btn-small" to="/orders">📦 Orders ({myOrders.length})</Link>
           <Link className="btn btn-small" to="/wishlist">❤️ Wishlist ({wishlist.length})</Link>

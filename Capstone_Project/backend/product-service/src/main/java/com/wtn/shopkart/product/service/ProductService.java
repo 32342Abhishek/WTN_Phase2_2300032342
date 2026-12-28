@@ -102,6 +102,46 @@ public class ProductService {
         return categoryRepository.save(new Category(request.name(), request.description(), request.imageUrl()));
     }
 
+    public Category updateCategory(Long id, CategoryRequest request) {
+        Category category = categoryRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Category not found: " + id));
+        String newName = request.name().trim();
+        if (!newName.equalsIgnoreCase(category.getName())
+                && categoryRepository.existsByName(newName)) {
+            throw new IllegalArgumentException("Category already exists: " + newName);
+        }
+        String oldName = category.getName();
+        category.setName(newName);
+        // Only overwrite the optional fields when the client actually sends
+        // them, so a plain {"name": "..."} rename keeps the rest intact.
+        if (request.description() != null) {
+            category.setDescription(request.description());
+        }
+        if (request.imageUrl() != null) {
+            category.setImageUrl(request.imageUrl());
+        }
+        Category saved = categoryRepository.save(category);
+        // Products store the category as a plain name, so follow the rename
+        // or those products would disappear from category filtering.
+        if (!newName.equals(oldName)) {
+            List<Product> productsInCategory = productRepository.findByCategoryIgnoreCase(oldName);
+            productsInCategory.forEach(product -> product.setCategory(newName));
+            productRepository.saveAll(productsInCategory);
+        }
+        return saved;
+    }
+
+    public void deleteCategory(Long id) {
+        Category category = categoryRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Category not found: " + id));
+        if (productRepository.existsByCategoryIgnoreCase(category.getName())) {
+            throw new IllegalArgumentException(
+                    "Cannot delete category '" + category.getName()
+                            + "' because products are using it. Move or delete those products first.");
+        }
+        categoryRepository.delete(category);
+    }
+
     public List<Review> getReviews(Long productId) {
         getById(productId);
         return reviewRepository.findByProductIdOrderByCreatedAtDesc(productId);
@@ -111,5 +151,16 @@ public class ProductService {
         getById(productId);
         return reviewRepository.save(new Review(productId, request.userName(),
                 request.rating(), request.title(), request.comment()));
+    }
+
+    /** All reviews across every product, newest first (admin moderation). */
+    public List<Review> getAllReviews() {
+        return reviewRepository.findAllByOrderByCreatedAtDesc();
+    }
+
+    public void deleteReview(Long id) {
+        Review review = reviewRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Review not found: " + id));
+        reviewRepository.delete(review);
     }
 }

@@ -1,5 +1,46 @@
 // Bundled catalog — used when the backend API is unreachable (Offline demo mode).
 // When GET /api/products succeeds, API products replace this list.
+// Real product photographs (Pexels CDN; credits in documentation/image-credits.md).
+// Local /products/p<id>.svg files remain only as an <img> onError fallback.
+export const productImages = {
+  1: 'https://images.pexels.com/photos/6753219/pexels-photo-6753219.jpeg?auto=compress&cs=tinysrgb&w=800',
+  2: 'https://images.pexels.com/photos/6372819/pexels-photo-6372819.jpeg?auto=compress&cs=tinysrgb&w=800',
+  3: 'https://images.pexels.com/photos/3585795/pexels-photo-3585795.jpeg?auto=compress&cs=tinysrgb&w=800',
+  4: 'https://images.pexels.com/photos/7031884/pexels-photo-7031884.jpeg?auto=compress&cs=tinysrgb&w=800',
+  5: 'https://images.pexels.com/photos/11700618/pexels-photo-11700618.jpeg?auto=compress&cs=tinysrgb&w=800',
+  6: 'https://images.pexels.com/photos/8015312/pexels-photo-8015312.jpeg?auto=compress&cs=tinysrgb&w=800',
+  7: 'https://images.pexels.com/photos/1456737/pexels-photo-1456737.jpeg?auto=compress&cs=tinysrgb&w=800',
+  8: 'https://images.pexels.com/photos/7588851/pexels-photo-7588851.jpeg?auto=compress&cs=tinysrgb&w=800',
+  9: 'https://images.pexels.com/photos/915917/pexels-photo-915917.jpeg?auto=compress&cs=tinysrgb&w=800',
+  10: 'https://images.pexels.com/photos/4509047/pexels-photo-4509047.jpeg?auto=compress&cs=tinysrgb&w=800',
+  11: 'https://bydash.com/cdn/shop/products/DMAF360RD_Hero_2.jpg?v=1673370296&width=1946',
+  12: 'https://images.pexels.com/photos/8251914/pexels-photo-8251914.jpeg?auto=compress&cs=tinysrgb&w=800',
+  13: 'https://images.pexels.com/photos/5824550/pexels-photo-5824550.jpeg?auto=compress&cs=tinysrgb&w=800',
+  14: 'https://images.pexels.com/photos/7321710/pexels-photo-7321710.jpeg?auto=compress&cs=tinysrgb&w=800',
+  15: 'https://images.pexels.com/photos/7810564/pexels-photo-7810564.jpeg?auto=compress&cs=tinysrgb&w=800',
+  16: 'https://images.pexels.com/photos/7755521/pexels-photo-7755521.jpeg?auto=compress&cs=tinysrgb&w=800',
+  17: 'https://images.pexels.com/photos/8437015/pexels-photo-8437015.jpeg?auto=compress&cs=tinysrgb&w=800',
+  18: 'https://images.pexels.com/photos/1587202/pexels-photo-1587202.jpeg?auto=compress&cs=tinysrgb&w=800',
+  19: 'https://images.pexels.com/photos/4747326/pexels-photo-4747326.jpeg?auto=compress&cs=tinysrgb&w=800',
+  20: 'https://images.pexels.com/photos/23833967/pexels-photo-23833967.jpeg?auto=compress&cs=tinysrgb&w=800',
+  21: 'https://images.pexels.com/photos/5632401/pexels-photo-5632401.jpeg?auto=compress&cs=tinysrgb&w=800',
+  22: 'https://images.pexels.com/photos/34241799/pexels-photo-34241799/free-photo-of-portable-bluetooth-speaker-against-yellow-background.jpeg?auto=compress&cs=tinysrgb&w=800',
+  23: 'https://images.pexels.com/photos/6802632/pexels-photo-6802632.jpeg?auto=compress&cs=tinysrgb&w=800',
+  24: 'https://images.pexels.com/photos/6770027/pexels-photo-6770027.jpeg?auto=compress&cs=tinysrgb&w=800',
+};
+export const categoryImages = {
+  'Electronics': 'https://images.pexels.com/photos/16387546/pexels-photo-16387546/free-photo-of-camera-iphone-rellotge-de-polsera-auriculars.jpeg?auto=compress&cs=tinysrgb&w=800',
+  'Fashion': 'https://images.pexels.com/photos/11435536/pexels-photo-11435536.jpeg?auto=compress&cs=tinysrgb&w=800',
+  'Home & Kitchen': 'https://images.pexels.com/photos/6933769/pexels-photo-6933769.jpeg?auto=compress&cs=tinysrgb&w=800',
+  'Beauty': 'https://images.pexels.com/photos/4620873/pexels-photo-4620873.jpeg?auto=compress&cs=tinysrgb&w=800',
+  'Sports': 'https://images.pexels.com/photos/6739958/pexels-photo-6739958.jpeg?auto=compress&cs=tinysrgb&w=800',
+  'Books': 'https://images.pexels.com/photos/9325321/pexels-photo-9325321.jpeg?auto=compress&cs=tinysrgb&w=800',
+};
+export const heroImages = [
+  'https://images.pexels.com/photos/8638308/pexels-photo-8638308.jpeg?auto=compress&cs=tinysrgb&w=1600',
+  'https://images.pexels.com/photos/6214387/pexels-photo-6214387.jpeg?auto=compress&cs=tinysrgb&w=1600',
+];
+
 const raw = [
   [1,'Nova X5 Pro Smartphone 5G','Electronics','Nova',24999,32999,4.5,12480,45,'8GB RAM, 256GB storage, 108MP camera'],
   [2,'AeroBook 14 Laptop Intel i5','Electronics','AeroBook',54990,72990,4.6,5320,22,'16GB RAM, 512GB SSD, backlit keyboard'],
@@ -36,7 +77,8 @@ const reviewers = [
 export const catalog = raw.map(([id, name, category, brand, price, mrp, rating, ratingCount, stock, highlights]) => ({
   id, name, category, brand, price, mrp, rating, ratingCount, stock,
   highlights: highlights.split(',').map((s) => s.trim()),
-  image: `/products/p${id}.svg`,
+  image: productImages[id],
+  fallbackImage: `/products/p${id}.svg`,
   badge: ratingCount > 20000 ? 'Bestseller' : null,
   description: `${name} by ${brand}. ${highlights}. A quality ${category.toLowerCase()} pick from ShopKart with easy returns, secure payments and doorstep delivery across India.`,
   reviews: reviewers.map(([author, text], i) => ({

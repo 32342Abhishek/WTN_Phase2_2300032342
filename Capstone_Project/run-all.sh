@@ -3,6 +3,11 @@
 set -e
 cd "$(dirname "$0")"
 mkdir -p logs
+if [ -z "$DB_PASSWORD" ]; then
+  echo "WARNING: DB_PASSWORD is not set. Services use MySQL (root) by default and may fail."
+  echo "  export DB_PASSWORD='your-mysql-password'   # and ensure MySQL is running"
+  echo "  No MySQL? start jars with --spring.profiles.active=demo (H2 demo mode)."
+fi
 for s in eureka-server auth-service product-service cart-service order-service payment-service inventory-service delivery-service api-gateway; do
   jar=$(ls backend/$s/target/*.jar | grep -v original | head -1)
   echo "Starting $s ($jar)"

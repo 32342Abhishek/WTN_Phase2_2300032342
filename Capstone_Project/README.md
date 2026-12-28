@@ -34,10 +34,27 @@ Capstone_Project/
 | Admin | `admin@shopkart.in` | `admin123` |
 | Customer | `customer@shopkart.in` | `customer123` |
 
+You can also **register manually** as a Customer or as an Admin from the
+Register page (see "Registration, OTP and Admin control" below). Demo admin
+registration code: **`SHOPKART-ADMIN-2026`** (change it via the
+`ADMIN_REGISTRATION_CODE` environment variable — college demo only).
+
 ## How to run (Windows laptop)
 
-Prerequisites: JDK 17, Maven 3.9+, Node.js 20. **No MySQL needed** — demo mode
-uses in-memory H2 with seeded data (24 products, demo users, a sample order).
+Prerequisites: JDK 17, Maven 3.9+, Node.js 20, **MySQL 8 running**.
+The backend connects to MySQL by default (one database per service, e.g.
+`shopkart_productdb`; databases + tables are auto-created and demo data —
+24 products with real photos, demo users, a sample order — is seeded only
+when tables are empty).
+
+**One-time MySQL setup:** set your MySQL root password as an environment
+variable (never commit it), then close/reopen PowerShell:
+```powershell
+[Environment]::SetEnvironmentVariable("DB_PASSWORD", "your-mysql-password", "User")
+```
+Make sure the MySQL service is Running (Services app -> MySQL80).
+No MySQL? Start each jar with `--spring.profiles.active=demo` for the old
+in-memory H2 demo mode (data resets on restart).
 
 ### 1. Build backend (one time, takes a few minutes)
 Open PowerShell in this `Capstone_Project` folder:
@@ -111,12 +128,70 @@ See `documentation/api-list.md` and the Postman collection in `documentation/`.
 - **Shopping:** cart with quantity steppers, coupons (`FIRST10`, `FESTIVE20`,
   `FREESHIP`), wishlist, checkout with saved addresses, UPI/Card/COD payment,
   order success, order history, cancel order, delivery tracking timeline.
-- **Admin:** dashboard stats, product add/edit/delete, inventory stock update
-  with low-stock alerts, order management.
+- **Admin (full control, 9 tabs):** Dashboard (users/products/orders/
+  revenue/low-stock), Products (add/edit/delete with image-URL preview),
+  Categories (add/rename/delete), Inventory (stock update + low-stock
+  alerts), Orders (status change/cancel), Payments (all transactions),
+  Delivery (advance stages), Users (change role, activate/deactivate,
+  delete), Reviews (view/delete).
+- **Accounts:** manual registration as Customer **or Admin** (admin needs
+  the admin secret code), email OTP verification on registration, and
+  "Login with OTP" — see next section.
+- **Real product photos** for all 24 products + category/hero banners
+  (Pexels CDN; credits in `documentation/image-credits.md`).
+- **MySQL by default** (database per microservice), H2 `demo` profile fallback.
 - **Backend:** JWT auth with BCrypt passwords and CUSTOMER/ADMIN roles,
   JPA + validation + global exception handling, Swagger/OpenAPI, Actuator
   health, Eureka discovery, API Gateway routing + CORS, seeded demo data,
   inter-service REST calls (order → inventory + delivery, delivery → order).
+
+## Registration, OTP and Admin control
+
+**Register manually:** open **Register**, choose **Register as Customer** or
+**Register as Admin**, fill name/email/phone/password. Admin registration
+also asks for the **Admin Secret Code** (demo: `SHOPKART-ADMIN-2026`; set
+your own with env `ADMIN_REGISTRATION_CODE`). After submitting you get an
+**OTP screen** (6 boxes, resend timer) — enter the OTP to verify and you are
+logged in (admins land on the Admin panel). Accounts cannot log in before
+OTP verification. **Login** has two tabs: password login and
+**Login with OTP** (email -> OTP -> logged in).
+
+**Where does the OTP go?** With SMTP configured it is emailed for real.
+Without SMTP (default), the backend runs in honest **demo mode**: the OTP is
+shown on the OTP screen in a labelled demo banner and printed in the
+auth-service console. To send real email OTPs via Gmail:
+1. Enable 2-Step Verification on the Gmail account, create an **App Password**
+   (Google Account -> Security -> App passwords).
+2. Set environment variables and restart auth-service:
+   `MAIL_HOST=smtp.gmail.com`, `MAIL_PORT=587`, `MAIL_USERNAME=you@gmail.com`,
+   `MAIL_PASSWORD=<16-char app password>`.
+OTP rules: 6 digits, stored hashed, expires in 5 minutes, max 5 attempts.
+
+**Admin control everything:** login as admin -> **Admin** panel with tabs
+Dashboard | Products | Categories | Inventory | Orders | Payments |
+Delivery | Users | Reviews. Non-admins do not see the Admin link.
+
+## MySQL connection
+
+Default JDBC URL per service (example product-service):
+`jdbc:mysql://localhost:3306/shopkart_productdb?createDatabaseIfNotExist=true&useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true`
+with username `${DB_USERNAME:root}` and password from `DB_PASSWORD` env var.
+Databases: `shopkart_authdb`, `shopkart_productdb`, `shopkart_cartdb`,
+`shopkart_orderdb`, `shopkart_paymentdb`, `shopkart_inventorydb`,
+`shopkart_deliverydb`. Tables are created by Hibernate (`ddl-auto=update`);
+seeders run only when tables are empty, and old placeholder product images
+in an existing database are auto-updated to the real photos on restart.
+
+Verify in **MySQL Workbench**:
+```sql
+SHOW DATABASES;
+USE shopkart_productdb;
+SHOW TABLES;
+SELECT id, name, price, stock FROM products;
+USE shopkart_authdb;
+SELECT id, name, email, role, email_verified FROM users;
+```
+More detail: `database/README.md`.
 
 ## Architecture
 
@@ -133,12 +208,11 @@ API Gateway (8080) ---- Eureka Server (8761)
 ```
 More detail: `documentation/architecture.md`.
 
-## MySQL mode (optional)
+## H2 demo profile (no MySQL)
 
-Default H2 demo needs no setup. For MySQL: run `database/mysql-init.sql`,
-set `DB_USERNAME` / `DB_PASSWORD` environment variables, and start each jar
-with `--spring.profiles.active=mysql`. See `database/README.md`.
-Never commit real passwords.
+If MySQL is unavailable, start each jar with `--spring.profiles.active=demo`
+to use in-memory H2 with seeded data (resets on restart). See
+`database/README.md`. Never commit real passwords.
 
 ## Docker (optional)
 
@@ -159,11 +233,20 @@ Frontend on http://localhost:5173, gateway on 8080, Eureka on 8761.
   Check each service window for `Started ...Application`.
 - **Maven build fails first time:** check internet connection (dependencies
   download from Maven Central) and run `.\build-all.ps1` again.
-- **Login fails:** use the demo accounts above; data resets on restart (H2).
+- **Login fails:** use the demo accounts above. New accounts must verify the
+  OTP first; deactivated accounts cannot login (admin can reactivate).
+- **Backend fails to start / "Access denied for user 'root'":** MySQL is not
+  running, or `DB_PASSWORD` env var is not set / wrong. `run-all.ps1` warns
+  if it is missing. Fix the env var, reopen PowerShell, run again.
+- **OTP not received by email:** SMTP is not configured, so demo mode shows
+  the OTP on screen + auth-service console (see OTP section).
 
 ## Screenshots checklist (for submission)
 
-Home page, category/listing with filters, product detail, cart with coupon,
-checkout/payment, order success, order tracking timeline (2–3 stages),
-wishlist, admin dashboard, Eureka dashboard, Swagger UI of one service,
-Postman login + place-order responses.
+Home page with real product photos, category/listing with filters, product
+detail, cart with coupon, checkout/payment, order success, order tracking
+timeline (2–3 stages), wishlist, **Register as Admin page**, **OTP
+verification screen**, Login with OTP tab, admin dashboard + Users tab +
+Payments tab, Eureka dashboard, **MySQL Workbench tables**
+(`shopkart_productdb.products`, `shopkart_authdb.users`), Swagger UI of one
+service, Postman login + place-order responses.

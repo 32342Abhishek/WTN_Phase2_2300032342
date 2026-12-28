@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { useStore } from '../context/StoreContext.jsx';
-import { categories, categoryEmoji, discountPct, formatINR } from '../data/catalog.js';
+import { discountPct, formatINR } from '../data/catalog.js';
 
 export function Stars({ rating, size = 14 }) {
   return (
@@ -9,6 +9,22 @@ export function Stars({ rating, size = 14 }) {
       {[1, 2, 3, 4, 5].map((i) => <span key={i} className={i <= Math.round(rating) ? 'star on' : 'star'}>★</span>)}
     </span>
   );
+}
+
+// Product photo with graceful fallback: if a remote photo fails to load,
+// swap in the bundled local SVG (never a broken-image icon).
+export function imgFallback(id) {
+  return (e) => {
+    const el = e.currentTarget;
+    if (el.dataset.fbk) return;
+    el.dataset.fbk = '1';
+    el.src = id != null && /^\d+$/.test(String(id)) ? `/products/p${id}.svg` : '/products/p1.svg';
+  };
+}
+export function ProductImg({ p, src, id, alt = '', className, style, loading }) {
+  const pid = id ?? p?.id;
+  return <img src={src || p?.image || '/products/p1.svg'} alt={alt || p?.name || ''} className={className}
+    style={style} loading={loading} onError={imgFallback(pid)} />;
 }
 
 export function Price({ p, big }) {
@@ -28,7 +44,7 @@ export function ProductCard({ p }) {
     <article className="card">
       <button className={`heart ${wished ? 'active' : ''}`} onClick={() => toggleWishlist(p.id)} aria-label="Toggle wishlist">{wished ? '❤️' : '🤍'}</button>
       {p.badge && <span className="badge-best">{p.badge}</span>}
-      <Link to={`/product/${p.id}`} className="card-img"><img src={p.image} alt={p.name} loading="lazy" /></Link>
+      <Link to={`/product/${p.id}`} className="card-img"><ProductImg p={p} loading="lazy" /></Link>
       <div className="card-body">
         <div className="card-brand">{p.brand}</div>
         <Link to={`/product/${p.id}`} className="card-name">{p.name}</Link>
@@ -48,7 +64,7 @@ export function SkeletonGrid({ n = 8 }) {
 }
 
 export function Header() {
-  const { cartCount, wishlist, user, logout, online, products } = useStore();
+  const { cartCount, wishlist, user, logout, online, products, categoriesList } = useStore();
   const [q, setQ] = useState('');
   const [showSug, setShowSug] = useState(false);
   const [menu, setMenu] = useState(false);
@@ -81,7 +97,7 @@ export function Header() {
             <div className="suggestions">
               {suggestions.map((p) => (
                 <button type="button" key={p.id} onClick={() => { setShowSug(false); navigate(`/product/${p.id}`); }}>
-                  <img src={p.image} alt="" /><span>{p.name}<small>{p.category} · {formatINR(p.price)}</small></span>
+                  <ProductImg p={p} /><span>{p.name}<small>{p.category} · {formatINR(p.price)}</small></span>
                 </button>
               ))}
               <button type="button" className="sug-all" onClick={search}>See all results for “{q}” →</button>
@@ -114,7 +130,7 @@ export function Header() {
       </div>
       <div className="cat-strip">
         <NavLink to="/products">All Products</NavLink>
-        {categories.map((c) => <NavLink key={c} to={`/products?cat=${encodeURIComponent(c)}`}>{categoryEmoji[c]} {c}</NavLink>)}
+        {categoriesList.map((c) => <NavLink key={c.id} to={`/products?cat=${encodeURIComponent(c.name)}`}>{c.name}</NavLink>)}
         <NavLink to="/products?sort=rating">⭐ Top Rated</NavLink>
         <NavLink to="/products?sort=discount">🏷️ Biggest Discounts</NavLink>
       </div>
@@ -123,11 +139,12 @@ export function Header() {
 }
 
 export function Footer() {
+  const { categoriesList } = useStore();
   return (
     <footer className="footer">
       <div className="footer-grid">
         <div><h4>About ShopKart</h4><Link to="/products">Shop all products</Link><Link to="/orders">Track your order</Link><Link to="/wishlist">Your wishlist</Link><Link to="/profile">Your account</Link></div>
-        <div><h4>Categories</h4>{categories.map((c) => <Link key={c} to={`/products?cat=${encodeURIComponent(c)}`}>{c}</Link>)}</div>
+        <div><h4>Categories</h4>{categoriesList.map((c) => <Link key={c.id} to={`/products?cat=${encodeURIComponent(c.name)}`}>{c.name}</Link>)}</div>
         <div><h4>Help</h4><span>Payments: UPI · Card · COD</span><span>Easy 7-day returns</span><span>Free delivery above ₹499</span><span>Coupons: FIRST10 · FESTIVE20 · FREESHIP</span></div>
         <div><h4>Demo Accounts</h4><span>Customer: customer@shopkart.in</span><span>Password: customer123</span><span>Admin: admin@shopkart.in</span><span>Password: admin123</span></div>
         <div><h4>ShopKart</h4><p>Online Shopping &amp; E-Commerce Platform — Wipro TalentNext Capstone. Browse → Cart → Order → Pay → Track delivery.</p></div>

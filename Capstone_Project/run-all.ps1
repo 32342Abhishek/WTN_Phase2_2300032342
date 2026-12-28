@@ -1,6 +1,19 @@
 # ShopKart - run all backend services, each in its own window (Windows PowerShell)
 # Run build-all.ps1 first. Then run this script. Keep windows open while demoing.
+# Default database is MySQL: make sure the MySQL service is RUNNING and the
+# DB_PASSWORD environment variable is set to your MySQL root password.
 $ErrorActionPreference = "Stop"
+if (-not $env:DB_PASSWORD) {
+    Write-Host "WARNING: DB_PASSWORD environment variable is not set." -ForegroundColor Yellow
+    Write-Host "Backend services connect to MySQL as root and will fail without it." -ForegroundColor Yellow
+    Write-Host "Set it once (new PowerShell needed after), replacing with YOUR MySQL password:" -ForegroundColor Yellow
+    Write-Host '  [Environment]::SetEnvironmentVariable("DB_PASSWORD", "your-mysql-password", "User")' -ForegroundColor Cyan
+    Write-Host "Also confirm MySQL is running (Services app -> MySQL80 -> Running)." -ForegroundColor Yellow
+    Write-Host "No MySQL? Run each jar with --spring.profiles.active=demo for H2 demo mode." -ForegroundColor Yellow
+    Write-Host ""
+} else {
+    Write-Host "DB_PASSWORD is set. Make sure the MySQL service is running." -ForegroundColor Green
+}
 $Backend = Join-Path $PSScriptRoot "backend"
 $Services = @(
     "eureka-server",

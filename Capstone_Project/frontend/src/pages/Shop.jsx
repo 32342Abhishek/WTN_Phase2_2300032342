@@ -1,11 +1,11 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { useStore } from '../context/StoreContext.jsx';
-import { Price, ProductCard, SkeletonGrid, Stars } from '../components/ui.jsx';
-import { categories, discountPct, formatINR } from '../data/catalog.js';
+import { loadLocal, reviewKey, useStore } from '../context/StoreContext.jsx';
+import { Price, ProductCard, ProductImg, SkeletonGrid, Stars } from '../components/ui.jsx';
+import { discountPct, formatINR } from '../data/catalog.js';
 
 export function Listing() {
-  const { products, loadingProducts } = useStore();
+  const { products, loadingProducts, categoriesList } = useStore();
   const [params, setParams] = useSearchParams();
   const q = params.get('q') || '';
   const cat = params.get('cat') || '';
@@ -50,8 +50,8 @@ export function Listing() {
         <div className="filters-head"><h3>Filters</h3><button className="link" onClick={clear}>Clear all</button></div>
         <h4>Category</h4>
         <label><input type="radio" name="cat" checked={!cat} onChange={() => setParams(q ? { q } : {})} /> All</label>
-        {categories.map((c) => (
-          <label key={c}><input type="radio" name="cat" checked={cat === c} onChange={() => setParams({ cat: c })} /> {c}</label>
+        {categoriesList.map((c) => (
+          <label key={c.id}><input type="radio" name="cat" checked={cat === c.name} onChange={() => setParams({ cat: c.name })} /> {c.name}</label>
         ))}
         <h4>Max price: {formatINR(maxPrice)}</h4>
         <input type="range" min="400" max="60000" step="100" value={maxPrice} onChange={(e) => setMaxPrice(+e.target.value)} />
@@ -111,7 +111,8 @@ export function ProductDetail() {
   if (!p) return <main className="page"><div className="empty"><div className="empty-icon">😕</div><h2>Product not found</h2><Link className="btn btn-primary" to="/products">Browse products</Link></div></main>;
 
   const similar = products.filter((x) => x.category === p.category && String(x.id) !== String(p.id)).slice(0, 4);
-  const allReviews = [...extraReviews, ...(p.reviews || [])];
+  const hiddenReviews = loadLocal('sk_hidden_reviews', []);
+  const allReviews = [...extraReviews, ...(p.reviews || [])].filter((r) => !hiddenReviews.includes(reviewKey(p.id, r)));
   const deliveryDate = new Date(Date.now() + 3 * 864e5).toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' });
 
   const checkPin = () => {
@@ -135,10 +136,10 @@ export function ProductDetail() {
           <div className="gallery-main">
             {p.badge && <span className="badge-best">{p.badge}</span>}
             <button className={`heart ${inWishlist(p.id) ? 'active' : ''}`} onClick={() => toggleWishlist(p.id)}>{inWishlist(p.id) ? '❤️' : '🤍'}</button>
-            <img src={p.image} alt={p.name} style={{ filter: thumbGradients[thumb] }} />
+            <ProductImg p={p} className="detail-photo" style={{ filter: thumbGradients[thumb] }} />
           </div>
           <div className="thumbs">{thumbGradients.map((f, i) => (
-            <button key={i} className={thumb === i ? 'on' : ''} onClick={() => setThumb(i)}><img src={p.image} alt="" style={{ filter: f }} /></button>
+            <button key={i} className={thumb === i ? 'on' : ''} onClick={() => setThumb(i)}><ProductImg p={p} style={{ filter: f }} /></button>
           ))}</div>
           <div className="detail-actions">
             <button className="btn btn-cart big" disabled={p.stock <= 0} onClick={() => addToCart(p.id, qty)}>🛒 Add to Cart</button>

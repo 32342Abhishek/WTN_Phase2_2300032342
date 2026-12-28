@@ -11,7 +11,7 @@ the single entry point for the frontend.
 | --- | --- | --- |
 | eureka-server | 8761 | Service discovery |
 | api-gateway | 8080 | Routing (`lb://`) + CORS for `http://localhost:5173` |
-| auth-service | 8081 | Register/login, BCrypt passwords, JWT (HS256) |
+| auth-service | 8081 | Register as CUSTOMER/ADMIN (admin code), email OTP verify + login-OTP, BCrypt, JWT (HS256), admin user management |
 | product-service | 8082 | Catalog (24 seeded products), categories, reviews |
 | cart-service | 8083 | Cart + wishlist |
 | order-service | 8084 | Orders; calls inventory + delivery on placement |
@@ -19,7 +19,15 @@ the single entry point for the frontend.
 | inventory-service | 8086 | Stock per product, low-stock list |
 | delivery-service | 8087 | Shipments and tracking events, order-status sync |
 
-## Run locally (H2, zero setup)
+## Run locally (MySQL by default)
+
+Business services connect to MySQL by default (databases
+`shopkart_authdb`, `shopkart_productdb`, `shopkart_cartdb`,
+`shopkart_orderdb`, `shopkart_paymentdb`, `shopkart_inventorydb`,
+`shopkart_deliverydb` — auto-created). Ensure MySQL 8 is running and set
+`DB_PASSWORD` (and optionally `DB_USERNAME`, default `root`).
+No MySQL? add `--spring.profiles.active=demo` to each java -jar command
+for in-memory H2.
 
 Build everything:
 
@@ -46,7 +54,7 @@ Or run one service during development with `mvn spring-boot:run` inside its fold
 - Eureka dashboard: http://localhost:8761
 - Gateway: http://localhost:8080 (e.g. `GET /api/products`)
 - Swagger UI per business service: `http://localhost:<port>/swagger-ui.html`
-- H2 console per business service: `http://localhost:<port>/h2-console`
+- H2 console (demo profile only): `http://localhost:<port>/h2-console`
   (JDBC URL `jdbc:h2:mem:<service>db`, user `sa`, empty password)
 
 ## Demo accounts (seeded)
@@ -54,14 +62,18 @@ Or run one service during development with `mvn spring-boot:run` inside its fold
 - Admin: `admin@shopkart.in` / `admin123`
 - Customer: `customer@shopkart.in` / `customer123` (has seeded order `SK100001`, status SHIPPED)
 
-## MySQL profile
+## Database profiles
 
-Each business service ships `application-mysql.properties`. Set
-`DB_USERNAME` / `DB_PASSWORD` and start with `--spring.profiles.active=mysql`;
-a `shopkart_<service>` database is created automatically.
+Default = MySQL (see above). `--spring.profiles.active=demo` = H2 in-memory.
+`application-mysql.properties` is kept with the same MySQL settings.
+Seeders are idempotent (seed only when empty); existing placeholder product
+images are migrated to real photo URLs on startup.
 
 ## Environment variables
 
+- `DB_USERNAME` / `DB_PASSWORD` - MySQL credentials (password never committed)
+- `ADMIN_REGISTRATION_CODE` - code required to register as ADMIN (demo default `SHOPKART-ADMIN-2026`)
+- `MAIL_HOST` / `MAIL_PORT` / `MAIL_USERNAME` / `MAIL_PASSWORD` - SMTP for real OTP email; unset = demo mode (OTP shown in UI + console)
 - `JWT_SECRET` - HS256 signing secret for auth-service (dev default provided, min 32 chars)
 - `INVENTORY_URL` (default `http://localhost:8086`), `DELIVERY_URL` (default `http://localhost:8087`) - used by order-service
 - `ORDER_URL` (default `http://localhost:8084`) - used by delivery-service
@@ -73,10 +85,14 @@ built jar: `docker build -t shopkart/<service> <service>/` after `mvn package`.
 
 ## Main APIs (via gateway on :8080)
 
-- Auth: `POST /api/auth/register`, `POST /api/auth/login`, `GET /api/auth/users`
+- Auth: `POST /api/auth/register` (role + adminCode, sends OTP), `POST /api/auth/verify-otp`,
+  `POST /api/auth/resend-otp`, `POST /api/auth/login`, `POST /api/auth/login-otp/request`,
+  `POST /api/auth/login-otp/verify`, `GET /api/auth/users`,
+  `PUT /api/auth/users/{id}/role`, `PUT /api/auth/users/{id}/active`, `DELETE /api/auth/users/{id}`
 - Products: `GET /api/products?search=&category=&minPrice=&maxPrice=&minRating=&sort=priceAsc|priceDesc|rating|popularity`,
   `GET/POST/PUT/DELETE /api/products/{id}`, `GET/POST /api/categories`,
-  `GET/POST /api/products/{id}/reviews`
+  `GET/POST /api/products/{id}/reviews`, `GET /api/reviews`, `DELETE /api/reviews/{id}`,
+  `PUT/DELETE /api/categories/{id}`
 - Cart: `GET /api/cart/{userId}`, `POST /api/cart`, `PUT/DELETE /api/cart/{id}`,
   `DELETE /api/cart/user/{userId}`, `GET /api/wishlist/{userId}`, `POST /api/wishlist`, `DELETE /api/wishlist/{id}`
 - Orders: `POST /api/orders`, `GET /api/orders`, `GET /api/orders/{id}`,

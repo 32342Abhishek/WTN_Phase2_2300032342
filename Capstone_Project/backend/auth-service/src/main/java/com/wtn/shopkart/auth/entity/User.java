@@ -7,6 +7,8 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
+import java.time.LocalDateTime;
+
 @Entity
 @Table(name = "users")
 public class User {
@@ -23,6 +25,22 @@ public class User {
     private String password;
     private String phone;
     private String role;
+
+    // Column defaults so rows created by the older version (before these
+    // columns existed) get sensible values when Hibernate adds the columns.
+    @Column(columnDefinition = "boolean default false")
+    private boolean emailVerified = false;
+
+    @Column(columnDefinition = "boolean default true")
+    private boolean active = true;
+
+    private LocalDateTime createdAt = LocalDateTime.now();
+
+    // OTP state: only the BCrypt hash of the 6-digit code is stored.
+    private String otpHash;
+    private String otpPurpose;
+    private LocalDateTime otpExpiry;
+    private int otpAttempts = 0;
 
     public User() {
     }
@@ -47,4 +65,18 @@ public class User {
     public void setPhone(String phone) { this.phone = phone; }
     public String getRole() { return role; }
     public void setRole(String role) { this.role = role; }
+    public boolean isEmailVerified() { return emailVerified; }
+    public void setEmailVerified(boolean emailVerified) { this.emailVerified = emailVerified; }
+    public boolean isActive() { return active; }
+    public void setActive(boolean active) { this.active = active; }
+    public LocalDateTime getCreatedAt() { return createdAt; }
+    public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
+    public String getOtpHash() { return otpHash; }
+    public void setOtpHash(String otpHash) { this.otpHash = otpHash; }
+    public String getOtpPurpose() { return otpPurpose; }
+    public void setOtpPurpose(String otpPurpose) { this.otpPurpose = otpPurpose; }
+    public LocalDateTime getOtpExpiry() { return otpExpiry; }
+    public void setOtpExpiry(LocalDateTime otpExpiry) { this.otpExpiry = otpExpiry; }
+    public int getOtpAttempts() { return otpAttempts; }
+    public void setOtpAttempts(int otpAttempts) { this.otpAttempts = otpAttempts; }
 }

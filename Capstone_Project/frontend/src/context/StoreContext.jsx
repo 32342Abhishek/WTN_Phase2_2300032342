@@ -1,6 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import api from '../api.js';
-import { catalog, demoTrioIds } from '../data/catalog.js';
+import { catalog, categories as staticCategories, demoTrioIds } from '../data/catalog.js';
 
 const StoreCtx = createContext(null);
 export const useStore = () => useContext(StoreCtx);
@@ -9,14 +9,66 @@ const load = (key, fallback) => {
   try { const v = localStorage.getItem(key); return v ? JSON.parse(v) : fallback; } catch { return fallback; }
 };
 const save = (key, v) => { try { localStorage.setItem(key, JSON.stringify(v)); } catch { /* ignore */ } };
+export const loadLocal = load;
+export const saveLocal = save;
+// Documented demo admin code (also in project README). Offline registration
+// checks it locally; online, the backend validates the code it is configured with.
+export const ADMIN_CODE = 'SHOPKART-ADMIN-2026';
+export const reviewKey = (productId, r) => `${productId}|${r.author || r.userName || ''}|${r.text || r.comment || ''}`;
+
+// Users registered while the backend was unreachable (incl. role + OTP state).
+// Migrates the old 'sk_registered' key used by the previous register flow.
+export function loadRegisteredUsers() {
+  const cur = load('sk_registered_users', null);
+  if (Array.isArray(cur)) return cur;
+  const legacy = load('sk_registered', []);
+  const migrated = (Array.isArray(legacy) ? legacy : []).map((u) => ({
+    id: u.id || `local-${u.email}`, name: u.name, email: u.email, phone: u.phone || '',
+    password: u.password, role: (u.role || 'CUSTOMER').toUpperCase(),
+    emailVerified: true, active: true, createdAt: u.createdAt || null,
+  }));
+  if (migrated.length) save('sk_registered_users', migrated);
+  return migrated;
+}
+export const saveRegisteredUsers = (list) => save('sk_registered_users', list);
+
+export const DEMO_USERS = [
+  { id: 'demo-admin', name: 'Admin', email: 'admin@shopkart.in', password: 'admin123', role: 'ADMIN', phone: '9000000001', emailVerified: true, active: true, createdAt: null, demo: true },
+  { id: 'demo-customer', name: 'Demo Customer', email: 'customer@shopkart.in', password: 'customer123', role: 'CUSTOMER', phone: '9876543210', emailVerified: true, active: true, createdAt: null, demo: true },
+];
+// Admin offline overrides (role/active/deleted) apply to demo + registered users.
+export const localUsers = () => {
+  const ov = load('sk_admin_user_overrides', {});
+  return [...DEMO_USERS, ...loadRegisteredUsers()]
+    .filter((u) => !ov[u.email]?.deleted)
+    .map((u) => ({ ...u, ...(ov[u.email] || {}) }));
+};
+const AUTH_OPTS = { timeout: 10000 }; // auth may cold-start; refused connections still fail fast
+
+const apiMsg = (e, fallback) => e?.response?.data?.message || e?.response?.data?.error || fallback;
+const isNetworkError = (e) => !e?.response; // no HTTP response => backend unreachable => offline demo
+const genOtp = () => String(Math.floor(100000 + Math.random() * 900000));
+function storePendingOtp(email, purpose) {
+  const otp = genOtp();
+  const all = load('sk_pending_otp', {});
+  all[`${purpose}:${email}`] = { otp, expiresAt: Date.now() + 5 * 60 * 1000 };
+  save('sk_pending_otp', all);
+  return otp;
+}
+const sessionUser = (data, fallback = {}) => {
+  const u = data?.user || data || {};
+  return {
+    id: u.id ?? fallback.id ?? null,
+    name: u.name || fallback.name || (u.email || fallback.email || '').split('@')[0],
+    email: (u.email || fallback.email || '').toLowerCase(),
+    role: (u.role || fallback.role || 'CUSTOMER').toUpperCase(),
+    phone: u.phone || fallback.phone || '',
+    token: data?.token || data?.jwt || fallback.token || null,
+  };
+};
 
 export const STAGES = ['PLACED', 'CONFIRMED', 'SHIPPED', 'OUT_FOR_DELIVERY', 'DELIVERED'];
 export const stageLabel = (s) => ({ PLACED: 'Order Placed', CONFIRMED: 'Confirmed', SHIPPED: 'Shipped', OUT_FOR_DELIVERY: 'Out for Delivery', DELIVERED: 'Delivered', CANCELLED: 'Cancelled' }[s] || s);
-
-const demoUsers = [
-  { name: 'Admin', email: 'admin@shopkart.in', password: 'admin123', role: 'ADMIN' },
-  { name: 'Demo Customer', email: 'customer@shopkart.in', password: 'customer123', role: 'CUSTOMER' },
-];
 
 function seedOrders() {
   const existing = load('sk_orders', null);
@@ -69,6 +121,10 @@ export function StoreProvider({ children }) {
   const [cart, setCart] = useState(() => load('sk_cart', [])); // [{id,qty}]
   const [wishlist, setWishlist] = useState(() => load('sk_wishlist', [])); // [id]
   const [orders, setOrders] = useState(seedOrders);
+  const [categoriesList, setCategoriesList] = useState(() => {
+    const savedCats = load('sk_categories', null);
+    return Array.isArray(savedCats) && savedCats.length ? savedCats : staticCategories.map((name) => ({ id: name, name }));
+  });
   const [toasts, setToasts] = useState([]);
   const toastId = useRef(0);
 
@@ -94,6 +150,12 @@ export function StoreProvider({ children }) {
         else if (!cancelled) setOnline(false);
       } catch { if (!cancelled) setOnline(false); }
       finally { if (!cancelled) setLoadingProducts(false); }
+      try {
+        const { data } = await api.get('/api/categories');
+        const list = (Array.isArray(data) ? data : data.categories || data.content || [])
+          .map((c) => (typeof c === 'string' ? { id: c, name: c } : { id: c.id ?? c.name, name: c.name })).filter((c) => c.name);
+        if (!cancelled && list.length) setCategoriesList(list);
+      } catch { /* keep local/static categories */ }
     })();
     return () => { cancelled = true; };
   }, []);
@@ -136,40 +198,121 @@ export function StoreProvider({ children }) {
   const cartDetailed = useMemo(() => cart.map((i) => ({ ...i, product: productById(i.id) })).filter((i) => i.product), [cart, productById]);
   const cartCount = cart.reduce((s, i) => s + i.qty, 0);
 
+  const startSession = useCallback((u, msg) => {
+    setUser(u);
+    toast(msg || `Welcome, ${u.name}!`);
+    return { ok: true, user: u };
+  }, [toast]);
+
+  // Local (offline/demo) credential check. Returns {user} or {error, needsVerify}.
+  const localLoginCheck = useCallback((em, password) => {
+    const found = localUsers().find((u) => u.email === em);
+    if (!found || found.password !== password) return { error: 'Invalid email or password. Try customer@shopkart.in / customer123' };
+    if (found.active === false) return { error: 'This account has been deactivated by the admin. Please contact support.' };
+    if (found.emailVerified === false) return { error: 'Please verify your email with the OTP sent to you before logging in.', needsVerify: true, email: em };
+    return { user: sessionUser({}, found) };
+  }, []);
+
   const login = useCallback(async (email, password) => {
     const em = email.trim().toLowerCase();
     try {
-      const { data } = await api.post('/api/auth/login', { email: em, password });
-      const u = { name: data.name || data.user?.name || em.split('@')[0], email: data.email || em, role: (data.role || data.user?.role || 'CUSTOMER').toUpperCase(), token: data.token || data.jwt };
-      setUser(u); setOnline(true); toast(`Welcome back, ${u.name}!`);
-      return { ok: true, user: u };
-    } catch {
-      const local = [...demoUsers, ...load('sk_registered', [])].find((u) => u.email === em && u.password === password);
-      if (local) {
-        const u = { name: local.name, email: local.email, role: local.role || 'CUSTOMER' };
-        setUser(u); toast(`Welcome, ${u.name}! (demo mode)`);
-        return { ok: true, user: u };
+      const { data } = await api.post('/api/auth/login', { email: em, password }, AUTH_OPTS);
+      setOnline(true);
+      return startSession(sessionUser(data, { email: em }), `Welcome back, ${sessionUser(data, { email: em }).name}!`);
+    } catch (e) {
+      const msg = apiMsg(e, '');
+      if (e?.response?.status === 403 && /verify/i.test(msg)) {
+        return { ok: false, needsVerify: true, email: em, error: msg || 'Please verify your email with OTP before logging in.' };
       }
-      return { ok: false, error: 'Invalid email or password. Try customer@shopkart.in / customer123' };
+      // Backend unreachable OR it rejected a known local/demo account:
+      // exact local credential match still logs in (offline demo fallback).
+      const local = localLoginCheck(em, password);
+      if (local.user) return startSession(local.user, `Welcome, ${local.user.name}!${isNetworkError(e) ? ' (offline demo mode)' : ''}`);
+      if (local.needsVerify) return { ok: false, needsVerify: true, email: em, error: local.error };
+      return { ok: false, error: isNetworkError(e) ? local.error : (msg || local.error) };
     }
-  }, [toast]);
+  }, [startSession, localLoginCheck]);
 
-  const register = useCallback(async (name, email, password) => {
+  // Register (customer or admin) -> OTP verification step. Online: backend
+  // sends the OTP (demoOtp only returned in demo/no-SMTP mode). Offline: the
+  // account is stored in sk_registered_users and a demo OTP is generated here.
+  const registerAccount = useCallback(async ({ name, email, phone, password, role = 'CUSTOMER', adminCode = '' }) => {
+    const em = email.trim().toLowerCase();
+    const r = role.toUpperCase();
+    try {
+      const { data } = await api.post('/api/auth/register', { name, email: em, phone, password, role: r, adminCode: r === 'ADMIN' ? adminCode : undefined }, AUTH_OPTS);
+      setOnline(true);
+      return { ok: true, email: data?.email || em, role: (data?.role || r).toUpperCase(), demoOtp: data?.demoOtp || null, offline: false, message: data?.message };
+    } catch (e) {
+      if (!isNetworkError(e)) return { ok: false, error: apiMsg(e, 'Registration failed. Please check your details and try again.') };
+      // Offline demo registration
+      if (r === 'ADMIN' && adminCode.trim() !== ADMIN_CODE) return { ok: false, error: 'Invalid admin secret code. Ask the store owner for the admin code (demo code is in the project README).' };
+      const registered = loadRegisteredUsers();
+      const existing = [...DEMO_USERS, ...registered].find((u) => u.email === em);
+      if (existing && existing.emailVerified !== false) return { ok: false, error: 'Account already exists. Please login.' };
+      const record = {
+        id: existing?.id || `local-${Date.now()}`, name, email: em, phone, password, role: r,
+        emailVerified: false, active: true, createdAt: existing?.createdAt || new Date().toISOString(),
+      };
+      saveRegisteredUsers(existing ? registered.map((u) => (u.email === em ? record : u)) : [...registered, record]);
+      const otp = storePendingOtp(em, 'REGISTER');
+      return { ok: true, email: em, role: r, demoOtp: otp, offline: true };
+    }
+  }, []);
+
+  // Verify an OTP. purpose: 'REGISTER' (after sign-up / unverified login) or 'LOGIN'.
+  const verifyOtp = useCallback(async ({ email, otp, purpose = 'REGISTER' }) => {
     const em = email.trim().toLowerCase();
     try {
-      const { data } = await api.post('/api/auth/register', { name, email: em, password });
-      const u = { name, email: em, role: 'CUSTOMER', token: data?.token };
-      setUser(u); setOnline(true); toast('Account created. Welcome to ShopKart!');
-      return { ok: true };
-    } catch {
-      const registered = load('sk_registered', []);
-      if ([...demoUsers, ...registered].some((u) => u.email === em)) return { ok: false, error: 'Account already exists. Please login.' };
-      save('sk_registered', [...registered, { name, email: em, password, role: 'CUSTOMER' }]);
-      setUser({ name, email: em, role: 'CUSTOMER' });
-      toast('Account created (demo mode). Welcome!');
-      return { ok: true };
+      const url = purpose === 'LOGIN' ? '/api/auth/login-otp/verify' : '/api/auth/verify-otp';
+      const body = purpose === 'LOGIN' ? { email: em, otp } : { email: em, otp, purpose };
+      const { data } = await api.post(url, body, AUTH_OPTS);
+      setOnline(true);
+      const u = sessionUser(data, { email: em });
+      return startSession(u, purpose === 'REGISTER' ? `Email verified. Welcome to ShopKart, ${u.name}!` : `Welcome back, ${u.name}!`);
+    } catch (e) {
+      if (!isNetworkError(e)) return { ok: false, error: apiMsg(e, 'Invalid or expired OTP. Please try again or resend a new OTP.') };
+      const all = load('sk_pending_otp', {});
+      const pending = all[`${purpose}:${em}`];
+      if (!pending) return { ok: false, error: 'No OTP found for this email (it may have expired). Tap "Resend OTP" to get a new one.' };
+      if (Date.now() > pending.expiresAt) return { ok: false, error: 'This OTP has expired. Tap "Resend OTP" to get a new one.' };
+      if (String(otp).trim() !== pending.otp) return { ok: false, error: 'Wrong OTP. Please check the 6-digit code and try again.' };
+      delete all[`${purpose}:${em}`]; save('sk_pending_otp', all);
+      const registered = loadRegisteredUsers();
+      let found = [...DEMO_USERS, ...registered].find((u) => u.email === em);
+      if (!found) return { ok: false, error: 'Account not found. Please register first.' };
+      if (found.active === false) return { ok: false, error: 'This account has been deactivated by the admin.' };
+      if (!found.demo && found.emailVerified === false) {
+        found = { ...found, emailVerified: true };
+        saveRegisteredUsers(registered.map((u) => (u.email === em ? found : u)));
+      }
+      return startSession(sessionUser({}, found), purpose === 'REGISTER' ? `Email verified. Welcome to ShopKart, ${found.name}!` : `Welcome back, ${found.name}!`);
     }
-  }, [toast]);
+  }, [startSession]);
+
+  // Resend OTP for REGISTER, or request a LOGIN OTP (same offline handling).
+  const resendOtp = useCallback(async ({ email, purpose = 'REGISTER' }) => {
+    const em = email.trim().toLowerCase();
+    try {
+      const url = purpose === 'LOGIN' ? '/api/auth/login-otp/request' : '/api/auth/resend-otp';
+      const body = purpose === 'LOGIN' ? { email: em } : { email: em, purpose };
+      const { data } = await api.post(url, body, AUTH_OPTS);
+      setOnline(true);
+      return { ok: true, demoOtp: data?.demoOtp || null, offline: false, message: data?.message };
+    } catch (e) {
+      if (!isNetworkError(e)) return { ok: false, error: apiMsg(e, 'Could not send OTP. Please try again.') };
+      const found = localUsers().find((u) => u.email === em);
+      if (!found) return { ok: false, error: 'No account found with this email (offline demo). Please register first.' };
+      if (found.active === false) return { ok: false, error: 'This account has been deactivated by the admin.' };
+      const otp = storePendingOtp(em, purpose);
+      return { ok: true, demoOtp: otp, offline: true };
+    }
+  }, []);
+  const requestLoginOtp = useCallback((email) => resendOtp({ email, purpose: 'LOGIN' }), [resendOtp]);
+
+  // Back-compat wrapper (older callers): register then auto-verify is no
+  // longer possible, so this just starts the OTP flow.
+  const register = useCallback((name, email, password) => registerAccount({ name, email, password }), [registerAccount]);
 
   const logout = useCallback(() => { setUser(null); toast('Logged out. See you soon!', 'info'); }, [toast]);
 
@@ -203,7 +346,7 @@ export function StoreProvider({ children }) {
       next = STAGES[idx + 1];
       return { ...o, status: next, history: [...(o.history || []), { stage: next, at: new Date().toISOString() }] };
     }));
-    mirror(() => api.put(`/api/delivery/${id}/advance`));
+    mirror(() => api.put(`/api/delivery/order/${id}/advance`));
     setTimeout(() => toast(next ? `Delivery updated: ${stageLabel(next)} 🚚` : 'Order already delivered', 'info'), 0);
   }, [mirror, toast]);
 
@@ -213,15 +356,26 @@ export function StoreProvider({ children }) {
     toast('Order cancelled. Refund (if paid) in 3–5 days.', 'info');
   }, [mirror, toast]);
 
-  // Admin product management (local + API mirror).
-  const saveProduct = useCallback((p) => {
-    setProducts((list) => {
-      const exists = list.some((x) => String(x.id) === String(p.id));
-      return exists ? list.map((x) => (String(x.id) === String(p.id) ? normalizeProduct({ ...x, ...p }) : x)) : [normalizeProduct(p), ...list];
-    });
-    mirror(() => (p.id ? api.put(`/api/products/${p.id}`, p) : api.post('/api/products', p)));
-    toast('Product saved');
+  const setOrderStatus = useCallback((id, status) => {
+    setOrders((list) => list.map((o) => (String(o.id) === String(id)
+      ? { ...o, status, history: [...(o.history || []), { stage: status, at: new Date().toISOString() }] } : o)));
+    mirror(() => (status === 'CANCELLED' ? api.put(`/api/orders/${id}/cancel`) : api.put(`/api/orders/${id}/status`, { status })));
+    toast(`Order ${id} → ${stageLabel(status)}`, 'info');
   }, [mirror, toast]);
+
+  // Admin product management (local + API mirror).
+  const saveProduct = useCallback((p, opts = {}) => {
+    const isNew = !p.id;
+    const id = p.id || Math.max(0, ...products.map((x) => +x.id || 0)) + 1;
+    const record = { ...p, id, image: p.image || p.imageUrl || `/products/p${id}.svg` };
+    setProducts((list) => (list.some((x) => String(x.id) === String(id))
+      ? list.map((x) => (String(x.id) === String(id) ? normalizeProduct({ ...x, ...record }) : x))
+      : [normalizeProduct(record), ...list]));
+    const payload = { ...record, imageUrl: record.image, highlights: Array.isArray(record.highlights) ? record.highlights.join(', ') : record.highlights };
+    mirror(() => (isNew ? api.post('/api/products', payload) : api.put(`/api/products/${id}`, payload)));
+    if (!opts.silent) toast(isNew ? 'Product added' : 'Product saved');
+    return record;
+  }, [mirror, toast, products]);
   const deleteProduct = useCallback((id) => {
     setProducts((list) => list.filter((x) => String(x.id) !== String(id)));
     mirror(() => api.delete(`/api/products/${id}`));
@@ -238,7 +392,9 @@ export function StoreProvider({ children }) {
     products, setProducts, online, loadingProducts, user, cart, cartDetailed, cartCount,
     wishlist, orders, myOrders, toasts, toast, productById,
     addToCart, setQty, removeFromCart, clearCart, toggleWishlist, inWishlist, addDemoTrio,
-    login, register, logout, placeOrder, advanceOrder, cancelOrder, saveProduct, deleteProduct,
+    login, register, registerAccount, verifyOtp, resendOtp, requestLoginOtp, logout,
+    placeOrder, advanceOrder, cancelOrder, setOrderStatus, saveProduct, deleteProduct,
+    categoriesList, setCategoriesList, setOnline,
   };
   return <StoreCtx.Provider value={value}>{children}</StoreCtx.Provider>;
 }

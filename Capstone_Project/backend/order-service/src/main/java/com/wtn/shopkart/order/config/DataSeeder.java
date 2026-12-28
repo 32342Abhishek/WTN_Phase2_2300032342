@@ -28,8 +28,8 @@ public class DataSeeder {
                 order.setPaymentMethod("UPI");
                 order.setStatus("SHIPPED");
                 order.setCreatedAt(LocalDateTime.now().minusDays(2));
-                order.addItem(new OrderItem(3L, "SoundWave Wireless Earbuds", 1999, 1, "/products/p3.svg"));
-                order.addItem(new OrderItem(20L, "Atomic Habits Paperback", 499, 1, "/products/p20.svg"));
+                order.addItem(new OrderItem(3L, "SoundWave Wireless Earbuds", 1999, 1, "https://images.pexels.com/photos/3585795/pexels-photo-3585795.jpeg?auto=compress&cs=tinysrgb&w=800"));
+                order.addItem(new OrderItem(20L, "Atomic Habits Paperback", 499, 1, "https://images.pexels.com/photos/23833967/pexels-photo-23833967.jpeg?auto=compress&cs=tinysrgb&w=800"));
                 order.setTotalAmount(2498);
                 orderRepository.save(order);
             }
