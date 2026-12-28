@@ -35,7 +35,8 @@ public class CartController {
         return cartService.getCart(userId);
     }
 
-    @PostMapping("/cart")
+    // "/cart/items" is an alias used by the frontend; both paths are equivalent.
+    @PostMapping({"/cart", "/cart/items"})
     public ResponseEntity<CartItem> addToCart(@Valid @RequestBody AddToCartRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(cartService.addToCart(request));
     }

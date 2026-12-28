@@ -41,6 +41,39 @@ export const heroImages = [
   'https://images.pexels.com/photos/6214387/pexels-photo-6214387.jpeg?auto=compress&cs=tinysrgb&w=1600',
 ];
 
+// Extra real angle/detail photographs for the 360° viewer (verified
+// 2026-12-28: curl -fsSLI with browser UA + cross-origin Referer returned
+// HTTP 200 image/* for every URL below). Products without an entry reuse
+// their category photo as the detail view and CSS transforms of the main
+// photo for side/back, so every product (incl. admin-added) rotates.
+export const extraViews = {
+  1: { side: 'https://cdn.multitronic.fi/images/prod/7/4/A10400006-4.webp' },
+  5: { side: 'https://zerolifestyle.co/cdn/shop/files/black_3.webp?v=1737962299&width=800',
+       detail: 'https://shop.softbankselection.jp/client_info/SBCS/itemimage/4580731170839_c3.jpg' },
+  7: { side: 'https://cdn11.bigcommerce.com/s-8lwkyk05bo/images/stencil/2560w/products/45283/905969/media__95727.1767013825.jpg?c=2',
+       detail: 'https://www.steed-sports.com/products/915510671/assets/gallery_nologo/0601/plain/0601_plain_001.webp' },
+  9: { side: 'https://stitchpromotions.com/assets/images/gallery/leatherwallet/leatherwalletgallery7.webp' },
+  11: { side: 'https://nutricookworld.com/cdn/shop/files/1copy.jpg?v=1733495095&width=1680' },
+  13: { side: 'https://madisonliquidators.com/images/items/80/1150/26227-mid-back-task-chair-2.webp' },
+  14: { side: 'https://www.laurenbrookecosmetiques.com/cdn/shop/files/lauren-brooke-organic-facial-serum-samples-primary-v1.webp?v=1792122724&width=1024',
+        detail: 'https://www.perfumeandcare.com/assets/face-care-product-face-serum.webp' },
+  17: { detail: 'https://merchery.co/cdn-cgi/image/width=1200,quality=90,format=auto/cms/uploads/MERCHERY_Manduka_yoga_mat_black_details_1_6d98810eb8.jpg' },
+  22: { side: 'https://assets.dc-onesource.com/5/5/552d2c315963f24bd3cc785c07360d6b.jpg' },
+};
+
+// Build the 4-view gallery the 360° viewer rotates through. `flip` mirrors
+// the photo for the back/left side; `crop` zooms a region for detail.
+export function buildViews({ id, image, category }) {
+  const extra = extraViews[id] || {};
+  const catImg = categoryImages[category] || image;
+  return [
+    { label: 'Front', angle: 0, src: image },
+    { label: 'Side', angle: 90, src: extra.side || image, crop: extra.side ? null : 'side' },
+    { label: 'Back', angle: 180, src: image, flip: true, shade: true },
+    { label: 'Detail', angle: null, src: extra.detail || catImg, crop: extra.detail ? null : 'detail' },
+  ];
+}
+
 const raw = [
   [1,'Nova X5 Pro Smartphone 5G','Electronics','Nova',24999,32999,4.5,12480,45,'8GB RAM, 256GB storage, 108MP camera'],
   [2,'AeroBook 14 Laptop Intel i5','Electronics','AeroBook',54990,72990,4.6,5320,22,'16GB RAM, 512GB SSD, backlit keyboard'],
@@ -78,6 +111,10 @@ export const catalog = raw.map(([id, name, category, brand, price, mrp, rating, 
   id, name, category, brand, price, mrp, rating, ratingCount, stock,
   highlights: highlights.split(',').map((s) => s.trim()),
   image: productImages[id],
+  gallery: buildViews({ id, image: productImages[id], category }),
+  views: buildViews({ id, image: productImages[id], category }),
+  assured: rating >= 4.3,
+  seller: 'ShopKart Retail',
   fallbackImage: `/products/p${id}.svg`,
   badge: ratingCount > 20000 ? 'Bestseller' : null,
   description: `${name} by ${brand}. ${highlights}. A quality ${category.toLowerCase()} pick from ShopKart with easy returns, secure payments and doorstep delivery across India.`,
@@ -101,3 +138,12 @@ export const coupons = {
   FESTIVE20: { label: '20% off up to ₹2,000 (min ₹2,999)', min: 2999, apply: (t) => Math.min(2000, Math.round(t * 0.20)) },
   FREESHIP: { label: 'Free delivery', min: 0, apply: () => 0, freeShip: true },
 };
+
+// Realism helpers shared by cards / product page / cart.
+export const emiPerMonth = (price) => Math.max(99, Math.round(Number(price || 0) / 12));
+export const deliveryDate = (days = 3) => new Date(Date.now() + days * 864e5)
+  .toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' });
+export const deliveryDateShort = (days = 3) => new Date(Date.now() + days * 864e5)
+  .toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' });
+// Deterministic "% claimed" for deals (stable per product, no flicker).
+export const claimedPct = (p) => 35 + ((Number(p.id) * 37 + Number(p.ratingCount || 0)) % 60);

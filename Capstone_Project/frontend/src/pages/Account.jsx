@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { STAGES, stageLabel, useStore } from '../context/StoreContext.jsx';
 import { ProductCard, ProductImg } from '../components/ui.jsx';
 import OtpScreen from '../components/Otp.jsx';
-import { coupons, formatINR } from '../data/catalog.js';
+import { coupons, deliveryDate, emiPerMonth, formatINR } from '../data/catalog.js';
 
 export function priceSummary(cartDetailed, couponCode) {
   const mrpTotal = cartDetailed.reduce((s, i) => s + i.product.mrp * i.qty, 0);
@@ -27,6 +27,8 @@ function SummaryBox({ s, couponCode }) {
       <div><span>Delivery charges</span><b className={s.delivery === 0 ? 'green' : ''}>{s.delivery === 0 ? 'FREE' : formatINR(s.delivery)}</b></div>
       <div className="summary-total"><span>Total Amount</span><b>{formatINR(s.total)}</b></div>
       <p className="green">You will save {formatINR(s.savings)} on this order 🎉</p>
+      <div><span>Estimated delivery</span><b>{deliveryDate(3)}</b></div>
+      {s.total >= 3000 && <div><span>No-Cost EMI</span><b>{formatINR(emiPerMonth(s.total))}/month × 12</b></div>}
       {s.subtotal > 0 && s.subtotal < 499 && <p className="muted">Add {formatINR(499 - s.subtotal)} more for FREE delivery</p>}
     </div>
   );
@@ -63,7 +65,8 @@ export function Cart() {
               <Link to={`/product/${p.id}`}><ProductImg p={p} /></Link>
               <div className="cart-item-info">
                 <Link to={`/product/${p.id}`}><b>{p.name}</b></Link>
-                <span className="muted">{p.brand} · {p.category}</span>
+                <span className="muted">{p.brand} · {p.category} · Sold by {p.seller || 'ShopKart Retail'}</span>
+                <span className="green small">Delivery by {deliveryDate(3)}{p.price >= 499 ? ' · FREE' : ''}</span>
                 <div><b>{formatINR(p.price * qty)}</b> <s className="muted">{formatINR(p.mrp * qty)}</s> <span className="green">{Math.round((1 - p.price / p.mrp) * 100)}% off</span></div>
                 <div className="cart-actions">
                   <div className="stepper"><button onClick={() => setQty(p.id, qty - 1)}>−</button><b>{qty}</b><button onClick={() => setQty(p.id, Math.min(10, qty + 1))}>+</button></div>
@@ -106,10 +109,10 @@ export function Wishlist() {
 const emptyAddress = { name: '', phone: '', pincode: '', city: '', state: '', line: '' };
 
 export function Checkout() {
-  const { cartDetailed, user, placeOrder, toast } = useStore();
+  const { cartDetailed, user, placeOrder, toast, online, location } = useStore();
   const navigate = useNavigate();
   const saved = useMemo(() => { try { return JSON.parse(localStorage.getItem('sk_addresses') || '[]'); } catch { return []; } }, []);
-  const [address, setAddress] = useState(saved[0] || { ...emptyAddress, name: user?.name || '' });
+  const [address, setAddress] = useState(saved[0] || { ...emptyAddress, name: user?.name || '', phone: user?.phone || '', pincode: location?.pincode || '', city: location?.city || '' });
   const [pay, setPay] = useState('UPI');
   const [upi, setUpi] = useState('');
   const [card, setCard] = useState({ number: '', expiry: '', cvv: '', name: '' });
@@ -147,15 +150,24 @@ export function Checkout() {
     // Save address for next time
     const all = [address, ...saved.filter((a) => JSON.stringify(a) !== JSON.stringify(address))].slice(0, 3);
     localStorage.setItem('sk_addresses', JSON.stringify(all));
-    const order = await placeOrder({
-      items: cartDetailed.map(({ product: p, qty }) => ({ id: p.id, name: p.name, image: p.image, price: p.price, mrp: p.mrp, qty })),
-      address, payment: pay === 'CARD' ? `Card •••• ${card.number.replace(/\s/g, '').slice(-4)}` : pay === 'UPI' ? `UPI (${upi})` : 'Cash on Delivery',
-      subtotal: s.subtotal, delivery: s.delivery, couponDiscount: s.couponDiscount, couponCode: s.couponValid ? couponCode : '',
-      total: s.total,
-    });
+    let order;
+    try {
+      order = await placeOrder({
+        items: cartDetailed.map(({ product: p, qty }) => ({ id: p.id, name: p.name, image: p.image, price: p.price, mrp: p.mrp, qty })),
+        address, payment: pay === 'CARD' ? `Card •••• ${card.number.replace(/\s/g, '').slice(-4)}` : pay === 'UPI' ? `UPI (${upi})` : 'Cash on Delivery',
+        paymentMethod: pay, upiId: pay === 'UPI' ? upi.trim() : undefined,
+        cardNumber: pay === 'CARD' ? card.number.replace(/\s/g, '') : undefined,
+        subtotal: s.subtotal, delivery: s.delivery, couponDiscount: s.couponDiscount, couponCode: s.couponValid ? couponCode : '',
+        total: s.total,
+      });
+    } catch (err) {
+      setPlacing(false);
+      setError(err?.response?.data?.message || 'Order could not be placed on the server. Your cart is safe — please try again.');
+      return;
+    }
     localStorage.removeItem('sk_coupon');
     setPlacing(false);
-    toast('Order placed successfully 🎉');
+    toast(order.backendSynced ? 'Order placed successfully 🎉 (saved on server)' : 'Order placed successfully 🎉 (offline demo)');
     navigate(`/order-success/${order.id}`);
   };
 
@@ -165,7 +177,10 @@ export function Checkout() {
 
   return (
     <main className="page"><h1>Checkout</h1>
-      {!user && <p className="notice">You are checking out as guest. <Link to="/login">Login</Link> to see this order under My Orders (demo: customer@shopkart.in / customer123).</p>}
+      <ol className="checkout-steps"><li className="done">🛒 Cart</li><li className="on">📍 Address</li><li className="on">💳 Payment</li><li>🎉 Done</li></ol>
+      {!user && online && <p className="notice">🔒 Please <Link to="/login">login</Link> to place this order — the backend saves orders, payments and delivery tracking against your account.</p>}
+      {!user && !online && <p className="notice">You are checking out as guest (offline demo). <Link to="/login">Login</Link> to see this order under My Orders (demo: customer@shopkart.in / customer123).</p>}
+      <p className="muted">🚚 Estimated delivery by <b>{deliveryDate(3)}</b> · You save <b className="green">{formatINR(s.savings)}</b> on this order</p>
       <form className="two-col" onSubmit={submit}>
         <section className="panel">
           <h2>1. Delivery Address</h2>
@@ -205,7 +220,9 @@ export function Checkout() {
             {cartDetailed.map(({ product: p, qty }) => <div key={p.id}><span>{p.name} × {qty}</span><b>{formatINR(p.price * qty)}</b></div>)}
           </div>
           <SummaryBox s={s} couponCode={couponCode} />
-          <button className="btn btn-buy big full" disabled={placing} type="submit">{placing ? 'Placing order…' : `Place Order · ${formatINR(s.total)}`}</button>
+          <button className="btn btn-buy big full" disabled={placing || (!user && online)} type="submit">
+            {placing ? 'Placing order…' : !user && online ? 'Login to Place Order' : `Place Order · ${formatINR(s.total)}`}</button>
+          <p className="muted small">🔒 Secure payments · UPI / Card / COD · Easy 7-day returns</p>
         </aside>
       </form>
     </main>
@@ -227,7 +244,7 @@ export function OrderSuccess() {
 const statusClass = (s) => `status-badge st-${s.toLowerCase()}`;
 
 export function Orders() {
-  const { user, myOrders } = useStore();
+  const { user, myOrders, addToCart } = useStore();
   if (!user) return <main className="page"><div className="empty"><div className="empty-icon">📦</div><h2>Login to see your orders</h2><p>Demo customer: customer@shopkart.in / customer123</p><Link className="btn btn-primary" to="/login">Login</Link></div></main>;
   return (
     <main className="page"><h1>My Orders ({myOrders.length})</h1>
@@ -238,6 +255,8 @@ export function Orders() {
             <span className={statusClass(o.status)}>{stageLabel(o.status)}</span></div>
           <div className="order-items">{o.items.map((i) => <span key={i.id}><ProductImg src={i.image} id={i.id} />{i.name} × {i.qty}</span>)}</div>
           <div className="order-foot"><b>{formatINR(o.total)}</b><span className="muted">{o.payment}</span>
+            {!['DELIVERED', 'CANCELLED'].includes(o.status) && <span className="green">Expected by {deliveryDate(3)}</span>}
+            <button className="btn btn-small" onClick={() => o.items.forEach((i) => addToCart(i.id, i.qty, true))}>↻ Buy Again</button>
             <Link className="btn btn-small" to={`/orders/${o.id}`}>Track / Details →</Link></div>
         </article>
       ))}
@@ -286,7 +305,9 @@ export function OrderDetail() {
             {o.couponDiscount > 0 && <div><span>Coupon {o.couponCode}</span><b className="green">− {formatINR(o.couponDiscount)}</b></div>}
             <div><span>Delivery</span><b className={o.delivery === 0 ? 'green' : ''}>{o.delivery === 0 ? 'FREE' : formatINR(o.delivery)}</b></div>
             <div className="summary-total"><span>Total {o.payment?.includes('Cash') ? 'to pay' : 'paid'}</span><b>{formatINR(o.total)}</b></div>
-            <p className="muted small">Payment: {o.payment}</p>
+            <p className="muted small">Payment: {o.payment}{o.transactionId ? ` · Txn ${o.transactionId}` : ''}</p>
+            {o.items?.some((i) => i.mrp > i.price) && <p className="green">You saved {formatINR(o.items.reduce((sum, i) => sum + (i.mrp - i.price) * i.qty, 0) + (o.couponDiscount || 0))} on this order 🎉</p>}
+            {!['DELIVERED', 'CANCELLED'].includes(o.status) && <p>🚚 Expected delivery by <b>{deliveryDate(3)}</b></p>}
           </div>
           <div className="summary"><h3>Delivery Address</h3>
             <p><b>{o.address?.name}</b><br />{o.address?.line}<br />{o.address?.city}, {o.address?.state} — {o.address?.pincode}<br />📞 {o.address?.phone}</p>

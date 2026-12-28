@@ -1,8 +1,12 @@
+# ShopKart - all 7 business services share ONE MySQL database named
+# "Ecommerce"; each service owns only its service-prefixed tables
+# (auth_users, product_products, cart_items, order_orders, ...).
 services:
   mysql:
     image: mysql:8
     environment:
       MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:-shopkart-demo}
+      MYSQL_DATABASE: Ecommerce
     ports: ["3306:3306"]
     healthcheck:
       test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
@@ -19,10 +23,7 @@ services:
     ports: ["8080:8080"]
     environment:
       EUREKA_URL: http://eureka-server:8761/eureka/
-      DB_USERNAME: root
-      DB_PASSWORD: ${DB_PASSWORD:-shopkart-demo}
-      SPRING_DATASOURCE_URL: "jdbc:mysql://mysql:3306/shopkart_authdb?createDatabaseIfNotExist=true&useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true"
-    depends_on: [eureka-server, mysql]
+    depends_on: [eureka-server]
   auth-service:
     build: ./backend/auth-service
     ports: ["8081:8081"]
@@ -30,7 +31,7 @@ services:
       EUREKA_URL: http://eureka-server:8761/eureka/
       DB_USERNAME: root
       DB_PASSWORD: ${DB_PASSWORD:-shopkart-demo}
-      SPRING_DATASOURCE_URL: "jdbc:mysql://mysql:3306/shopkart_productdb?createDatabaseIfNotExist=true&useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true"
+      SPRING_DATASOURCE_URL: "jdbc:mysql://mysql:3306/Ecommerce?createDatabaseIfNotExist=true&useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true"
     depends_on: [eureka-server, mysql]
   product-service:
     build: ./backend/product-service
@@ -39,7 +40,7 @@ services:
       EUREKA_URL: http://eureka-server:8761/eureka/
       DB_USERNAME: root
       DB_PASSWORD: ${DB_PASSWORD:-shopkart-demo}
-      SPRING_DATASOURCE_URL: "jdbc:mysql://mysql:3306/shopkart_cartdb?createDatabaseIfNotExist=true&useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true"
+      SPRING_DATASOURCE_URL: "jdbc:mysql://mysql:3306/Ecommerce?createDatabaseIfNotExist=true&useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true"
     depends_on: [eureka-server, mysql]
   cart-service:
     build: ./backend/cart-service
@@ -48,7 +49,7 @@ services:
       EUREKA_URL: http://eureka-server:8761/eureka/
       DB_USERNAME: root
       DB_PASSWORD: ${DB_PASSWORD:-shopkart-demo}
-      SPRING_DATASOURCE_URL: "jdbc:mysql://mysql:3306/shopkart_orderdb?createDatabaseIfNotExist=true&useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true"
+      SPRING_DATASOURCE_URL: "jdbc:mysql://mysql:3306/Ecommerce?createDatabaseIfNotExist=true&useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true"
     depends_on: [eureka-server, mysql]
   order-service:
     build: ./backend/order-service
@@ -57,7 +58,7 @@ services:
       EUREKA_URL: http://eureka-server:8761/eureka/
       DB_USERNAME: root
       DB_PASSWORD: ${DB_PASSWORD:-shopkart-demo}
-      SPRING_DATASOURCE_URL: "jdbc:mysql://mysql:3306/shopkart_paymentdb?createDatabaseIfNotExist=true&useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true"
+      SPRING_DATASOURCE_URL: "jdbc:mysql://mysql:3306/Ecommerce?createDatabaseIfNotExist=true&useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true"
     depends_on: [eureka-server, mysql]
   payment-service:
     build: ./backend/payment-service
@@ -66,14 +67,17 @@ services:
       EUREKA_URL: http://eureka-server:8761/eureka/
       DB_USERNAME: root
       DB_PASSWORD: ${DB_PASSWORD:-shopkart-demo}
-      SPRING_DATASOURCE_URL: "jdbc:mysql://mysql:3306/shopkart_inventorydb?createDatabaseIfNotExist=true&useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true"
+      SPRING_DATASOURCE_URL: "jdbc:mysql://mysql:3306/Ecommerce?createDatabaseIfNotExist=true&useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true"
     depends_on: [eureka-server, mysql]
   inventory-service:
     build: ./backend/inventory-service
     ports: ["8086:8086"]
     environment:
       EUREKA_URL: http://eureka-server:8761/eureka/
-    depends_on: [eureka-server]
+      DB_USERNAME: root
+      DB_PASSWORD: ${DB_PASSWORD:-shopkart-demo}
+      SPRING_DATASOURCE_URL: "jdbc:mysql://mysql:3306/Ecommerce?createDatabaseIfNotExist=true&useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true"
+    depends_on: [eureka-server, mysql]
   delivery-service:
     build: ./backend/delivery-service
     ports: ["8087:8087"]
@@ -81,7 +85,7 @@ services:
       EUREKA_URL: http://eureka-server:8761/eureka/
       DB_USERNAME: root
       DB_PASSWORD: ${DB_PASSWORD:-shopkart-demo}
-      SPRING_DATASOURCE_URL: "jdbc:mysql://mysql:3306/shopkart_deliverydb?createDatabaseIfNotExist=true&useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true"
+      SPRING_DATASOURCE_URL: "jdbc:mysql://mysql:3306/Ecommerce?createDatabaseIfNotExist=true&useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true"
     depends_on: [eureka-server, mysql]
   frontend:
     build: ./frontend

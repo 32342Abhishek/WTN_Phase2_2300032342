@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useStore } from '../context/StoreContext.jsx';
 import { ProductCard, ProductImg, SkeletonGrid } from '../components/ui.jsx';
-import { discountPct } from '../data/catalog.js';
+import { categoryImages, discountPct, heroImages } from '../data/catalog.js';
 
 const slides = [
   { title: 'Big Saving Days are LIVE!', sub: 'Up to 70% off Electronics, Fashion & more', cta: 'Shop Electronics', to: '/products?cat=Electronics', cls: 'slide-1', cat: 'Electronics' },
@@ -35,7 +35,7 @@ function Rail({ title, icon, items, to }) {
 }
 
 export default function Home() {
-  const { products, loadingProducts, addDemoTrio, categoriesList } = useStore();
+  const { products, loadingProducts, addDemoTrio, categoriesList, recent, productById, user } = useStore();
   const [slide, setSlide] = useState(0);
   const countdown = useCountdown();
   const navigate = useNavigate();
@@ -46,10 +46,14 @@ export default function Home() {
   const electronics = useMemo(() => products.filter((p) => p.category === 'Electronics').slice(0, 8), [products]);
   const fashion = useMemo(() => products.filter((p) => p.category === 'Fashion').slice(0, 8), [products]);
   const topRated = useMemo(() => [...products].sort((a, b) => b.rating - a.rating).slice(0, 8), [products]);
+  const recentItems = useMemo(() => recent.map(productById).filter(Boolean).slice(0, 8), [recent, productById]);
 
   return (
     <main className="page">
       <section className={`hero ${slides[slide].cls}`}>
+        <img className="hero-bg" key={`bg-${slide}`} alt=""
+          src={slide % 2 === 0 ? heroImages[slide / 2] || heroImages[0] : categoryImages[slides[slide].cat] || heroImages[1]}
+          onError={(e) => { e.currentTarget.style.display = 'none'; }} />
         <button className="hero-arrow left" onClick={() => setSlide((slide - 1 + slides.length) % slides.length)} aria-label="Previous">‹</button>
         <div className="hero-text" key={slide}>
           <h1>{slides[slide].title}</h1><p>{slides[slide].sub}</p>
@@ -72,8 +76,12 @@ export default function Home() {
           const inCat = products.filter((p) => p.category === c.name);
           const cover = inCat[0];
           return (
-            <Link key={c.id} to={`/products?cat=${encodeURIComponent(c.name)}`} className="cat-tile">
-              {cover && <ProductImg p={cover} className="cat-photo" />}
+            <Link key={c.id} to={`/products?cat=${encodeURIComponent(c.name)}`} className="cat-tile cat-circle">
+              {(categoryImages[c.name] || cover) && (
+                <span className="cat-circle-img">
+                  <img src={categoryImages[c.name] || cover.image} alt={c.name} loading="lazy"
+                    onError={(e) => { if (cover) e.currentTarget.src = cover.image; }} />
+                </span>)}
               <span className="cat-tile-label"><b>{c.name}</b>
               <small>{inCat.length ? `From ₹${Math.min(...inCat.map((p) => p.price)).toLocaleString('en-IN')}` : 'Shop now'}</small></span>
             </Link>
@@ -81,6 +89,13 @@ export default function Home() {
         })}
       </section>
 
+      <div className="bank-strip">
+        <span>🏦 <b>Bank Offers:</b></span>
+        <span>10% instant discount on HDFC Bank cards*</span>
+        <span>5% cashback on ShopKart Axis card*</span>
+        <span>No-Cost EMI from ₹499/month*</span>
+        <small>*Demo offers for the capstone storefront</small>
+      </div>
       <div className="features">
         <span>🚚 Free delivery above ₹499</span><span>🔒 Secure UPI / Card / COD</span><span>↩️ Easy 7-day returns</span><span>🏷️ Coupons FIRST10 · FESTIVE20</span><span>📍 Live delivery tracking</span>
       </div>
@@ -93,7 +108,7 @@ export default function Home() {
               <span className="countdown">Ends in <b>{countdown}</b></span>
               <Link className="btn btn-small" to="/products?sort=discount">View All →</Link>
             </div>
-            <div className="rail">{deals.map((p) => <ProductCard key={p.id} p={p} />)}</div>
+            <div className="rail">{deals.map((p) => <ProductCard key={p.id} p={p} showClaimed />)}</div>
           </section>
 
           <div className="promo-row">
@@ -110,6 +125,10 @@ export default function Home() {
             })}
           </div>
 
+          {recentItems.length > 0 && (
+            <Rail title={user ? `Recently viewed by ${user.name.split(' ')[0]}` : 'Recently viewed'} icon="👀"
+              items={recentItems} to="/products" />
+          )}
           <Rail title="Best of Electronics" icon="" items={electronics} to="/products?cat=Electronics" />
           <Rail title="Fashion Trends" icon="" items={fashion} to="/products?cat=Fashion" />
           <Rail title="Top Rated by Customers" icon="⭐" items={topRated} to="/products?sort=rating" />

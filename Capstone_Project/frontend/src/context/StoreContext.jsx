@@ -1,6 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import api from '../api.js';
-import { catalog, categories as staticCategories, demoTrioIds } from '../data/catalog.js';
+import { buildViews, catalog, categories as staticCategories, demoTrioIds } from '../data/catalog.js';
 
 const StoreCtx = createContext(null);
 export const useStore = () => useContext(StoreCtx);
@@ -46,7 +46,11 @@ export const localUsers = () => {
 const AUTH_OPTS = { timeout: 10000 }; // auth may cold-start; refused connections still fail fast
 
 const apiMsg = (e, fallback) => e?.response?.data?.message || e?.response?.data?.error || fallback;
-const isNetworkError = (e) => !e?.response; // no HTTP response => backend unreachable => offline demo
+// Backend unreachable (no response, or gateway 502/503/504 because a
+// service is down) => offline demo fallback. Real HTTP errors (400/401/403)
+// are surfaced to the user, never masked by local data.
+const isNetworkError = (e) => !e?.response || [502, 503, 504].includes(e.response.status);
+export const numericId = (v) => (/^\d+$/.test(String(v ?? '')) ? Number(v) : null);
 const genOtp = () => String(Math.floor(100000 + Math.random() * 900000));
 function storePendingOtp(email, purpose) {
   const otp = genOtp();
@@ -95,7 +99,7 @@ function seedOrders() {
 function normalizeProduct(p) {
   const id = p.id ?? p.productId;
   const base = catalog.find((c) => String(c.id) === String(id)) || {};
-  return {
+  const out = {
     ...base, ...p, id,
     name: p.name || p.title || base.name || 'Product',
     category: p.category || base.category || 'Electronics',
@@ -106,10 +110,49 @@ function normalizeProduct(p) {
     ratingCount: Number(p.ratingCount ?? p.ratings ?? base.ratingCount ?? 100),
     stock: Number(p.stock ?? p.inventory ?? base.stock ?? 50),
     image: p.image || p.imageUrl || base.image || `/products/p${id}.svg`,
-    highlights: Array.isArray(p.highlights) ? p.highlights : (base.highlights || ['Quality assured by ShopKart']),
+    // Backend stores one imageUrl and no gallery: reuse the bundled views
+    // when it is the same photo, otherwise derive views from that single
+    // photo (transform fallback) so admin-added products still rotate.
+    gallery: undefined, views: undefined,
+    assured: p.assured ?? base.assured ?? Number(p.rating ?? base.rating ?? 0) >= 4.3,
+    seller: p.seller || base.seller || 'ShopKart Retail',
+    highlights: Array.isArray(p.highlights) ? p.highlights
+      : typeof p.highlights === 'string' && p.highlights.trim() ? p.highlights.split(',').map((h) => h.trim()).filter(Boolean)
+      : (base.highlights || ['Quality assured by ShopKart']),
     description: p.description || base.description || '',
     reviews: Array.isArray(p.reviews) ? p.reviews : (base.reviews || []),
     badge: p.badge || base.badge || null,
+  };
+  const samePhoto = base.image && out.image === base.image;
+  out.views = samePhoto && base.views ? base.views
+    : buildViews({ id: samePhoto ? id : null, image: out.image, category: out.category });
+  out.gallery = out.views;
+  return out;
+}
+
+// Backend order -> local order shape used by Orders/OrderDetail/Admin.
+export function normalizeOrder(o, fallbackEmail = '') {
+  const items = (o.items || []).map((i) => ({
+    id: i.productId ?? i.id, name: i.productName || i.name || 'Product',
+    image: i.imageUrl || i.image || '', price: Number(i.price || 0),
+    mrp: Number(i.mrp || i.price || 0), qty: Number(i.quantity ?? i.qty ?? 1),
+  }));
+  const total = Number(o.totalAmount ?? o.total ?? items.reduce((sum, i) => sum + i.price * i.qty, 0));
+  const status = String(o.status || 'PLACED').toUpperCase();
+  return {
+    id: String(o.id ?? o.orderId), orderNumber: o.orderNumber || null,
+    userEmail: (o.email || o.userEmail || fallbackEmail || '').toLowerCase(),
+    items,
+    address: o.address && typeof o.address === 'object' ? o.address : {
+      name: o.customerName || '', phone: o.phone || '', pincode: o.pincode || '',
+      city: o.city || '', state: o.state || '', line: typeof o.address === 'string' ? o.address : '',
+    },
+    payment: o.paymentMethod || o.payment || 'UPI',
+    subtotal: Number(o.subtotal ?? total), delivery: Number(o.delivery ?? 0),
+    couponDiscount: Number(o.couponDiscount ?? 0), couponCode: o.couponCode || '',
+    total, status, placedAt: o.createdAt || o.placedAt || new Date().toISOString(),
+    history: o.history || [{ stage: status, at: o.createdAt || o.placedAt || new Date().toISOString() }],
+    backendSynced: true,
   };
 }
 
@@ -125,6 +168,8 @@ export function StoreProvider({ children }) {
     const savedCats = load('sk_categories', null);
     return Array.isArray(savedCats) && savedCats.length ? savedCats : staticCategories.map((name) => ({ id: name, name }));
   });
+  const [recent, setRecent] = useState(() => load('sk_recent', [])); // product ids, newest first
+  const [location, setLocationState] = useState(() => load('sk_location', { city: 'Bengaluru', pincode: '560001' }));
   const [toasts, setToasts] = useState([]);
   const toastId = useRef(0);
 
@@ -138,6 +183,13 @@ export function StoreProvider({ children }) {
   useEffect(() => save('sk_wishlist', wishlist), [wishlist]);
   useEffect(() => save('sk_orders', orders), [orders]);
   useEffect(() => { if (user) save('sk_user', user); else localStorage.removeItem('sk_user'); }, [user]);
+  useEffect(() => save('sk_recent', recent), [recent]);
+  const markViewed = useCallback((id) => {
+    setRecent((r) => [id, ...r.filter((x) => String(x) !== String(id))].slice(0, 12));
+  }, []);
+  const setLocation = useCallback((loc) => {
+    setLocationState(loc); save('sk_location', loc);
+  }, []);
 
   // Probe backend once on load; fall back to bundled catalog if unreachable.
   useEffect(() => {
@@ -146,8 +198,7 @@ export function StoreProvider({ children }) {
       try {
         const { data } = await api.get('/api/products');
         const list = Array.isArray(data) ? data : (data.products || data.content || []);
-        if (!cancelled && list.length) { setProducts(list.map(normalizeProduct)); setOnline(true); }
-        else if (!cancelled) setOnline(false);
+        if (!cancelled) { setOnline(true); if (list.length) setProducts(list.map(normalizeProduct)); }
       } catch { if (!cancelled) setOnline(false); }
       finally { if (!cancelled) setLoadingProducts(false); }
       try {
@@ -162,32 +213,114 @@ export function StoreProvider({ children }) {
 
   const productById = useCallback((id) => products.find((p) => String(p.id) === String(id)), [products]);
 
-  // Fire-and-forget API mirror; local state is always the UI source of truth.
+  // API mirror: local state updates instantly; when the backend is up and
+  // the user is a real backend account (numeric id) the same change is
+  // written through the real API. Cart/wishlist row ids returned by the
+  // backend are remembered because its DELETE/PUT take the row id.
   const mirror = useCallback((fn) => { if (online && user) fn().catch(() => {}); }, [online, user]);
+  const remoteIds = useCallback((key) => load(key, {}), []);
+  const rememberRemoteId = useCallback((key, productId, rowId) => {
+    if (rowId == null) return;
+    const all = load(key, {}); all[String(productId)] = rowId; save(key, all);
+  }, []);
+  const forgetRemoteId = useCallback((key, productId) => {
+    const all = load(key, {}); delete all[String(productId)]; save(key, all);
+  }, []);
+
+  // When backend + real account: pull cart, wishlist and orders from the
+  // API and merge with anything added locally as a guest.
+  const syncedFor = useRef(null);
+  useEffect(() => {
+    const uid = numericId(user?.id);
+    if (!online || !uid || syncedFor.current === uid) return;
+    syncedFor.current = uid;
+    (async () => {
+      try {
+        const { data } = await api.get(`/api/cart/${uid}`);
+        const rows = Array.isArray(data) ? data : [];
+        rows.forEach((r) => rememberRemoteId('sk_remote_cart', r.productId, r.id));
+        if (rows.length) setCart((local) => {
+          const merged = new Map(local.map((i) => [String(i.id), { ...i }]));
+          rows.forEach((r) => {
+            const cur = merged.get(String(r.productId));
+            merged.set(String(r.productId), { id: r.productId, qty: Math.max(cur?.qty || 0, r.quantity || 1) });
+          });
+          return [...merged.values()];
+        });
+      } catch { /* keep local cart */ }
+      try {
+        const { data } = await api.get(`/api/wishlist/${uid}`);
+        const rows = Array.isArray(data) ? data : [];
+        rows.forEach((r) => rememberRemoteId('sk_remote_wishlist', r.productId, r.id));
+        if (rows.length) setWishlist((local) => [...new Set([...local, ...rows.map((r) => r.productId)])]);
+      } catch { /* keep local wishlist */ }
+      try {
+        const url = user.role === 'ADMIN' ? '/api/orders' : `/api/orders/user/${uid}`;
+        const { data } = await api.get(url);
+        const rows = (Array.isArray(data) ? data : []).map((o) => normalizeOrder(o, user.email));
+        if (rows.length) setOrders((local) => {
+          const byId = new Map(local.map((o) => [String(o.id), o]));
+          rows.forEach((o) => byId.set(String(o.id), { ...byId.get(String(o.id)), ...o,
+            history: byId.get(String(o.id))?.history?.length > 1 ? byId.get(String(o.id)).history : o.history }));
+          return [...byId.values()].sort((x, y) => new Date(y.placedAt) - new Date(x.placedAt));
+        });
+      } catch { /* keep local orders */ }
+    })();
+  }, [online, user, rememberRemoteId]);
+
+  const productPayload = useCallback((id) => {
+    const prod = products.find((x) => String(x.id) === String(id)) || {};
+    return { productName: prod.name || 'Product', price: Number(prod.price || 0),
+      mrp: Number(prod.mrp || prod.price || 0), imageUrl: prod.image || '' };
+  }, [products]);
 
   const addToCart = useCallback((id, qty = 1, silent = false) => {
     setCart((c) => {
       const found = c.find((i) => String(i.id) === String(id));
       return found ? c.map((i) => (String(i.id) === String(id) ? { ...i, qty: i.qty + qty } : i)) : [...c, { id, qty }];
     });
-    mirror(() => api.post('/api/cart/items', { productId: id, quantity: qty }));
+    const uid = numericId(user?.id);
+    if (online && uid && numericId(id)) {
+      api.post('/api/cart', { userId: uid, productId: numericId(id), quantity: qty, ...productPayload(id) })
+        .then(({ data }) => rememberRemoteId('sk_remote_cart', id, data?.id)).catch(() => {});
+    }
     if (!silent) toast('Added to cart 🛒');
-  }, [mirror, toast]);
+  }, [online, user, productPayload, rememberRemoteId, toast]);
 
   const setQty = useCallback((id, qty) => {
     setCart((c) => (qty <= 0 ? c.filter((i) => String(i.id) !== String(id)) : c.map((i) => (String(i.id) === String(id) ? { ...i, qty } : i))));
-  }, []);
-  const removeFromCart = useCallback((id) => { setCart((c) => c.filter((i) => String(i.id) !== String(id))); toast('Removed from cart', 'info'); }, [toast]);
-  const clearCart = useCallback(() => setCart([]), []);
+    const rowId = remoteIds('sk_remote_cart')[String(id)];
+    if (online && rowId) {
+      if (qty <= 0) { api.delete(`/api/cart/${rowId}`).catch(() => {}); forgetRemoteId('sk_remote_cart', id); }
+      else api.put(`/api/cart/${rowId}`, { quantity: qty }).catch(() => {});
+    }
+  }, [online, remoteIds, forgetRemoteId]);
+  const removeFromCart = useCallback((id) => {
+    setCart((c) => c.filter((i) => String(i.id) !== String(id))); toast('Removed from cart', 'info');
+    const rowId = remoteIds('sk_remote_cart')[String(id)];
+    if (online && rowId) { api.delete(`/api/cart/${rowId}`).catch(() => {}); forgetRemoteId('sk_remote_cart', id); }
+  }, [online, remoteIds, forgetRemoteId, toast]);
+  const clearCart = useCallback(() => {
+    setCart([]);
+    const uid = numericId(user?.id);
+    if (online && uid) { api.delete(`/api/cart/user/${uid}`).catch(() => {}); save('sk_remote_cart', {}); }
+  }, [online, user]);
 
   const toggleWishlist = useCallback((id) => {
-    setWishlist((w) => {
-      const has = w.some((x) => String(x) === String(id));
-      toast(has ? 'Removed from wishlist' : 'Saved to wishlist ❤️', 'info');
-      return has ? w.filter((x) => String(x) !== String(id)) : [...w, id];
-    });
-    mirror(() => api.post('/api/wishlist', { productId: id }));
-  }, [mirror, toast]);
+    const has = wishlist.some((x) => String(x) === String(id));
+    setWishlist((w) => (has ? w.filter((x) => String(x) !== String(id)) : [...w, id]));
+    toast(has ? 'Removed from wishlist' : 'Saved to wishlist ❤️', 'info');
+    const uid = numericId(user?.id);
+    if (online && uid && numericId(id)) {
+      if (has) {
+        const rowId = remoteIds('sk_remote_wishlist')[String(id)];
+        if (rowId) { api.delete(`/api/wishlist/${rowId}`).catch(() => {}); forgetRemoteId('sk_remote_wishlist', id); }
+      } else {
+        api.post('/api/wishlist', { userId: uid, productId: numericId(id), ...productPayload(id) })
+          .then(({ data }) => rememberRemoteId('sk_remote_wishlist', id, data?.id)).catch(() => {});
+      }
+    }
+  }, [wishlist, online, user, productPayload, remoteIds, rememberRemoteId, forgetRemoteId, toast]);
   const inWishlist = useCallback((id) => wishlist.some((x) => String(x) === String(id)), [wishlist]);
 
   const addDemoTrio = useCallback(() => {
@@ -224,12 +357,14 @@ export function StoreProvider({ children }) {
       if (e?.response?.status === 403 && /verify/i.test(msg)) {
         return { ok: false, needsVerify: true, email: em, error: msg || 'Please verify your email with OTP before logging in.' };
       }
-      // Backend unreachable OR it rejected a known local/demo account:
-      // exact local credential match still logs in (offline demo fallback).
+      // Only when the backend is unreachable do we fall back to local /
+      // demo accounts (labelled offline demo). A real backend rejection
+      // (wrong password etc.) is shown as-is.
+      if (!isNetworkError(e)) return { ok: false, error: msg || 'Login failed. Please check your email and password.' };
       const local = localLoginCheck(em, password);
-      if (local.user) return startSession(local.user, `Welcome, ${local.user.name}!${isNetworkError(e) ? ' (offline demo mode)' : ''}`);
+      if (local.user) { setOnline(false); return startSession(local.user, `Welcome, ${local.user.name}! (offline demo mode)`); }
       if (local.needsVerify) return { ok: false, needsVerify: true, email: em, error: local.error };
-      return { ok: false, error: isNetworkError(e) ? local.error : (msg || local.error) };
+      return { ok: false, error: local.error };
     }
   }, [startSession, localLoginCheck]);
 
@@ -314,28 +449,66 @@ export function StoreProvider({ children }) {
   // longer possible, so this just starts the OTP flow.
   const register = useCallback((name, email, password) => registerAccount({ name, email, password }), [registerAccount]);
 
-  const logout = useCallback(() => { setUser(null); toast('Logged out. See you soon!', 'info'); }, [toast]);
+  const logout = useCallback(() => { syncedFor.current = null; setUser(null); toast('Logged out. See you soon!', 'info'); }, [toast]);
 
+  // Place order. Backend up + real account: POST /api/orders with the
+  // backend's exact shape (order-service then reduces inventory and
+  // creates the delivery shipment), then POST /api/payments for prepaid
+  // methods. COD has no payment record until delivery. Backend down (or
+  // offline demo account): local order, clearly flagged backendSynced=false.
+  // A real HTTP error from the backend is thrown, not silently faked.
   const placeOrder = useCallback(async (draft) => {
-    let apiId = null;
-    if (online) {
-      try {
-        const { data } = await api.post('/api/orders', draft);
-        apiId = data?.id || data?.orderId || null;
-      } catch { /* fall through to local order */ }
+    const uid = numericId(user?.id);
+    let apiOrder = null; let paymentInfo = null;
+    if (online && uid) {
+      const payload = {
+        userId: uid,
+        customerName: draft.address?.name || user.name,
+        email: user.email,
+        phone: draft.address?.phone || '',
+        address: draft.address?.line || '',
+        city: draft.address?.city || '',
+        pincode: draft.address?.pincode || '',
+        paymentMethod: draft.paymentMethod || draft.payment || 'UPI',
+        totalAmount: draft.total,
+        items: draft.items.map((i) => ({
+          productId: numericId(i.id), productName: i.name, price: i.price,
+          quantity: i.qty, imageUrl: i.image || '',
+        })),
+      };
+      const { data } = await api.post('/api/orders', payload); // throws on HTTP error
+      apiOrder = data;
+      const method = (draft.paymentMethod || '').toUpperCase();
+      if (method === 'UPI' || method === 'CARD') {
+        try {
+          const { data: pay } = await api.post('/api/payments', {
+            orderId: data.id, userId: uid, amount: draft.total, method,
+            upiId: draft.upiId || undefined, cardNumber: draft.cardNumber || undefined,
+          });
+          paymentInfo = pay;
+          if (String(pay?.status).toUpperCase() === 'FAILED') {
+            toast('Payment declined by bank — order kept as unpaid, please retry payment from My Orders', 'error');
+          }
+        } catch { toast('Order placed, but payment could not be recorded on the server', 'error'); }
+      }
     }
     const order = {
       ...draft,
-      id: apiId ? String(apiId) : `SK${Date.now().toString().slice(-8)}`,
+      id: apiOrder ? String(apiOrder.id) : `SK${Date.now().toString().slice(-8)}`,
+      orderNumber: apiOrder?.orderNumber || null,
+      backendSynced: !!apiOrder,
+      paymentId: paymentInfo?.id || null,
+      transactionId: paymentInfo?.transactionId || null,
       userEmail: user?.email || draft.address?.email || 'guest@shopkart.in',
       status: 'PLACED',
       placedAt: new Date().toISOString(),
       history: [{ stage: 'PLACED', at: new Date().toISOString() }],
     };
+    delete order.cardNumber; delete order.upiId; // never persist payment secrets
     setOrders((o) => [order, ...o]);
     clearCart();
     return order;
-  }, [online, user, clearCart]);
+  }, [online, user, clearCart, toast]);
 
   const advanceOrder = useCallback((id) => {
     let next = null;
@@ -346,24 +519,25 @@ export function StoreProvider({ children }) {
       next = STAGES[idx + 1];
       return { ...o, status: next, history: [...(o.history || []), { stage: next, at: new Date().toISOString() }] };
     }));
-    mirror(() => api.put(`/api/delivery/order/${id}/advance`));
+    if (numericId(id)) mirror(() => api.put(`/api/delivery/order/${id}/advance`));
     setTimeout(() => toast(next ? `Delivery updated: ${stageLabel(next)} 🚚` : 'Order already delivered', 'info'), 0);
   }, [mirror, toast]);
 
   const cancelOrder = useCallback((id) => {
     setOrders((list) => list.map((o) => (String(o.id) === String(id) ? { ...o, status: 'CANCELLED', history: [...(o.history || []), { stage: 'CANCELLED', at: new Date().toISOString() }] } : o)));
-    mirror(() => api.put(`/api/orders/${id}/cancel`));
+    if (numericId(id)) mirror(() => api.put(`/api/orders/${id}/cancel`));
     toast('Order cancelled. Refund (if paid) in 3–5 days.', 'info');
   }, [mirror, toast]);
 
   const setOrderStatus = useCallback((id, status) => {
     setOrders((list) => list.map((o) => (String(o.id) === String(id)
       ? { ...o, status, history: [...(o.history || []), { stage: status, at: new Date().toISOString() }] } : o)));
-    mirror(() => (status === 'CANCELLED' ? api.put(`/api/orders/${id}/cancel`) : api.put(`/api/orders/${id}/status`, { status })));
+    if (numericId(id)) mirror(() => (status === 'CANCELLED' ? api.put(`/api/orders/${id}/cancel`) : api.put(`/api/orders/${id}/status`, { status })));
     toast(`Order ${id} → ${stageLabel(status)}`, 'info');
   }, [mirror, toast]);
 
-  // Admin product management (local + API mirror).
+  // Admin product management (local + API write-through with the exact
+  // ProductRequest shape; a newly created product adopts the backend id).
   const saveProduct = useCallback((p, opts = {}) => {
     const isNew = !p.id;
     const id = p.id || Math.max(0, ...products.map((x) => +x.id || 0)) + 1;
@@ -371,14 +545,30 @@ export function StoreProvider({ children }) {
     setProducts((list) => (list.some((x) => String(x.id) === String(id))
       ? list.map((x) => (String(x.id) === String(id) ? normalizeProduct({ ...x, ...record }) : x))
       : [normalizeProduct(record), ...list]));
-    const payload = { ...record, imageUrl: record.image, highlights: Array.isArray(record.highlights) ? record.highlights.join(', ') : record.highlights };
-    mirror(() => (isNew ? api.post('/api/products', payload) : api.put(`/api/products/${id}`, payload)));
+    const payload = {
+      name: record.name, brand: record.brand || 'ShopKart', category: record.category || 'Electronics',
+      price: Number(record.price || 0), mrp: Number(record.mrp || record.price || 0),
+      rating: Number(record.rating || 4.2), ratingCount: Number(record.ratingCount || 100),
+      stock: Number(record.stock || 0), description: record.description || '',
+      highlights: Array.isArray(record.highlights) ? record.highlights.join(', ') : (record.highlights || ''),
+      imageUrl: record.image, badge: record.badge || null,
+    };
+    if (online && user) {
+      const call = isNew ? api.post('/api/products', payload)
+        : numericId(id) ? api.put(`/api/products/${id}`, payload) : Promise.reject(new Error('local-only id'));
+      call.then(({ data }) => {
+        if (isNew && data?.id && String(data.id) !== String(id)) {
+          setProducts((list) => list.map((x) => (String(x.id) === String(id)
+            ? normalizeProduct({ ...x, ...data }) : x)));
+        }
+      }).catch(() => { if (!opts.silent) toast('Saved locally — server update failed (offline demo)', 'error'); });
+    }
     if (!opts.silent) toast(isNew ? 'Product added' : 'Product saved');
     return record;
-  }, [mirror, toast, products]);
+  }, [online, user, toast, products]);
   const deleteProduct = useCallback((id) => {
     setProducts((list) => list.filter((x) => String(x.id) !== String(id)));
-    mirror(() => api.delete(`/api/products/${id}`));
+    if (numericId(id)) mirror(() => api.delete(`/api/products/${id}`));
     toast('Product deleted', 'info');
   }, [mirror, toast]);
 
@@ -394,7 +584,7 @@ export function StoreProvider({ children }) {
     addToCart, setQty, removeFromCart, clearCart, toggleWishlist, inWishlist, addDemoTrio,
     login, register, registerAccount, verifyOtp, resendOtp, requestLoginOtp, logout,
     placeOrder, advanceOrder, cancelOrder, setOrderStatus, saveProduct, deleteProduct,
-    categoriesList, setCategoriesList, setOnline,
+    categoriesList, setCategoriesList, setOnline, recent, markViewed, location, setLocation,
   };
   return <StoreCtx.Provider value={value}>{children}</StoreCtx.Provider>;
 }

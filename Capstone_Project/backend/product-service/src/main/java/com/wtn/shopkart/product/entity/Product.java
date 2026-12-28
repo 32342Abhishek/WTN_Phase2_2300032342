@@ -9,7 +9,7 @@ import jakarta.persistence.Table;
 import jakarta.persistence.Transient;
 
 @Entity
-@Table(name = "products")
+@Table(name = "product_products")
 public class Product {
 
     @Id

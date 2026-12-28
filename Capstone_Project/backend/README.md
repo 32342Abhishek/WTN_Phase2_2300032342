@@ -21,11 +21,26 @@ the single entry point for the frontend.
 
 ## Run locally (MySQL by default)
 
-Business services connect to MySQL by default (databases
-`shopkart_authdb`, `shopkart_productdb`, `shopkart_cartdb`,
-`shopkart_orderdb`, `shopkart_paymentdb`, `shopkart_inventorydb`,
-`shopkart_deliverydb` — auto-created). Ensure MySQL 8 is running and set
-`DB_PASSWORD` (and optionally `DB_USERNAME`, default `root`).
+All 7 business services connect to MySQL by default and share **one single
+database named `Ecommerce`** (auto-created via
+`createDatabaseIfNotExist=true`). Services stay separated inside it by
+service-prefixed table names, and each service only touches its own tables:
+
+| Service | Tables in `Ecommerce` |
+| --- | --- |
+| auth-service | `auth_users` (OTP fields are columns in this table) |
+| product-service | `product_categories`, `product_products`, `product_reviews` |
+| cart-service | `cart_items`, `cart_wishlist_items` |
+| order-service | `order_orders`, `order_order_items` |
+| payment-service | `payment_payments` |
+| inventory-service | `inventory_items` |
+| delivery-service | `delivery_shipments`, `delivery_events` |
+
+Ensure MySQL 8 is running and set `DB_PASSWORD` (and optionally
+`DB_USERNAME`, default `root`). The old per-service databases
+(`shopkart_authdb`, `shopkart_productdb`, ...) are no longer used and can be
+dropped/ignored; `Ecommerce` seeds fresh demo data (incl. demo accounts) on
+first startup, and previously registered users do not carry over.
 No MySQL? add `--spring.profiles.active=demo` to each java -jar command
 for in-memory H2.
 
@@ -64,10 +79,12 @@ Or run one service during development with `mvn spring-boot:run` inside its fold
 
 ## Database profiles
 
-Default = MySQL (see above). `--spring.profiles.active=demo` = H2 in-memory.
-`application-mysql.properties` is kept with the same MySQL settings.
-Seeders are idempotent (seed only when empty); existing placeholder product
-images are migrated to real photo URLs on startup.
+Default = MySQL, single shared `Ecommerce` database with service-prefixed
+tables (see above). `--spring.profiles.active=demo` = H2 in-memory (per
+service, unchanged). `application-mysql.properties` is kept with the same
+MySQL settings. Seeders are idempotent (each seeds only when its own tables
+are empty); existing placeholder product images are migrated to real photo
+URLs on startup.
 
 ## Environment variables
 
@@ -93,7 +110,7 @@ built jar: `docker build -t shopkart/<service> <service>/` after `mvn package`.
   `GET/POST/PUT/DELETE /api/products/{id}`, `GET/POST /api/categories`,
   `GET/POST /api/products/{id}/reviews`, `GET /api/reviews`, `DELETE /api/reviews/{id}`,
   `PUT/DELETE /api/categories/{id}`
-- Cart: `GET /api/cart/{userId}`, `POST /api/cart`, `PUT/DELETE /api/cart/{id}`,
+- Cart: `GET /api/cart/{userId}`, `POST /api/cart` (alias `POST /api/cart/items`), `PUT/DELETE /api/cart/{id}`,
   `DELETE /api/cart/user/{userId}`, `GET /api/wishlist/{userId}`, `POST /api/wishlist`, `DELETE /api/wishlist/{id}`
 - Orders: `POST /api/orders`, `GET /api/orders`, `GET /api/orders/{id}`,
   `GET /api/orders/user/{userId}`, `PUT /api/orders/{id}/status`, `PUT /api/orders/{id}/cancel`

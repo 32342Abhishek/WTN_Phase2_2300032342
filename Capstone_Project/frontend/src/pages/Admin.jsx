@@ -218,7 +218,7 @@ export default function Admin() {
     const stock = Math.max(0, +(stockEdits[row.productId] ?? row.stock) || 0);
     if (row.product) saveProduct({ ...row.product, stock }, { silent: true });
     else setProducts((list) => list.map((p) => (String(p.id) === String(row.productId) ? { ...p, stock } : p)));
-    await apiCall(() => api.put(`/api/inventory/product/${row.productId}`, { stock, quantity: stock }), 'Inventory update failed on server');
+    await apiCall(() => api.put(`/api/inventory/product/${row.productId}`, { stock, productName: row.name }), 'Inventory update failed on server');
     toast(`Stock updated: ${row.name} → ${stock}`);
   };
 
@@ -238,14 +238,14 @@ export default function Admin() {
     if (categoriesList.some((c) => c.id !== cat.id && c.name.toLowerCase() === name.toLowerCase())) { toast('Another category already has that name', 'error'); return; }
     persistCategories(categoriesList.map((c) => (c.id === cat.id ? { ...c, name } : c)));
     setProducts((list) => list.map((p) => (p.category === cat.name ? { ...p, category: name } : p)));
-    await apiCall(() => api.put(`/api/categories/${cat.id}`, { name }), 'Category rename failed on server');
+    if (/^\d+$/.test(String(cat.id))) await apiCall(() => api.put(`/api/categories/${cat.id}`, { name }), 'Category rename failed on server');
     toast(`Category renamed to "${name}"`);
   };
   const deleteCategory = async (cat) => {
     const count = products.filter((p) => p.category === cat.name).length;
     if (!window.confirm(`Delete category "${cat.name}"?${count ? ` ${count} product(s) use it and will keep the label until edited.` : ''}`)) return;
     persistCategories(categoriesList.filter((c) => c.id !== cat.id));
-    await apiCall(() => api.delete(`/api/categories/${cat.id}`), 'Category delete failed on server');
+    if (/^\d+$/.test(String(cat.id))) await apiCall(() => api.delete(`/api/categories/${cat.id}`), 'Category delete failed on server');
     toast(`Category "${cat.name}" deleted`, 'info');
   };
 

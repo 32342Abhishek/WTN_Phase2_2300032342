@@ -42,10 +42,15 @@ registration code: **`SHOPKART-ADMIN-2026`** (change it via the
 ## How to run (Windows laptop)
 
 Prerequisites: JDK 17, Maven 3.9+, Node.js 20, **MySQL 8 running**.
-The backend connects to MySQL by default (one database per service, e.g.
-`shopkart_productdb`; databases + tables are auto-created and demo data —
-24 products with real photos, demo users, a sample order — is seeded only
-when tables are empty).
+The backend connects to MySQL by default: **one database named `Ecommerce`**
+containing every microservice's tables, separated by service prefix
+(`auth_users`, `product_products`, `cart_items`, `order_orders`,
+`payment_payments`, `inventory_items`, `delivery_shipments`, ...).
+The database + tables are auto-created and demo data — 24 products with
+real photos, demo users, a sample order — is seeded only when tables are
+empty. (Older `shopkart_*db` databases from a previous version can be
+ignored or dropped; data seeds fresh in `Ecommerce`, so accounts registered
+in the old databases do not carry over — demo accounts are re-seeded.)
 
 **One-time MySQL setup:** set your MySQL root password as an environment
 variable (never commit it), then close/reopen PowerShell:
@@ -139,7 +144,12 @@ See `documentation/api-list.md` and the Postman collection in `documentation/`.
   "Login with OTP" — see next section.
 - **Real product photos** for all 24 products + category/hero banners
   (Pexels CDN; credits in `documentation/image-credits.md`).
-- **MySQL by default** (database per microservice), H2 `demo` profile fallback.
+- **MySQL by default:** single database `Ecommerce`, each microservice's
+  tables separated by prefix (see MySQL section). H2 `demo` profile fallback.
+- **360° product view:** open any product and drag left/right to rotate it
+  through Front / Right side / Back / Left side, with auto-rotate, zoom,
+  and Front/Side/Back/Detail thumbnails (Flipkart-style; simulated from
+  real product photos, labelled as such in the UI).
 - **Backend:** JWT auth with BCrypt passwords and CUSTOMER/ADMIN roles,
   JPA + validation + global exception handling, Swagger/OpenAPI, Actuator
   health, Eureka discovery, API Gateway routing + CORS, seeded demo data,
@@ -173,23 +183,39 @@ Delivery | Users | Reviews. Non-admins do not see the Admin link.
 
 ## MySQL connection
 
-Default JDBC URL per service (example product-service):
-`jdbc:mysql://localhost:3306/shopkart_productdb?createDatabaseIfNotExist=true&useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true`
+One MySQL database named **`Ecommerce`** holds all microservices' tables.
+In MySQL, a database is a schema, so each service's tables live inside
+`Ecommerce`, clearly separated/grouped by service prefix — in MySQL
+Workbench you see every service's tables separately under one database:
+
+| Microservice | Tables inside `Ecommerce` |
+|---|---|
+| AuthService | `auth_users` (OTP fields are columns here) |
+| ProductService | `product_categories`, `product_products`, `product_reviews` |
+| CartService | `cart_items`, `cart_wishlist_items` |
+| OrderService | `order_orders`, `order_order_items` |
+| PaymentService | `payment_payments` |
+| InventoryService | `inventory_items` |
+| DeliveryService | `delivery_shipments`, `delivery_events` |
+
+JDBC URL (same for every service):
+`jdbc:mysql://localhost:3306/Ecommerce?createDatabaseIfNotExist=true&useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true`
 with username `${DB_USERNAME:root}` and password from `DB_PASSWORD` env var.
-Databases: `shopkart_authdb`, `shopkart_productdb`, `shopkart_cartdb`,
-`shopkart_orderdb`, `shopkart_paymentdb`, `shopkart_inventorydb`,
-`shopkart_deliverydb`. Tables are created by Hibernate (`ddl-auto=update`);
-seeders run only when tables are empty, and old placeholder product images
-in an existing database are auto-updated to the real photos on restart.
+Tables are created by Hibernate (`ddl-auto=update`); seeders run only when
+their own tables are empty. Old `shopkart_*db` databases from a previous
+version can be dropped/ignored — data seeds fresh in `Ecommerce` and
+previously registered users do not carry over (demo accounts re-seed).
 
 Verify in **MySQL Workbench**:
 ```sql
 SHOW DATABASES;
-USE shopkart_productdb;
+USE Ecommerce;
 SHOW TABLES;
-SELECT id, name, price, stock FROM products;
-USE shopkart_authdb;
-SELECT id, name, email, role, email_verified FROM users;
+SELECT id, name, price, stock FROM product_products;
+SELECT id, name, email, role, email_verified FROM auth_users;
+SELECT * FROM order_orders;
+SELECT * FROM payment_payments;
+SELECT * FROM delivery_shipments;
 ```
 More detail: `database/README.md`.
 
@@ -244,9 +270,9 @@ Frontend on http://localhost:5173, gateway on 8080, Eureka on 8761.
 ## Screenshots checklist (for submission)
 
 Home page with real product photos, category/listing with filters, product
-detail, cart with coupon, checkout/payment, order success, order tracking
+detail with **360° drag-to-rotate view (all sides)**, cart with coupon, checkout/payment, order success, order tracking
 timeline (2–3 stages), wishlist, **Register as Admin page**, **OTP
 verification screen**, Login with OTP tab, admin dashboard + Users tab +
 Payments tab, Eureka dashboard, **MySQL Workbench tables**
-(`shopkart_productdb.products`, `shopkart_authdb.users`), Swagger UI of one
+(`Ecommerce` -> `product_products`, `auth_users`, `order_orders`), Swagger UI of one
 service, Postman login + place-order responses.

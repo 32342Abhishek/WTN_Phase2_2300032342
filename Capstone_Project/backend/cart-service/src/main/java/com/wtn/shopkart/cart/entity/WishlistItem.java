@@ -7,7 +7,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
 @Entity
-@Table(name = "wishlist_items")
+@Table(name = "cart_wishlist_items")
 public class WishlistItem {
 
     @Id
