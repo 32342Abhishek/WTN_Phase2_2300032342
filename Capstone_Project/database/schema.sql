@@ -1,0 +1,14 @@
+-- Main tables (Hibernate creates them automatically; this is documentation)
+-- auth-service:      users(id, name, email, password, phone, role)
+-- product-service:   categories(id, name, description), products(id, name, brand, category,
+--                    price, mrp, rating, rating_count, stock, description, highlights, image_url, badge),
+--                    reviews(id, product_id, user_name, rating, title, comment, created_at)
+-- cart-service:      cart_items(id, user_id, product_id, product_name, price, mrp, image_url, quantity),
+--                    wishlist_items(id, user_id, product_id, product_name, price, mrp, image_url)
+-- order-service:     orders(id, order_number, user_id, customer_name, email, phone, address, city,
+--                    pincode, payment_method, total_amount, status, created_at),
+--                    order_items(id, order_id, product_id, product_name, price, quantity, image_url)
+-- payment-service:   payments(id, order_id, user_id, amount, method, status, transaction_id, created_at)
+-- inventory-service: inventory(id, product_id, product_name, stock)
+-- delivery-service:  shipments(id, order_id, user_id, status, current_location, estimated_delivery),
+--                    tracking_events(id, shipment_id, stage, note, location, timestamp)

@@ -1,0 +1,102 @@
+package com.wtn.shopkart.delivery.service;
+
+import com.wtn.shopkart.delivery.dto.DeliveryDtos.CreateShipmentRequest;
+import com.wtn.shopkart.delivery.entity.DeliveryEvent;
+import com.wtn.shopkart.delivery.entity.Shipment;
+import com.wtn.shopkart.delivery.exception.ResourceNotFoundException;
+import com.wtn.shopkart.delivery.repository.ShipmentRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
+import org.springframework.stereotype.Service;
+import org.springframework.web.client.RestTemplate;
+
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Map;
+
+@Service
+public class DeliveryService {
+
+    private static final Logger log = LoggerFactory.getLogger(DeliveryService.class);
+    private static final List<String> STAGES =
+            List.of("PLACED", "CONFIRMED", "SHIPPED", "OUT_FOR_DELIVERY", "DELIVERED");
+
+    private final ShipmentRepository shipmentRepository;
+    private final RestTemplate restTemplate;
+    private final String orderUrl;
+
+    public DeliveryService(ShipmentRepository shipmentRepository, RestTemplate restTemplate,
+                           @Value("${order.url:${ORDER_URL:http://localhost:8084}}") String orderUrl) {
+        this.shipmentRepository = shipmentRepository;
+        this.restTemplate = restTemplate;
+        this.orderUrl = orderUrl;
+    }
+
+    public Shipment createShipment(CreateShipmentRequest request) {
+        return shipmentRepository.findByOrderId(request.orderId()).orElseGet(() -> {
+            Shipment shipment = new Shipment();
+            shipment.setOrderId(request.orderId());
+            shipment.setUserId(request.userId());
+            shipment.setAddress(request.address());
+            shipment.setStatus("PLACED");
+            shipment.setCurrentLocation("ShopKart Fulfilment Centre, Bengaluru");
+            shipment.setEstimatedDelivery(LocalDate.now().plusDays(4));
+            shipment.addEvent(new DeliveryEvent("PLACED", "Order placed and received by ShopKart",
+                    "ShopKart Fulfilment Centre, Bengaluru"));
+            return shipmentRepository.save(shipment);
+        });
+    }
+
+    public List<Shipment> getAll() {
+        return shipmentRepository.findAll();
+    }
+
+    public Shipment getByOrder(Long orderId) {
+        return shipmentRepository.findByOrderId(orderId)
+                .orElseThrow(() -> new ResourceNotFoundException("Shipment not found for order: " + orderId));
+    }
+
+    public Shipment advance(Long orderId) {
+        Shipment shipment = getByOrder(orderId);
+        int index = STAGES.indexOf(shipment.getStatus());
+        if (index < 0 || index >= STAGES.size() - 1) {
+            return shipment;
+        }
+        String next = STAGES.get(index + 1);
+        String location = switch (next) {
+            case "CONFIRMED" -> "ShopKart Fulfilment Centre, Bengaluru";
+            case "SHIPPED" -> "ShopKart Sortation Hub, Bengaluru";
+            case "OUT_FOR_DELIVERY" -> "Nearest delivery station";
+            case "DELIVERED" -> "Customer address";
+            default -> shipment.getCurrentLocation();
+        };
+        String note = switch (next) {
+            case "CONFIRMED" -> "Seller has confirmed and packed your order";
+            case "SHIPPED" -> "Your package has been shipped";
+            case "OUT_FOR_DELIVERY" -> "Your package is out for delivery";
+            case "DELIVERED" -> "Package delivered successfully";
+            default -> "Status updated to " + next;
+        };
+        shipment.setStatus(next);
+        shipment.setCurrentLocation(location);
+        shipment.addEvent(new DeliveryEvent(next, note, location));
+        Shipment saved = shipmentRepository.save(shipment);
+
+        // Keep the order status in sync (best effort).
+        try {
+            HttpHeaders headers = new HttpHeaders();
+            headers.setContentType(MediaType.APPLICATION_JSON);
+            HttpEntity<Map<String, String>> entity = new HttpEntity<>(Map.of("status", next), headers);
+            restTemplate.exchange(orderUrl + "/api/orders/" + orderId + "/status",
+                    HttpMethod.PUT, entity, Object.class);
+        } catch (Exception ex) {
+            log.warn("Order status sync failed for order {}: {}", orderId, ex.getMessage());
+        }
+        return saved;
+    }
+}

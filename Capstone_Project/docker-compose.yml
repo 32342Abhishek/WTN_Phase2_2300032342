@@ -1,0 +1,58 @@
+services:
+  eureka-server:
+    build: ./backend/eureka-server
+    ports: ["8761:8761"]
+    environment:
+      EUREKA_URL: http://eureka-server:8761/eureka/
+  api-gateway:
+    build: ./backend/api-gateway
+    ports: ["8080:8080"]
+    environment:
+      EUREKA_URL: http://eureka-server:8761/eureka/
+    depends_on: [eureka-server]
+  auth-service:
+    build: ./backend/auth-service
+    ports: ["8081:8081"]
+    environment:
+      EUREKA_URL: http://eureka-server:8761/eureka/
+    depends_on: [eureka-server]
+  product-service:
+    build: ./backend/product-service
+    ports: ["8082:8082"]
+    environment:
+      EUREKA_URL: http://eureka-server:8761/eureka/
+    depends_on: [eureka-server]
+  cart-service:
+    build: ./backend/cart-service
+    ports: ["8083:8083"]
+    environment:
+      EUREKA_URL: http://eureka-server:8761/eureka/
+    depends_on: [eureka-server]
+  order-service:
+    build: ./backend/order-service
+    ports: ["8084:8084"]
+    environment:
+      EUREKA_URL: http://eureka-server:8761/eureka/
+    depends_on: [eureka-server]
+  payment-service:
+    build: ./backend/payment-service
+    ports: ["8085:8085"]
+    environment:
+      EUREKA_URL: http://eureka-server:8761/eureka/
+    depends_on: [eureka-server]
+  inventory-service:
+    build: ./backend/inventory-service
+    ports: ["8086:8086"]
+    environment:
+      EUREKA_URL: http://eureka-server:8761/eureka/
+    depends_on: [eureka-server]
+  delivery-service:
+    build: ./backend/delivery-service
+    ports: ["8087:8087"]
+    environment:
+      EUREKA_URL: http://eureka-server:8761/eureka/
+    depends_on: [eureka-server]
+  frontend:
+    build: ./frontend
+    ports: ["5173:80"]
+    depends_on: [api-gateway]

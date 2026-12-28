@@ -1,0 +1,387 @@
+{
+  "info": {
+    "name": "ShopKart Capstone API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    }
+  ],
+  "item": [
+    {
+      "name": "Login customer",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/auth/login"
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"customer@shopkart.in\",\n  \"password\": \"customer123\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Register",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/auth/register"
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Demo User\",\n  \"email\": \"demo@example.com\",\n  \"password\": \"demo1234\",\n  \"phone\": \"9876543210\"\n}"
+        }
+      }
+    },
+    {
+      "name": "All products",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/products"
+        }
+      }
+    },
+    {
+      "name": "Search products",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/products?search=phone"
+        }
+      }
+    },
+    {
+      "name": "Filter Electronics sort price",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/products?category=Electronics&sort=priceAsc"
+        }
+      }
+    },
+    {
+      "name": "Product detail",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/products/1"
+        }
+      }
+    },
+    {
+      "name": "Categories",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/categories"
+        }
+      }
+    },
+    {
+      "name": "Product reviews",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/products/1/reviews"
+        }
+      }
+    },
+    {
+      "name": "Add review",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/products/1/reviews"
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"userName\": \"Abhishek\",\n  \"rating\": 5,\n  \"title\": \"Great\",\n  \"comment\": \"Very good product\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Add to cart",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/cart"
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"userId\": 2,\n  \"productId\": 3,\n  \"productName\": \"SoundWave Wireless Earbuds\",\n  \"price\": 1999,\n  \"mrp\": 4999,\n  \"imageUrl\": \"/products/p3.svg\",\n  \"quantity\": 1\n}"
+        }
+      }
+    },
+    {
+      "name": "View cart",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/cart/2"
+        }
+      }
+    },
+    {
+      "name": "Add wishlist",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/wishlist"
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"userId\": 2,\n  \"productId\": 5,\n  \"productName\": \"PulseFit Smartwatch Series 8\",\n  \"price\": 3499,\n  \"mrp\": 8999,\n  \"imageUrl\": \"/products/p5.svg\"\n}"
+        }
+      }
+    },
+    {
+      "name": "View wishlist",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/wishlist/2"
+        }
+      }
+    },
+    {
+      "name": "Place order (3 products - case study)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/orders"
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"userId\": 2,\n  \"customerName\": \"Demo Customer\",\n  \"email\": \"customer@shopkart.in\",\n  \"phone\": \"9876543210\",\n  \"address\": \"MG Road\",\n  \"city\": \"Bengaluru\",\n  \"pincode\": \"560001\",\n  \"paymentMethod\": \"UPI\",\n  \"totalAmount\": 3197,\n  \"items\": [\n    {\n      \"productId\": 3,\n      \"productName\": \"SoundWave Wireless Earbuds\",\n      \"price\": 1999,\n      \"quantity\": 1,\n      \"imageUrl\": \"/products/p3.svg\"\n    },\n    {\n      \"productId\": 17,\n      \"productName\": \"Yoga Mat 6mm Anti-Skid\",\n      \"price\": 699,\n      \"quantity\": 1,\n      \"imageUrl\": \"/products/p17.svg\"\n    },\n    {\n      \"productId\": 20,\n      \"productName\": \"Atomic Habits Paperback\",\n      \"price\": 499,\n      \"quantity\": 1,\n      \"imageUrl\": \"/products/p20.svg\"\n    }\n  ]\n}"
+        }
+      }
+    },
+    {
+      "name": "My orders",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/orders/user/2"
+        }
+      }
+    },
+    {
+      "name": "Order detail",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/orders/1"
+        }
+      }
+    },
+    {
+      "name": "Pay for order",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/payments"
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"orderId\": 1,\n  \"userId\": 2,\n  \"amount\": 3197,\n  \"method\": \"UPI\",\n  \"upiId\": \"customer@okbank\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Payment history",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/payments/user/2"
+        }
+      }
+    },
+    {
+      "name": "Inventory list",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/inventory"
+        }
+      }
+    },
+    {
+      "name": "Low stock",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/inventory/low-stock"
+        }
+      }
+    },
+    {
+      "name": "Track delivery",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/delivery/order/1"
+        }
+      }
+    },
+    {
+      "name": "Advance delivery stage",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/delivery/order/1/advance"
+        }
+      }
+    },
+    {
+      "name": "Gateway health",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/actuator/health"
+        }
+      }
+    }
+  ]
+}

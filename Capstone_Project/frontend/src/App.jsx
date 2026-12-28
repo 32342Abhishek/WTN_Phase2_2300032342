@@ -1,0 +1,36 @@
+import React from 'react';
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { StoreProvider } from './context/StoreContext.jsx';
+import { Footer, Header, Toasts } from './components/ui.jsx';
+import Home from './pages/Home.jsx';
+import { Listing, ProductDetail } from './pages/Shop.jsx';
+import { Cart, Checkout, Login, OrderDetail, OrderSuccess, Orders, Profile, Register, Wishlist } from './pages/Account.jsx';
+import Admin from './pages/Admin.jsx';
+
+export default function App() {
+  return (
+    <StoreProvider>
+      <BrowserRouter>
+        <Header />
+        <Routes>
+          <Route path="/" element={<Home />} />
+          <Route path="/products" element={<Listing />} />
+          <Route path="/product/:id" element={<ProductDetail />} />
+          <Route path="/cart" element={<Cart />} />
+          <Route path="/wishlist" element={<Wishlist />} />
+          <Route path="/checkout" element={<Checkout />} />
+          <Route path="/order-success/:id" element={<OrderSuccess />} />
+          <Route path="/orders" element={<Orders />} />
+          <Route path="/orders/:id" element={<OrderDetail />} />
+          <Route path="/login" element={<Login />} />
+          <Route path="/register" element={<Register />} />
+          <Route path="/profile" element={<Profile />} />
+          <Route path="/admin" element={<Admin />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+        <Footer />
+        <Toasts />
+      </BrowserRouter>
+    </StoreProvider>
+  );
+}
