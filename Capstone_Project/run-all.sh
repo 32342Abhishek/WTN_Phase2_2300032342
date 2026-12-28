@@ -3,6 +3,20 @@
 set -e
 cd "$(dirname "$0")"
 mkdir -p logs
+# OTP mode (presence only - secret values are never printed).
+# Real OTP setup guide: documentation/otp-setup.md
+if [ -n "$MAIL_USERNAME" ] && [ -n "$MAIL_PASSWORD" ]; then
+  echo "Email OTP: REAL (MAIL_USERNAME + MAIL_PASSWORD set) - OTP will arrive by email."
+else
+  echo "Email OTP: DEMO (MAIL_USERNAME/MAIL_PASSWORD not set) - OTP shown on screen. See documentation/otp-setup.md"
+fi
+if [ -n "$MSG91_AUTH_KEY" ]; then
+  echo "Phone OTP: REAL (MSG91_AUTH_KEY set) - OTP will arrive by SMS via MSG91."
+elif [ -n "$TWILIO_ACCOUNT_SID" ] && [ -n "$TWILIO_AUTH_TOKEN" ] && [ -n "$TWILIO_FROM_NUMBER" ]; then
+  echo "Phone OTP: REAL (TWILIO_ACCOUNT_SID + TWILIO_AUTH_TOKEN + TWILIO_FROM_NUMBER set) - OTP will arrive by SMS via Twilio."
+else
+  echo "Phone OTP: DEMO (MSG91_AUTH_KEY / TWILIO_* not set) - OTP shown on screen. See documentation/otp-setup.md"
+fi
 if [ -z "$DB_PASSWORD" ]; then
   echo "WARNING: DB_PASSWORD is not set. Services use MySQL (root) by default and may fail."
   echo "  export DB_PASSWORD='your-mysql-password'   # and ensure MySQL is running"

@@ -25,9 +25,9 @@ public class DataSeeder {
     public CommandLineRunner seedUsers(UserRepository userRepository, PasswordEncoder passwordEncoder) {
         return args -> {
             seedDemoUser(userRepository, passwordEncoder,
-                    "Admin", "admin@shopkart.in", "admin123", "9000000001", "ADMIN");
+                    "Admin", "admin@shopkart.in", "admin123", "+919000000001", "ADMIN");
             seedDemoUser(userRepository, passwordEncoder,
-                    "Demo Customer", "customer@shopkart.in", "customer123", "9000000002", "CUSTOMER");
+                    "Demo Customer", "customer@shopkart.in", "customer123", "+919000000002", "CUSTOMER");
         };
     }
 
@@ -37,6 +37,7 @@ public class DataSeeder {
         if (existing.isEmpty()) {
             User user = new User(name, email, passwordEncoder.encode(password), phone, role);
             user.setEmailVerified(true);
+            user.setPhoneVerified(true);
             user.setActive(true);
             user.setCreatedAt(LocalDateTime.now());
             userRepository.save(user);
@@ -46,6 +47,15 @@ public class DataSeeder {
         boolean changed = false;
         if (!user.isEmailVerified()) {
             user.setEmailVerified(true);
+            changed = true;
+        }
+        if (!user.isPhoneVerified()) {
+            user.setPhoneVerified(true);
+            changed = true;
+        }
+        // Normalise demo phones seeded by older versions (10-digit form).
+        if (phone.equals("+91" + user.getPhone())) {
+            user.setPhone(phone);
             changed = true;
         }
         if (!user.isActive()) {

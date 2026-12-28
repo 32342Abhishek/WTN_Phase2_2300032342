@@ -66,8 +66,8 @@ export default function Admin() {
   // Best-effort server mutation: local state is already updated by the caller,
   // a failed call only toasts — it never crashes the page.
   const apiCall = useCallback(async (fn, failMsg) => {
-    try { return await fn(); } catch {
-      toast(`${failMsg} — change saved locally (offline demo)`, 'error');
+    try { return await fn(); } catch (e) {
+      toast(`${failMsg}: ${e?.response?.data?.message || e?.response?.data?.error || 'change saved locally (offline demo)'}`, 'error');
       return null;
     }
   }, [toast]);
@@ -76,7 +76,7 @@ export default function Admin() {
   const users = useMemo(() => {
     if (remote.users) return asList(remote.users).map((u) => ({
       id: u.id, name: u.name, email: u.email, phone: u.phone || '', role: (u.role || 'CUSTOMER').toUpperCase(),
-      emailVerified: u.emailVerified !== false, active: u.active !== false, createdAt: u.createdAt, remote: true,
+      emailVerified: u.emailVerified !== false || u.phoneVerified === true || u.verified === true, active: u.active !== false, createdAt: u.createdAt, remote: true,
     }));
     return localUserList;
   }, [remote.users, localUserList]);
@@ -407,8 +407,8 @@ export default function Admin() {
             <h2>{editing ? `Edit Product #${form.id}` : 'Add New Product'}</h2>
             <form onSubmit={submitProduct}>
               <div className="form-grid">
-                {pf('Product name', 'name', { placeholder: 'e.g. Nova Buds Pro' })}
-                {pf('Brand', 'brand', { placeholder: 'e.g. Nova' })}
+                {pf('Product name', 'name', { placeholder: 'e.g. boAt Airdopes 141' })}
+                {pf('Brand', 'brand', { placeholder: 'e.g. boAt' })}
                 <label className="field">Category
                   <select value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })}>
                     {[...new Set([...categoriesList.map((c) => c.name), form.category].filter(Boolean))].map((c) => <option key={c}>{c}</option>)}
@@ -593,7 +593,7 @@ export default function Admin() {
                     onChange={(e) => changeUserRole(u, e.target.value)}>
                     <option value="CUSTOMER">CUSTOMER</option><option value="ADMIN">ADMIN</option>
                   </select></td>
-                  <td>{u.emailVerified ? '✔ Verified' : '⏳ Pending OTP'}</td>
+                  <td>{(u.emailVerified || u.phoneVerified || u.verified) ? '✔ Verified' : '⏳ Pending OTP'}</td>
                   <td><button className={`toggle ${u.active !== false ? 'on' : ''}`} disabled={u.email === user.email}
                     onClick={() => toggleUserActive(u)} aria-label={`Toggle active for ${u.name}`}>
                     {u.active !== false ? 'Active' : 'Inactive'}</button></td>

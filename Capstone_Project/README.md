@@ -20,7 +20,7 @@ Capstone_Project/
   frontend/          React 18 + Vite (ShopKart storefront + admin panel)
   backend/           9 Spring Boot projects (7 microservices + gateway + Eureka)
   database/          MySQL init + schema documentation
-  documentation/     Architecture, API list, Postman collection
+  documentation/     Architecture, API list, Postman collection, otp-setup.md (real Email/Phone OTP)
   docker-compose.yml Optional Docker run
   build-all.ps1      Windows: build all backend jars
   run-all.ps1        Windows: run all backend services (own windows)
@@ -46,8 +46,10 @@ The backend connects to MySQL by default: **one database named `Ecommerce`**
 containing every microservice's tables, separated by service prefix
 (`auth_users`, `product_products`, `cart_items`, `order_orders`,
 `payment_payments`, `inventory_items`, `delivery_shipments`, ...).
-The database + tables are auto-created and demo data — 24 products with
-real photos, demo users, a sample order — is seeded only when tables are
+The database + tables are auto-created and demo data — real-brand products
+(Apple iPhone 15, HP Pavilion, boAt Airdopes, Sony BRAVIA, Noise, Nike,
+Levi's, Philips, JBL, Prestige, Lakmé, ...) with real photos, demo users,
+a sample order — is seeded only when tables are
 empty. (Older `shopkart_*db` databases from a previous version can be
 ignored or dropped; data seeds fresh in `Ecommerce`, so accounts registered
 in the old databases do not carry over — demo accounts are re-seeded.)
@@ -110,8 +112,9 @@ See `documentation/api-list.md` and the Postman collection in `documentation/`.
 ## Case study walkthrough (customer buys 3 products, pays, tracks delivery)
 
 1. Open http://localhost:5173 and **Login** as `customer@shopkart.in` / `customer123`.
-2. Click **"Demo: Buy 3 products"** on the home page (adds Wireless Earbuds,
-   Yoga Mat and Atomic Habits book) — or add any 3 products yourself.
+2. Click **"Demo: Buy 3 products"** on the home page (adds boAt Airdopes
+   earbuds, a Nike product and a book) — or add any 3 products yourself,
+   e.g. Apple iPhone 15, HP Pavilion laptop, Sony BRAVIA TV.
 3. Open **Cart**, check price details, try coupon `FIRST10`, click **Place Order**.
 4. Fill the delivery address, choose **UPI** (any UPI id like `name@okbank`)
    or Card (any 16-digit number; a card ending `0000` simulates a failed
@@ -126,8 +129,10 @@ See `documentation/api-list.md` and the Postman collection in `documentation/`.
 
 ## Features
 
-- **Storefront:** hero carousel, category tiles, Deals of the Day with
-  countdown, product rails, search with live suggestions, filters
+- **Storefront:** animated video-style hero + offer banners, brand strip
+  (Apple, HP, boAt, Sony, Noise, Nike, Levi's, Philips, JBL, Prestige,
+  Lakmé, ...), category tiles, Deals of the Day with countdown,
+  product rails, search with live suggestions, filters
   (category/price/rating/brand/discount/in-stock), sorting, product detail
   with offers, pincode delivery check, reviews, similar products.
 - **Shopping:** cart with quantity steppers, coupons (`FIRST10`, `FESTIVE20`,
@@ -140,10 +145,15 @@ See `documentation/api-list.md` and the Postman collection in `documentation/`.
   Delivery (advance stages), Users (change role, activate/deactivate,
   delete), Reviews (view/delete).
 - **Accounts:** manual registration as Customer **or Admin** (admin needs
-  the admin secret code), email OTP verification on registration, and
-  "Login with OTP" — see next section.
-- **Real product photos** for all 24 products + category/hero banners
-  (Pexels CDN; credits in `documentation/image-credits.md`).
+  the admin secret code), OTP verification on registration, and login with
+  three tabs: **Password | Email OTP | Phone OTP** — see next section.
+- **Real-brand catalog + real product photos:** Apple iPhone 15, HP
+  Pavilion, boAt Airdopes, Sony BRAVIA, Noise, Nike, Levi's, Philips, JBL,
+  Prestige, Lakmé and more, with category/hero banners (credits in
+  `documentation/image-credits.md`).
+  > Brand names are used for demo catalog identification only. ShopKart is
+  > an original store brand for this capstone and is **not affiliated with
+  > Flipkart, Amazon, or any product brand** shown.
 - **MySQL by default:** single database `Ecommerce`, each microservice's
   tables separated by prefix (see MySQL section). H2 `demo` profile fallback.
 - **360° product view:** open any product and drag left/right to rotate it
@@ -163,19 +173,48 @@ also asks for the **Admin Secret Code** (demo: `SHOPKART-ADMIN-2026`; set
 your own with env `ADMIN_REGISTRATION_CODE`). After submitting you get an
 **OTP screen** (6 boxes, resend timer) — enter the OTP to verify and you are
 logged in (admins land on the Admin panel). Accounts cannot log in before
-OTP verification. **Login** has two tabs: password login and
-**Login with OTP** (email -> OTP -> logged in).
+OTP verification. **Login** has three tabs: **Password | Email OTP |
+Phone OTP** (enter email or mobile number -> OTP -> logged in).
 
-**Where does the OTP go?** With SMTP configured it is emailed for real.
-Without SMTP (default), the backend runs in honest **demo mode**: the OTP is
-shown on the OTP screen in a labelled demo banner and printed in the
-auth-service console. To send real email OTPs via Gmail:
-1. Enable 2-Step Verification on the Gmail account, create an **App Password**
-   (Google Account -> Security -> App passwords).
-2. Set environment variables and restart auth-service:
-   `MAIL_HOST=smtp.gmail.com`, `MAIL_PORT=587`, `MAIL_USERNAME=you@gmail.com`,
-   `MAIL_PASSWORD=<16-char app password>`.
+**Where does the OTP go — real vs demo?**
+- **Real Email OTP:** with Gmail SMTP env vars set, the OTP actually
+  arrives in the user's inbox (check Spam/Promotions too).
+- **Real Phone OTP:** with MSG91 (recommended for India) or Twilio env
+  vars set, the OTP actually arrives by SMS. SMS is paid per message —
+  there is no free unlimited SMS; trial credits/limits apply.
+- **Demo mode (default, nothing configured):** honest fallback — the OTP
+  is shown on the OTP screen in a labelled demo banner and printed in the
+  auth-service console. Everything still works for the demo.
+
+Full step-by-step (Gmail 2-Step Verification -> App Password, MSG91/DLT,
+Twilio trial limits, troubleshooting): **[`documentation/otp-setup.md`](documentation/otp-setup.md)**.
+Secrets go **only** in environment variables on your own laptop — never in
+chat, code, or Git. `run-all.ps1` prints `Email OTP: REAL/DEMO` and
+`Phone OTP: REAL/DEMO` at startup (presence only, never values).
 OTP rules: 6 digits, stored hashed, expires in 5 minutes, max 5 attempts.
+
+### Environment variables
+
+| Variable | Purpose |
+|---|---|
+| `DB_PASSWORD` | MySQL root password (required; database `Ecommerce`) |
+| `DB_USERNAME` | MySQL user (optional, default `root`) |
+| `ADMIN_REGISTRATION_CODE` | Admin registration code (optional, demo default `SHOPKART-ADMIN-2026`) |
+| `MAIL_HOST` | Real Email OTP — `smtp.gmail.com` |
+| `MAIL_PORT` | Real Email OTP — `587` |
+| `MAIL_USERNAME` | Real Email OTP — your Gmail address |
+| `MAIL_PASSWORD` | Real Email OTP — Gmail **App Password** (not account password) |
+| `MSG91_AUTH_KEY` | Real Phone OTP (MSG91) — auth key |
+| `MSG91_TEMPLATE_ID` | Real Phone OTP (MSG91) — DLT-approved OTP template id |
+| `MSG91_SENDER_ID` | Real Phone OTP (MSG91) — 6-character sender id |
+| `TWILIO_ACCOUNT_SID` | Real Phone OTP (Twilio alternative) — account SID |
+| `TWILIO_AUTH_TOKEN` | Real Phone OTP (Twilio alternative) — auth token |
+| `TWILIO_FROM_NUMBER` | Real Phone OTP (Twilio alternative) — sender number, e.g. `+1...` |
+
+Set on Windows (then close/reopen PowerShell), e.g.:
+```powershell
+[Environment]::SetEnvironmentVariable("MAIL_USERNAME", "you@gmail.com", "User")
+```
 
 **Admin control everything:** login as admin -> **Admin** panel with tabs
 Dashboard | Products | Categories | Inventory | Orders | Payments |
@@ -264,15 +303,22 @@ Frontend on http://localhost:5173, gateway on 8080, Eureka on 8761.
 - **Backend fails to start / "Access denied for user 'root'":** MySQL is not
   running, or `DB_PASSWORD` env var is not set / wrong. `run-all.ps1` warns
   if it is missing. Fix the env var, reopen PowerShell, run again.
-- **OTP not received by email:** SMTP is not configured, so demo mode shows
-  the OTP on screen + auth-service console (see OTP section).
+- **OTP not received by email/SMS:** if the demo banner is showing, real
+  OTP is not configured (or backend was started from an old PowerShell
+  window) — see `documentation/otp-setup.md` troubleshooting table
+  (App Password vs account password, Spam folder, MSG91 DLT, Twilio
+  trial verified numbers).
 
 ## Screenshots checklist (for submission)
 
-Home page with real product photos, category/listing with filters, product
-detail with **360° drag-to-rotate view (all sides)**, cart with coupon, checkout/payment, order success, order tracking
-timeline (2–3 stages), wishlist, **Register as Admin page**, **OTP
-verification screen**, Login with OTP tab, admin dashboard + Users tab +
+Home page with **animated hero/offers + brand strip** (Apple/HP/boAt/Sony/
+Nike/...), category/listing with filters, product detail (e.g. Apple
+iPhone 15 / Sony BRAVIA) with **360° drag-to-rotate view (all sides)**,
+offers/coupons section, cart with coupon applied, checkout/payment, order
+success, order tracking timeline (2–3 stages), wishlist, **Register as
+Admin page**, **OTP verification screen**, **real OTP email in inbox**
+(if Gmail SMTP configured), **Login tabs Password | Email OTP | Phone OTP**
+(+ real SMS if MSG91/Twilio configured), admin dashboard + Users tab +
 Payments tab, Eureka dashboard, **MySQL Workbench tables**
 (`Ecommerce` -> `product_products`, `auth_users`, `order_orders`), Swagger UI of one
 service, Postman login + place-order responses.

@@ -44,7 +44,7 @@ The customer account has a seeded **SHIPPED** demo order to show tracking.
 ## Case-study demo (buy 3 products)
 
 Click **"▶ Demo: Buy 3 products"** on the home page (or in the empty cart).
-It adds SoundWave Wireless Earbuds, Yoga Mat and Atomic Habits to the cart.
+It adds boAt Airdopes 141 Earbuds, Boldfit Yoga Mat and Atomic Habits to the cart.
 Then: Place Order → address → pay (UPI / Card / COD) → order success →
 **Track Order** → use **"Simulate delivery update"** to advance
 Placed → Confirmed → Shipped → Out for Delivery → Delivered.

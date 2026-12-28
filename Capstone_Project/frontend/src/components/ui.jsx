@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { useStore } from '../context/StoreContext.jsx';
-import { claimedPct, deliveryDateShort, discountPct, emiPerMonth, formatINR } from '../data/catalog.js';
+import { claimedPct, deliveryDateShort, discountPct, emiPerMonth, formatINR, matchesQuery } from '../data/catalog.js';
 
 export const Assured = () => <span className="assured" title="Quality checked, fast delivery, easy returns">✔ ShopKart Assured</span>;
 
@@ -41,13 +41,34 @@ export function Price({ p, big }) {
 
 export function ProductCard({ p, showClaimed = false }) {
   const { addToCart, toggleWishlist, inWishlist } = useStore();
+  const navigate = useNavigate();
   const wished = inWishlist(p.id);
   const claimed = claimedPct(p);
+  const claimedRef = useRef(null);
+  const [claimedInView, setClaimedInView] = useState(false);
+  useEffect(() => {
+    if (!showClaimed || !claimedRef.current) return undefined;
+    const el = claimedRef.current;
+    if (typeof IntersectionObserver === 'undefined') { setClaimedInView(true); return undefined; }
+    const io = new IntersectionObserver(([e]) => {
+      if (e.isIntersecting) { setClaimedInView(true); io.disconnect(); }
+    }, { threshold: 0.35 });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [showClaimed]);
   return (
     <article className="card">
       <button className={`heart ${wished ? 'active' : ''}`} onClick={() => toggleWishlist(p.id)} aria-label="Toggle wishlist">{wished ? '❤️' : '🤍'}</button>
       {p.badge && <span className="badge-best">{p.badge}</span>}
-      <Link to={`/product/${p.id}`} className="card-img"><ProductImg p={p} loading="lazy" /></Link>
+      {discountPct(p) >= 50 && <span className="badge-off">{discountPct(p)}% OFF</span>}
+      <div className="card-img-wrap">
+        <Link to={`/product/${p.id}`} className="card-img"><ProductImg p={p} loading="lazy" /></Link>
+        <div className="quick-actions">
+          <Link to={`/product/${p.id}`} className="quick-btn">👁 Quick View</Link>
+          <button type="button" className="quick-btn" disabled={p.stock <= 0}
+            onClick={() => { addToCart(p.id, 1, true); navigate('/checkout'); }}>⚡ Buy Now</button>
+        </div>
+      </div>
       <div className="card-body">
         <div className="card-brand">{p.brand}</div>
         <Link to={`/product/${p.id}`} className="card-name">{p.name}</Link>
@@ -62,8 +83,9 @@ export function ProductCard({ p, showClaimed = false }) {
         {p.price >= 3000 && <div className="card-meta muted">EMI from {formatINR(emiPerMonth(p.price))}/month</div>}
         <div className={p.stock <= 0 ? 'stock out' : p.stock < 30 ? 'stock low' : 'stock'}>{p.stock <= 0 ? 'Out of stock' : p.stock < 30 ? `Only ${p.stock} left!` : 'In stock'}</div>
         {showClaimed && (
-          <div className="claimed"><div className="claimed-bar"><i style={{ width: `${claimed}%` }} /></div>
-          <span>{claimed}% claimed — hurry!</span></div>
+          <div className="claimed" ref={claimedRef}>
+            <div className="claimed-bar"><i style={{ width: claimedInView ? `${claimed}%` : '0%' }} /></div>
+            <span>{claimed}% claimed — hurry!</span></div>
         )}
         <button className="btn btn-cart" disabled={p.stock <= 0} onClick={() => addToCart(p.id)}>🛒 Add to Cart</button>
       </div>
@@ -84,6 +106,13 @@ export function Header() {
   const [showSug, setShowSug] = useState(false);
   const [menu, setMenu] = useState(false);
   const [locOpen, setLocOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 8);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
   const [pin, setPin] = useState(location?.pincode || '');
   const [city, setCity] = useState(location?.city || '');
   const navigate = useNavigate();
@@ -94,7 +123,7 @@ export function Header() {
     const t = q.trim().toLowerCase();
     const pool = searchCat ? products.filter((p) => p.category === searchCat) : products;
     if (t.length < 2) return [...pool].sort((a, b) => b.ratingCount - a.ratingCount).slice(0, 5);
-    return pool.filter((p) => `${p.name} ${p.brand} ${p.category}`.toLowerCase().includes(t)).slice(0, 6);
+    return pool.filter((p) => matchesQuery(p, t)).slice(0, 6);
   }, [q, products, searchCat]);
 
   useEffect(() => {
@@ -115,7 +144,7 @@ export function Header() {
   };
 
   return (
-    <header className="header">
+    <header className={`header ${scrolled ? 'scrolled' : ''}`}>
       <div className="header-inner" ref={boxRef}>
         <Link to="/" className="logo">🛍️ Shop<span>Kart</span><small>Explore Plus ✨</small></Link>
         <div className="deliver-to">
@@ -148,7 +177,7 @@ export function Header() {
               {q.trim().length < 2 && <div className="sug-head">🔥 Trending on ShopKart</div>}
               {suggestions.map((p) => (
                 <button type="button" key={p.id} onClick={() => { setShowSug(false); navigate(`/product/${p.id}`); }}>
-                  <ProductImg p={p} /><span>{p.name}<small>{p.category} · {formatINR(p.price)} · {Number(p.rating).toFixed(1)} ★</small></span>
+                  <ProductImg p={p} /><span>{p.name}<small>{p.brand} · {p.category} · {formatINR(p.price)} · {Number(p.rating).toFixed(1)} ★</small></span>
                 </button>
               ))}
               {q.trim() && <button type="button" className="sug-all" onClick={search}>See all results for “{q}” →</button>}
@@ -158,7 +187,7 @@ export function Header() {
         <nav className="header-nav">
           <span className="status" title={online ? 'Connected to backend API — live data' : 'Backend unreachable — bundled catalog, local cart/orders (offline demo)'}>
             <i className={online === null ? 'dot checking' : online ? 'dot on' : 'dot off'} />
-            {online === null ? 'Connecting…' : online ? 'Online' : 'Offline demo mode'}
+            <span className="status-text">{online === null ? 'Connecting…' : online ? 'Online · live backend' : 'Offline demo mode'}</span>
           </span>
           {user ? (
             <div className="account">
@@ -179,7 +208,7 @@ export function Header() {
           )}
           <Link className="nav-btn hide-sm" to="/orders">📦 Orders{activeOrders > 0 && <em className="count">{activeOrders}</em>}</Link>
           <Link className="nav-btn" to="/wishlist">❤️ <span className="hide-sm">Wishlist</span>{wishlist.length > 0 && <em className="count">{wishlist.length}</em>}</Link>
-          <Link className="nav-btn" to="/cart">🛒 <span className="hide-sm">Cart</span>{cartCount > 0 && <em className="count">{cartCount}</em>}</Link>
+          <Link className="nav-btn" to="/cart">🛒 <span className="hide-sm">Cart</span>{cartCount > 0 && <em key={cartCount} className="count badge-bounce">{cartCount}</em>}</Link>
         </nav>
       </div>
       <div className="cat-strip">
@@ -194,7 +223,7 @@ export function Header() {
 }
 
 export function Footer() {
-  const { categoriesList } = useStore();
+  const { categoriesList, online } = useStore();
   return (
     <footer className="footer">
       <div className="footer-grid">
@@ -204,7 +233,11 @@ export function Footer() {
         <div><h4>Demo Accounts</h4><span>Customer: customer@shopkart.in</span><span>Password: customer123</span><span>Admin: admin@shopkart.in</span><span>Password: admin123</span></div>
         <div><h4>ShopKart</h4><p>Online Shopping &amp; E-Commerce Platform — Wipro TalentNext Capstone. Browse → Cart → Order → Pay → Track delivery.</p></div>
       </div>
-      <div className="footer-bottom">© 2026 ShopKart · Made for the Wipro TalentNext full-stack capstone · Prices in INR (₹)</div>
+      <div className="footer-bottom">© 2026 ShopKart · Made for the Wipro TalentNext full-stack capstone · Prices in INR (₹)
+        {' · '}<span className="footer-status">
+          <i className={online === null ? 'dot checking' : online ? 'dot on' : 'dot off'} />
+          {online === null ? 'Connecting to backend…' : online ? 'Online — connected to backend API (live data)' : 'Offline demo mode — backend unreachable, showing bundled catalog'}
+        </span></div>
     </footer>
   );
 }
@@ -212,4 +245,19 @@ export function Footer() {
 export function Toasts() {
   const { toasts } = useStore();
   return <div className="toasts">{toasts.map((t) => <div key={t.id} className={`toast ${t.type}`}>{t.msg}</div>)}</div>;
+}
+
+export function BackToTop() {
+  const [show, setShow] = useState(false);
+  useEffect(() => {
+    const onScroll = () => setShow(window.scrollY > 600);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+  if (!show) return null;
+  return (
+    <button type="button" className="back-to-top" aria-label="Back to top"
+      onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>↑<small>Top</small></button>
+  );
 }

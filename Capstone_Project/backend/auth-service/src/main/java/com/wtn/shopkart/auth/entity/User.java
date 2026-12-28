@@ -31,6 +31,9 @@ public class User {
     @Column(columnDefinition = "boolean default false")
     private boolean emailVerified = false;
 
+    @Column(columnDefinition = "boolean default false")
+    private boolean phoneVerified = false;
+
     @Column(columnDefinition = "boolean default true")
     private boolean active = true;
 
@@ -39,8 +42,15 @@ public class User {
     // OTP state: only the BCrypt hash of the 6-digit code is stored.
     private String otpHash;
     private String otpPurpose;
+    // Channel the current OTP was sent on: "EMAIL" or "PHONE".
+    private String otpChannel;
     private LocalDateTime otpExpiry;
     private int otpAttempts = 0;
+    // Resend cooldown + rate limit (max 5 OTP requests per 15 minutes),
+    // persisted so they survive restarts.
+    private LocalDateTime otpLastSentAt;
+    private LocalDateTime otpRequestWindowStart;
+    private int otpRequestCount = 0;
 
     public User() {
     }
@@ -67,6 +77,8 @@ public class User {
     public void setRole(String role) { this.role = role; }
     public boolean isEmailVerified() { return emailVerified; }
     public void setEmailVerified(boolean emailVerified) { this.emailVerified = emailVerified; }
+    public boolean isPhoneVerified() { return phoneVerified; }
+    public void setPhoneVerified(boolean phoneVerified) { this.phoneVerified = phoneVerified; }
     public boolean isActive() { return active; }
     public void setActive(boolean active) { this.active = active; }
     public LocalDateTime getCreatedAt() { return createdAt; }
@@ -79,4 +91,12 @@ public class User {
     public void setOtpExpiry(LocalDateTime otpExpiry) { this.otpExpiry = otpExpiry; }
     public int getOtpAttempts() { return otpAttempts; }
     public void setOtpAttempts(int otpAttempts) { this.otpAttempts = otpAttempts; }
+    public String getOtpChannel() { return otpChannel; }
+    public void setOtpChannel(String otpChannel) { this.otpChannel = otpChannel; }
+    public LocalDateTime getOtpLastSentAt() { return otpLastSentAt; }
+    public void setOtpLastSentAt(LocalDateTime otpLastSentAt) { this.otpLastSentAt = otpLastSentAt; }
+    public LocalDateTime getOtpRequestWindowStart() { return otpRequestWindowStart; }
+    public void setOtpRequestWindowStart(LocalDateTime otpRequestWindowStart) { this.otpRequestWindowStart = otpRequestWindowStart; }
+    public int getOtpRequestCount() { return otpRequestCount; }
+    public void setOtpRequestCount(int otpRequestCount) { this.otpRequestCount = otpRequestCount; }
 }

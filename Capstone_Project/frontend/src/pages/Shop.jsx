@@ -4,15 +4,16 @@ import { loadLocal, reviewKey, useStore } from '../context/StoreContext.jsx';
 import { Assured, Price, ProductCard, SkeletonGrid, Stars } from '../components/ui.jsx';
 import Product360 from '../components/Product360.jsx';
 import api from '../api.js';
-import { deliveryDate, discountPct, emiPerMonth, formatINR } from '../data/catalog.js';
+import { deliveryDate, discountPct, emiPerMonth, formatINR, matchesQuery } from '../data/catalog.js';
 
 export function Listing() {
   const { products, loadingProducts, categoriesList } = useStore();
   const [params, setParams] = useSearchParams();
   const q = params.get('q') || '';
   const cat = params.get('cat') || '';
+  const brandParam = params.get('brand') || '';
   const [sort, setSort] = useState(params.get('sort') || 'popularity');
-  const [maxPrice, setMaxPrice] = useState(60000);
+  const [maxPrice, setMaxPrice] = useState(70000); // covers iPhone 15 at ₹65,999
   const [minRating, setMinRating] = useState(0);
   const [brand, setBrand] = useState('');
   const [minDiscount, setMinDiscount] = useState(0);
@@ -22,12 +23,22 @@ export function Listing() {
   const [showFilters, setShowFilters] = useState(false);
 
   useEffect(() => { if (params.get('sort')) setSort(params.get('sort')); }, [params]);
+  // Brand deep-link from Home "Shop by Brand" (/products?brand=Apple).
+  useEffect(() => { setBrand(brandParam); }, [brandParam]);
+  const setBrandAndParam = (b) => {
+    setBrand(b);
+    const next = {};
+    if (q) next.q = q;
+    if (cat) next.cat = cat;
+    if (b) next.brand = b;
+    setParams(next);
+  };
   const brands = useMemo(() => [...new Set(products.map((p) => p.brand))].sort(), [products]);
 
   const results = useMemo(() => {
     let list = products.filter((p) => {
       if (cat && p.category !== cat) return false;
-      if (q && !`${p.name} ${p.brand} ${p.category}`.toLowerCase().includes(q.toLowerCase())) return false;
+      if (q && !matchesQuery(p, q)) return false;
       if (p.price > maxPrice) return false;
       if (p.rating < minRating) return false;
       if (brand && p.brand !== brand) return false;
@@ -47,7 +58,7 @@ export function Listing() {
     return list.sort(by[sort] || by.popularity);
   }, [products, cat, q, maxPrice, minRating, brand, minDiscount, inStockOnly, assuredOnly, freeDeliveryOnly, sort]);
 
-  const clear = () => { setMaxPrice(60000); setMinRating(0); setBrand(''); setMinDiscount(0); setInStockOnly(false); setAssuredOnly(false); setFreeDeliveryOnly(false); setParams({}); };
+  const clear = () => { setMaxPrice(70000); setMinRating(0); setBrand(''); setMinDiscount(0); setInStockOnly(false); setAssuredOnly(false); setFreeDeliveryOnly(false); setParams({}); };
 
   return (
     <main className="page listing">
@@ -55,17 +66,17 @@ export function Listing() {
       <aside className={`filters ${showFilters ? 'open' : ''}`}>
         <div className="filters-head"><h3>Filters</h3><button className="link" onClick={clear}>Clear all</button></div>
         <h4>Category</h4>
-        <label><input type="radio" name="cat" checked={!cat} onChange={() => setParams(q ? { q } : {})} /> All</label>
+        <label><input type="radio" name="cat" checked={!cat} onChange={() => setParams({ ...(q ? { q } : {}), ...(brand ? { brand } : {}) })} /> All</label>
         {categoriesList.map((c) => (
-          <label key={c.id}><input type="radio" name="cat" checked={cat === c.name} onChange={() => setParams({ cat: c.name })} /> {c.name}</label>
+          <label key={c.id}><input type="radio" name="cat" checked={cat === c.name} onChange={() => setParams({ cat: c.name, ...(brand ? { brand } : {}) })} /> {c.name}</label>
         ))}
         <h4>Max price: {formatINR(maxPrice)}</h4>
-        <input type="range" min="400" max="60000" step="100" value={maxPrice} onChange={(e) => setMaxPrice(+e.target.value)} />
-        <div className="range-labels"><span>₹400</span><span>₹60,000</span></div>
+        <input type="range" min="400" max="70000" step="100" value={maxPrice} onChange={(e) => setMaxPrice(+e.target.value)} />
+        <div className="range-labels"><span>₹400</span><span>₹70,000</span></div>
         <h4>Rating</h4>
         {[0, 4, 4.3, 4.5].map((r) => <label key={r}><input type="radio" name="rating" checked={minRating === r} onChange={() => setMinRating(r)} /> {r === 0 ? 'Any rating' : `${r}★ & above`}</label>)}
         <h4>Brand</h4>
-        <select value={brand} onChange={(e) => setBrand(e.target.value)}>
+        <select value={brand} onChange={(e) => setBrandAndParam(e.target.value)}>
           <option value="">All brands</option>{brands.map((b) => <option key={b}>{b}</option>)}
         </select>
         <h4>Discount</h4>
@@ -79,8 +90,9 @@ export function Listing() {
       <section className="results">
         <div className="results-head">
           <div>
-            <p className="breadcrumb"><Link to="/">Home</Link> › {cat || 'All Products'}{q ? ` › “${q}”` : ''}</p>
-            <h1>{q ? `Results for “${q}”` : cat || 'All Products'}</h1>
+            <p className="breadcrumb"><Link to="/">Home</Link> › {cat || 'All Products'}{brand ? ` › ${brand}` : ''}{q ? ` › “${q}”` : ''}</p>
+            <h1>{q ? `Results for “${q}”` : brand ? `${brand} Store` : cat || 'All Products'}</h1>
+            {brand && <p className="muted">Genuine {brand} products on ShopKart <button className="link" onClick={() => setBrandAndParam('')}>✕ clear brand</button></p>}
             <p className="muted">Showing {results.length} of {products.length} products</p>
           </div>
           <label className="sort">Sort by
@@ -207,7 +219,7 @@ export function ProductDetail() {
 
   return (
     <main className="page">
-      <p className="breadcrumb"><Link to="/">Home</Link> › <Link to={`/products?cat=${encodeURIComponent(p.category)}`}>{p.category}</Link> › <Link to={`/products?q=${encodeURIComponent(p.brand)}`}>{p.brand}</Link> › {p.name}</p>
+      <p className="breadcrumb"><Link to="/">Home</Link> › <Link to={`/products?cat=${encodeURIComponent(p.category)}`}>{p.category}</Link> › <Link to={`/products?brand=${encodeURIComponent(p.brand)}`}>{p.brand}</Link> › {p.name}</p>
       <section className="detail detail-3col">
         <div className="gallery">
           <Product360 product={p}>
@@ -247,6 +259,7 @@ export function ProductDetail() {
             <li><b>FESTIVE20</b> — 20% off up to ₹2,000 on orders above ₹2,999</li>
             <li><b>Exchange Offer</b> — extra up to {formatINR(Math.round(p.price * 0.15))} off when you exchange an old product*</li>
             <li><b>No-Cost EMI</b> — from {formatINR(emiPerMonth(p.price))}/month for 12 months</li>
+            <li><b>FREESHIP</b> — free delivery coupon, no minimum order</li>
             <li>Free delivery on orders above ₹499 · Easy 7-day returns</li>
           </ul><small className="muted">*Demo offers for the capstone storefront</small></div>
 

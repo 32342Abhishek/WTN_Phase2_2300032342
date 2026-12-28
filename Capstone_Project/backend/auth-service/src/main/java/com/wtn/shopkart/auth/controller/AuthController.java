@@ -7,6 +7,7 @@ import com.wtn.shopkart.auth.dto.AuthDtos.LoginRequest;
 import com.wtn.shopkart.auth.dto.AuthDtos.OtpResponse;
 import com.wtn.shopkart.auth.dto.AuthDtos.RegisterRequest;
 import com.wtn.shopkart.auth.dto.AuthDtos.RegisterResponse;
+import com.wtn.shopkart.auth.dto.AuthDtos.RequestOtpRequest;
 import com.wtn.shopkart.auth.dto.AuthDtos.ResendOtpRequest;
 import com.wtn.shopkart.auth.dto.AuthDtos.RoleUpdateRequest;
 import com.wtn.shopkart.auth.dto.AuthDtos.UserDto;
@@ -40,6 +41,12 @@ public class AuthController {
     @PostMapping("/register")
     public ResponseEntity<RegisterResponse> register(@Valid @RequestBody RegisterRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(authService.register(request));
+    }
+
+    /** Generic OTP request: {channel, identifier, purpose}. */
+    @PostMapping("/request-otp")
+    public OtpResponse requestOtp(@Valid @RequestBody RequestOtpRequest request) {
+        return authService.requestOtp(request);
     }
 
     @PostMapping("/verify-otp")

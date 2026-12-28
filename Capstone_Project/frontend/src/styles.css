@@ -466,3 +466,188 @@ h1{font-size:26px;margin:14px 0} h2{font-size:20px;margin:18px 0 10px} h3{margin
   .sticky-buybar .btn-cart{width:auto}
   body{padding-bottom:0}
 }
+
+/* ---- Upgrade #3: real brands, email+phone OTP, video-style motion ---- */
+
+/* Page transition + reveal on scroll */
+.page-transition{animation:page-in .38s ease both}
+@keyframes page-in{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+.reveal{opacity:0;transform:translateY(22px);transition:opacity .55s ease,transform .55s ease}
+.reveal.in{opacity:1;transform:none}
+
+/* Sticky header shadow on scroll + cart badge bounce + status */
+.header{transition:box-shadow .25s ease}
+.header.scrolled{box-shadow:0 6px 22px rgba(10,40,100,.38)}
+.badge-bounce{animation:badge-pop .5s cubic-bezier(.2,2.2,.4,1)}
+@keyframes badge-pop{0%{transform:scale(.4)}55%{transform:scale(1.45)}100%{transform:scale(1)}}
+.footer-status{display:inline-flex;align-items:center;gap:6px}
+.back-to-top{position:fixed;right:18px;bottom:22px;z-index:90;width:52px;height:52px;border:none;
+  border-radius:50%;background:var(--blue);color:#fff;font-size:20px;font-weight:800;line-height:1;
+  box-shadow:var(--shadow-lg);display:grid;place-items:center;animation:page-in .3s ease}
+.back-to-top small{font-size:9px;text-transform:uppercase;letter-spacing:.6px}
+.back-to-top:hover{background:var(--blue-dark);transform:translateY(-3px)}
+
+/* Offer ticker / marquee */
+.offer-ticker{overflow:hidden;background:linear-gradient(90deg,#172337,#2874f0 55%,#7b2ff7);
+  color:#fff;border-radius:8px;margin-bottom:12px;box-shadow:var(--shadow)}
+.ticker-track{display:flex;gap:0;width:max-content;animation:ticker 34s linear infinite}
+.offer-ticker:hover .ticker-track{animation-play-state:paused}
+.ticker-track span{padding:8px 26px;font-weight:700;font-size:13px;white-space:nowrap}
+@keyframes ticker{to{transform:translateX(-50%)}}
+
+/* Hero: video-style Ken Burns crossfade carousel */
+.hero-bg{opacity:0;transition:opacity .9s ease;will-change:transform,opacity}
+.hero-bg.active{opacity:.4}
+.hero-bg.kenburns{animation:kenburns 5.2s ease-out both}
+.hero.paused .hero-bg.kenburns{animation-play-state:paused}
+@keyframes kenburns{from{transform:scale(1.02) translate(0,0)}to{transform:scale(1.16) translate(-1.6%,-2.2%)}}
+.hero-shade{position:absolute;inset:0;background:linear-gradient(90deg,rgba(10,20,50,.42),transparent 62%);pointer-events:none}
+.hero-tag{display:inline-block;background:rgba(255,255,255,.2);border:1px solid rgba(255,255,255,.55);
+  padding:4px 14px;border-radius:20px;font-weight:800;font-size:13px;margin-bottom:12px;backdrop-filter:blur(3px)}
+.slide-in{animation:slide-in .65s cubic-bezier(.2,.9,.3,1) both}
+.slide-in.d1{animation-delay:.02s}.slide-in.d2{animation-delay:.12s}
+.slide-in.d3{animation-delay:.24s}.slide-in.d4{animation-delay:.36s}
+@keyframes slide-in{from{opacity:0;transform:translateX(-42px)}to{opacity:1;transform:none}}
+.hero-photo{animation:hero-photo-in .7s cubic-bezier(.2,.9,.3,1) both}
+@keyframes hero-photo-in{from{opacity:0;transform:translateY(26px) scale(.96)}to{opacity:1;transform:none}}
+.hero-photo b{display:block;color:var(--green)}
+.hero-progress{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);display:flex;gap:7px;z-index:3}
+.hero-bar{width:44px;height:5px;border:none;border-radius:4px;background:rgba(255,255,255,.4);
+  padding:0;overflow:hidden;position:relative}
+.hero-bar.done{background:rgba(255,255,255,.85)}
+.hero-bar i{position:absolute;inset:0;background:#ffe500;transform-origin:left;
+  animation:hero-fill linear both}
+.hero.paused .hero-bar i{animation-play-state:paused}
+@keyframes hero-fill{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+.hero-arrow{transition:background .2s,transform .2s}
+.hero-arrow:hover{background:#fff}
+
+/* Shop by Brand wordmarks */
+.brand-rail{display:grid;grid-auto-flow:column;grid-auto-columns:172px;gap:14px;overflow-x:auto;
+  padding:4px 2px 12px;scroll-snap-type:x mandatory}
+.brand-card{scroll-snap-align:start;background:linear-gradient(160deg,#fff,#f2f7ff);
+  border:1px solid var(--border);border-radius:12px;padding:22px 12px 16px;text-align:center;
+  color:var(--ink);transition:.2s;display:grid;gap:7px;align-content:center;min-height:104px}
+.brand-card:hover{transform:translateY(-4px);box-shadow:var(--shadow-lg);text-decoration:none;
+  border-color:#bbd4ff;color:var(--ink)}
+.brand-wordmark{font-size:24px;font-weight:800;line-height:1.1}
+.brand-card small{color:var(--green);font-weight:700}
+
+/* Coupon cards + offer banners */
+.coupon-cards{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.coupon-card{border:2px dashed #ffb020;background:linear-gradient(150deg,#fffdf4,#fff3e0);
+  border-radius:12px;padding:18px;text-align:center;display:grid;gap:8px;justify-items:center;
+  transition:.2s}
+.coupon-card:hover{transform:translateY(-3px);box-shadow:var(--shadow)}
+.coupon-code{font-size:22px;font-weight:900;letter-spacing:2px;color:var(--orange)}
+.coupon-card p{color:var(--muted);font-weight:600;font-size:14px}
+.btn-copied{background:var(--green)!important;border-color:var(--green)!important;color:#fff!important}
+.offer-banner{display:flex;justify-content:space-between;align-items:center;gap:16px;color:#fff;
+  border-radius:var(--radius);padding:24px 26px;margin:16px 0;box-shadow:var(--shadow);
+  background-size:220% 100%;animation:banner-pan 7s ease-in-out infinite alternate;transition:.2s}
+.offer-banner:hover{transform:translateY(-3px);text-decoration:none}
+.offer-banner b{font-size:22px;display:block}
+.offer-banner small{opacity:.94;font-size:14px}
+.banner-cta{background:#fff;color:var(--ink);font-weight:800;padding:10px 20px;border-radius:24px;white-space:nowrap}
+.banner-emi{background-image:linear-gradient(115deg,#1b5bd7,#7b2ff7,#1b5bd7)}
+.banner-exchange{background-image:linear-gradient(115deg,#ec008c,#fb641b,#ec008c)}
+@keyframes banner-pan{from{background-position:0% 0}to{background-position:100% 0}}
+
+/* Deals countdown flip boxes */
+.countdown{display:inline-flex;align-items:center;gap:9px}
+.count-boxes{display:inline-flex;align-items:center;gap:3px}
+.count-boxes em{font-style:normal;font-weight:900;color:var(--orange);animation:blink 1s steps(1) infinite}
+.count-flip{background:var(--orange);color:#fff;border-radius:6px;padding:3px 8px;font-size:16px;
+  min-width:38px;text-align:center;display:inline-block;animation:count-flip .45s ease both;
+  transform-origin:top}
+@keyframes count-flip{from{transform:rotateX(88deg);opacity:.2}to{transform:rotateX(0);opacity:1}}
+@keyframes blink{50%{opacity:.25}}
+
+/* Product cards: hover lift, image zoom, quick actions, pulsing discount */
+.card{transition:transform .22s ease,box-shadow .22s ease}
+.card-img-wrap{position:relative;overflow:hidden;background:#fff}
+.card-img img{transition:transform .45s ease}
+.card:hover .card-img img{transform:scale(1.09)}
+.quick-actions{position:absolute;left:0;right:0;bottom:0;display:grid;grid-template-columns:1fr 1fr;
+  transform:translateY(105%);transition:transform .28s ease;z-index:2}
+.card:hover .quick-actions,.card:focus-within .quick-actions{transform:none}
+.quick-btn{background:rgba(23,35,55,.92);color:#fff;border:none;padding:10px 6px;font-weight:700;
+  font-size:13px;text-align:center}
+.quick-btn:hover{background:var(--blue);color:#fff;text-decoration:none}
+.quick-btn:disabled{opacity:.55}
+.badge-off{position:absolute;top:44px;left:0;z-index:3;background:var(--green);color:#fff;
+  font-size:11px;font-weight:900;padding:4px 10px;border-radius:0 12px 12px 0;
+  animation:badge-pulse 1.8s ease-in-out infinite}
+@keyframes badge-pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.09)}}
+.price-off{animation:off-pulse 2.2s ease-in-out infinite;display:inline-block}
+@keyframes off-pulse{0%,100%{opacity:1}50%{opacity:.62}}
+.claimed-bar i{transition:width 1.15s cubic-bezier(.2,.8,.3,1)}
+.heart{transition:transform .18s ease}
+.heart:hover{transform:scale(1.18)}
+.heart.active{animation:badge-pop .45s cubic-bezier(.2,2.2,.4,1)}
+
+/* Category circles */
+.cat-circle-img{transition:transform .25s ease,box-shadow .25s ease}
+.cat-circle:hover .cat-circle-img{transform:translateY(-5px) scale(1.04);
+  box-shadow:0 12px 26px rgba(40,116,240,.3);border-color:#bbd4ff}
+.cat-circle:hover .cat-tile-label b{color:var(--blue)}
+
+/* Skeleton shimmer (richer) */
+.sk-img,.sk-line{background:linear-gradient(90deg,#e8edf3 25%,#f8fafc 50%,#e8edf3 75%);
+  background-size:200% 100%;animation:shimmer 1.15s linear infinite}
+
+/* Auth: 3 tabs, channel cards, +91 phone input, OTP states */
+.auth-tabs-3{grid-template-columns:repeat(3,1fr)}
+.auth-tabs-3 button{padding:10px 4px;font-size:14px}
+.channel-cards{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:0 0 16px}
+.phone-wrap{display:flex;align-items:stretch;margin-top:6px}
+.phone-wrap input{margin-top:0;border-radius:0 6px 6px 0}
+.phone-prefix{display:grid;place-items:center;background:#f0f6ff;border:1px solid #c9c9c9;
+  border-right:none;border-radius:6px 0 0 6px;padding:0 14px;font-weight:800;color:var(--blue)}
+.otp-icon{animation:otp-bob 2s ease-in-out infinite}
+@keyframes otp-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-7px)}}
+.otp-sent-banner{background:#e8f5e9;border:1px solid #a5d6a7;color:#1b5e20;border-radius:8px;
+  padding:12px 14px;font-weight:600;margin:14px 0;animation:page-in .4s ease both}
+.otp-box{transition:border-color .15s,box-shadow .15s,transform .15s}
+.otp-box.filled{border-color:var(--green);background:#f4fbf4;transform:translateY(-2px)}
+.otp-boxes.shake{animation:shake .45s ease}
+@keyframes shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-9px)}
+  40%{transform:translateX(9px)}60%{transform:translateX(-6px)}80%{transform:translateX(6px)}}
+
+/* Order-success confetti (pure CSS, no library) */
+.confetti-wrap{position:relative;overflow:hidden}
+.confetti{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.confetti i{position:absolute;top:-24px;display:block;opacity:0;
+  animation-name:confetti-fall;animation-timing-function:cubic-bezier(.25,.6,.45,1);
+  animation-fill-mode:forwards}
+@keyframes confetti-fall{
+  0%{transform:translateY(0) rotate(0);opacity:1}
+  85%{opacity:1}
+  100%{transform:translateY(560px) rotate(680deg);opacity:0}}
+.success .empty-icon{animation:badge-pop .7s cubic-bezier(.2,2.2,.4,1)}
+
+/* Toast slide-up */
+.toast{animation:toast-in .32s cubic-bezier(.2,.9,.3,1) both}
+@keyframes toast-in{from{opacity:0;transform:translateY(18px) scale(.96)}to{opacity:1;transform:none}}
+
+@media(max-width:768px){
+  .coupon-cards{grid-template-columns:1fr}
+  .status{display:flex}.status-text{display:none}
+  .hero-bar{width:30px}
+  .offer-banner{flex-direction:column;align-items:flex-start}
+  .channel-cards{grid-template-columns:1fr 1fr}
+  .brand-rail{grid-auto-columns:146px}
+  .brand-wordmark{font-size:20px}
+}
+
+/* Reduced motion: disable decorative animation, keep layout identical */
+@media (prefers-reduced-motion: reduce){
+  *,*::before,*::after{animation-duration:.001s!important;animation-iteration-count:1!important;
+    transition-duration:.001s!important;scroll-behavior:auto!important}
+  .ticker-track{animation:none;flex-wrap:wrap;width:auto}
+  .hero-bg.kenburns,.slide-in,.hero-photo,.confetti i,.otp-icon,.badge-off,.price-off{animation:none!important}
+  .confetti{display:none}
+  .reveal{opacity:1;transform:none}
+  .quick-actions{transform:none;position:static}
+  .card:hover .card-img img{transform:none}
+}

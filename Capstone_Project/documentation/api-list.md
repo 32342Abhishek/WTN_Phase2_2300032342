@@ -34,3 +34,5 @@
 | Delivery | GET /api/delivery | All shipments (admin) |
 | Delivery | GET /api/delivery/order/{orderId} | Tracking timeline |
 | Delivery | PUT /api/delivery/order/{orderId}/advance | Simulate next delivery stage |
+
+> OTP delivery: real Email OTP (Gmail SMTP) and real Phone OTP (MSG91/Twilio) when env vars are set; otherwise demo mode returns/shows the OTP. Login UI tabs: Password | Email OTP | Phone OTP. Setup: `documentation/otp-setup.md`.

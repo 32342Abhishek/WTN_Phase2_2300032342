@@ -1,4 +1,5 @@
-// Bundled catalog — used when the backend API is unreachable (Offline demo mode).
+// Bundled catalog of real-brand products (ids 1-24) — used when the backend
+// API is unreachable (Offline demo mode) and to de-stale old seeded rows.
 // When GET /api/products succeeds, API products replace this list.
 // Real product photographs (Pexels CDN; credits in documentation/image-credits.md).
 // Local /products/p<id>.svg files remain only as an <img> onError fallback.
@@ -75,30 +76,30 @@ export function buildViews({ id, image, category }) {
 }
 
 const raw = [
-  [1,'Nova X5 Pro Smartphone 5G','Electronics','Nova',24999,32999,4.5,12480,45,'8GB RAM, 256GB storage, 108MP camera'],
-  [2,'AeroBook 14 Laptop Intel i5','Electronics','AeroBook',54990,72990,4.6,5320,22,'16GB RAM, 512GB SSD, backlit keyboard'],
-  [3,'SoundWave Wireless Earbuds','Electronics','SoundWave',1999,4999,4.3,45210,320,'36h playtime, ENC calls, fast charge'],
-  [4,'VisionMax 55 inch 4K Smart TV','Electronics','VisionMax',38999,64999,4.7,8910,18,'Dolby Vision, hands-free voice'],
-  [5,'PulseFit Smartwatch Series 8','Electronics','PulseFit',3499,8999,4.2,28750,210,'AMOLED, SpO2, Bluetooth calling'],
-  [6,'Cotton Regular Fit T-Shirt Pack of 3','Fashion','UrbanThread',899,1999,4.1,19340,500,'100% cotton, pre-shrunk'],
-  [7,'Running Shoes FlexRun','Fashion','StrideX',1799,3999,4.4,11230,180,'Lightweight mesh, cushioned sole'],
-  [8,'Women Floral Summer Dress','Fashion','UrbanThread',1299,2999,4.3,7640,140,'Breathable rayon, knee length'],
-  [9,'Leather Wallet RFID Protected','Fashion','CraftLine',599,1499,4.5,22100,400,'Genuine leather, 8 card slots'],
-  [10,'Non-Stick Cookware Set 5 Piece','Home & Kitchen','KitchenPro',2499,5999,4.4,9870,95,'Induction base, PFOA free'],
-  [11,'Air Fryer 5.5L Digital','Home & Kitchen','KitchenPro',5999,11999,4.6,15420,60,'85% less oil, 8 presets'],
-  [12,'Cotton Bedsheet King Size','Home & Kitchen','HomeNest',999,2499,4.2,13450,260,'144 TC, 2 pillow covers'],
-  [13,'Ergonomic Office Chair','Home & Kitchen','HomeNest',8999,18999,4.5,4320,35,'Lumbar support, adjustable arms'],
-  [14,'Vitamin C Face Serum 30ml','Beauty','GlowSkin',499,999,4.3,31200,600,'15% vitamin C, dermat tested'],
-  [15,'Matte Lipstick Set of 6','Beauty','GlowSkin',699,1499,4.1,8760,350,'Long lasting, smudge proof'],
-  [16,'Hair Dryer 1800W Ionic','Beauty','StylePro',1499,3499,4.4,6540,120,'Cool shot, foldable handle'],
-  [17,'Yoga Mat 6mm Anti-Skid','Sports','FlexFit',699,1799,4.3,17890,300,'Extra thick, carry strap'],
-  [18,'Adjustable Dumbbell Set 20kg','Sports','FlexFit',2999,5999,4.6,5430,70,'Cast iron plates, chrome handles'],
-  [19,'Cricket Bat English Willow','Sports','StrideX',4499,8999,4.7,3210,40,'Grade 1 willow, knocked-in'],
-  [20,'Atomic Habits Paperback','Books','Penguin',499,799,4.8,45670,800,'Bestseller, tiny changes remarkable results'],
-  [21,'The Psychology of Money','Books','Jaico',399,599,4.7,28900,650,'Timeless lessons on wealth'],
-  [22,'Bluetooth Speaker BoomBox','Electronics','SoundWave',2799,6999,4.4,14230,160,'24W, IPX7, 18h battery'],
-  [23,'Mixer Grinder 750W 3 Jars','Home & Kitchen','KitchenPro',3299,7499,4.5,7650,85,'Stainless jars, 2yr warranty'],
-  [24,'Denim Jacket Classic Fit','Fashion','UrbanThread',1599,3499,4.2,4980,110,'Stretch denim, button closure'],
+  [1,'Apple iPhone 15 (128 GB)','Electronics','Apple',65999,69900,4.5,12480,45,'A16 Bionic chip, 6.1-inch Super Retina XDR display, 48MP main camera, 128GB storage, Dynamic Island, USB-C'],
+  [2,'HP Pavilion 14 Laptop Intel Core i5','Electronics','HP',54990,72990,4.6,5320,22,'Intel Core i5 processor, 16GB RAM, 512GB SSD, 14-inch Full HD display, Backlit keyboard, Windows 11'],
+  [3,'boAt Airdopes 141 True Wireless Earbuds','Electronics','boAt',1299,4490,4.3,45210,320,'42 hours total playtime, ENx clear calls, Low-latency Beast Mode, IPX4 sweat resistance, Fast charge'],
+  [4,'Sony BRAVIA 55 inch 4K Ultra HD Smart TV','Electronics','Sony',54990,89990,4.7,8910,18,'55-inch 4K Ultra HD display, Dolby Vision and Atmos, Google TV, Hands-free voice control, 4K HDR processor'],
+  [5,'Noise ColorFit Pro 5 Smartwatch','Electronics','Noise',3499,8999,4.2,28750,210,'1.85-inch AMOLED display, Bluetooth calling, SpO2 and heart-rate tracking, Up to 7-day battery'],
+  [6,'Bewakoof Cotton Regular Fit T-Shirt (Pack of 3)','Fashion','Bewakoof',899,1999,4.1,19340,500,'Pack of 3, 100% cotton, Regular fit, Breathable everyday fabric, Pre-shrunk'],
+  [7,'Nike Revolution 7 Running Shoes','Fashion','Nike',3595,4995,4.4,11230,180,'Lightweight breathable mesh, Soft foam cushioning, Flexible traction outsole, Everyday running comfort'],
+  [8,'AND Women Floral Summer Dress','Fashion','AND',1299,2999,4.3,7640,140,'Floral print, Breathable summer fabric, Knee length, Regular fit'],
+  [9,'WildHorn Leather Wallet RFID Protected','Fashion','WildHorn',599,1499,4.5,22100,400,'Genuine leather, RFID protection, 8 card slots, Slim bifold design'],
+  [10,'Prestige Non-Stick Cookware Set (5 Piece)','Home & Kitchen','Prestige',2499,5999,4.4,9870,95,'5-piece set, Non-stick coating, Induction-friendly base, Easy to clean'],
+  [11,'Pigeon Air Fryer 5.5L Digital','Home & Kitchen','Pigeon',5999,11999,4.6,15420,60,'5.5L family-size basket, Digital touch panel, 8 preset menus, Up to 85% less oil'],
+  [12,'Bombay Dyeing Cotton Bedsheet King Size','Home & Kitchen','Bombay Dyeing',999,2499,4.2,13450,260,'King size, 100% cotton, 144 TC, 2 pillow covers included'],
+  [13,'Green Soul Ergonomic Office Chair','Home & Kitchen','Green Soul',8999,18999,4.5,4320,35,'Ergonomic lumbar support, Adjustable armrests, Breathable mesh back, Height adjustable'],
+  [14,'Minimalist Vitamin C Face Serum 30ml','Beauty','Minimalist',499,999,4.3,31200,600,'10% Vitamin C, Brightening face serum, 30ml, Dermatologist tested'],
+  [15,'Lakmé Matte Lipstick Set of 6','Beauty','Lakmé',699,1499,4.1,8760,350,'Set of 6 shades, Matte finish, Long-lasting colour, Smudge resistant'],
+  [16,'Philips ThermoProtect Hair Dryer 1800W','Beauty','Philips',1499,3499,4.4,6540,120,'1800W drying power, ThermoProtect temperature setting, Cool shot button, 3 heat and speed settings'],
+  [17,'Boldfit Yoga Mat 6mm Anti-Skid','Sports','Boldfit',699,1799,4.3,17890,300,'6mm extra thickness, Anti-skid surface, Carry strap included, Sweat resistant'],
+  [18,'Kore Adjustable Dumbbell Set 20kg','Sports','Kore',2999,5999,4.6,5430,70,'20kg adjustable set, Cast iron plates, Chrome handles, Home workout ready'],
+  [19,'SG English Willow Cricket Bat','Sports','SG',4499,8999,4.7,3210,40,'English willow, Power-hitting profile, Knocked-in and ready to play, Premium cane handle'],
+  [20,'Atomic Habits by James Clear (Paperback)','Books','Penguin',499,799,4.8,45670,800,'By James Clear, Paperback edition, Tiny changes remarkable results, International bestseller'],
+  [21,'The Psychology of Money by Morgan Housel','Books','Jaico',399,599,4.7,28900,650,'By Morgan Housel, Paperback edition, Timeless lessons on wealth and greed'],
+  [22,'JBL Flip 6 Bluetooth Speaker','Electronics','JBL',8999,11999,4.4,14230,160,'JBL Original Pro Sound, IP67 waterproof and dustproof, 12 hours playtime, Portable design'],
+  [23,'Philips HL7756 Mixer Grinder 750W (3 Jars)','Home & Kitchen','Philips',3299,7499,4.5,7650,85,'750W motor, 3 stainless steel jars, Turbo mode, 2-year warranty'],
+  [24,"Levi's Denim Jacket Classic Fit",'Fashion',"Levi's",2799,4999,4.2,4980,110,'Classic fit, Premium stretch denim, Button closure, Timeless trucker style'],
 ];
 
 const reviewers = [
@@ -117,7 +118,7 @@ export const catalog = raw.map(([id, name, category, brand, price, mrp, rating, 
   seller: 'ShopKart Retail',
   fallbackImage: `/products/p${id}.svg`,
   badge: ratingCount > 20000 ? 'Bestseller' : null,
-  description: `${name} by ${brand}. ${highlights}. A quality ${category.toLowerCase()} pick from ShopKart with easy returns, secure payments and doorstep delivery across India.`,
+  description: `${name} by ${brand}. ${highlights}. Shop genuine ${brand} ${category.toLowerCase()} on ShopKart with easy returns, secure payments and doorstep delivery across India.`,
   reviews: reviewers.map(([author, text], i) => ({
     author, text, rating: Math.min(5, Math.round(rating) - (i === 2 ? 1 : 0)),
     date: `2026-1${i}-1${i + 2}`,
@@ -147,3 +148,29 @@ export const deliveryDateShort = (days = 3) => new Date(Date.now() + days * 864e
   .toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' });
 // Deterministic "% claimed" for deals (stable per product, no flicker).
 export const claimedPct = (p) => 35 + ((Number(p.id) * 37 + Number(p.ratingCount || 0)) % 60);
+
+// Pre-upgrade placeholder brands/names. If the backend still serves a seeded
+// product (id 1-24) under one of these, StoreContext overrides the display
+// name/brand/price/mrp/highlights from this catalog so real brands show even
+// before the backend DB migration/restart. Admin-added products (id > 24)
+// and admin edits that use a real brand are never overridden.
+export const OLD_FAKE_BRANDS = ['nova', 'aerobook', 'soundwave', 'visionmax', 'pulsefit',
+  'urbanthread', 'stridex', 'craftline', 'kitchenpro', 'homenest', 'glowskin', 'stylepro', 'flexfit'];
+export const OLD_FAKE_NAMES = [
+  'Nova X5 Pro Smartphone 5G', 'AeroBook 14 Laptop Intel i5', 'SoundWave Wireless Earbuds',
+  'VisionMax 55 inch 4K Smart TV', 'PulseFit Smartwatch Series 8', 'Running Shoes FlexRun',
+  'Bluetooth Speaker BoomBox',
+];
+
+// Accent/punctuation-insensitive, all-tokens search so "iphone 15",
+// "boat airdopes", "lakme lipstick" and "levis jacket" all match.
+export const normalizeSearch = (v) => String(v || '').normalize('NFD')
+  .replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/['’]/g, '')
+  .replace(/[^a-z0-9]+/g, ' ').trim();
+export function matchesQuery(p, q) {
+  const tokens = normalizeSearch(q).split(' ').filter(Boolean);
+  if (!tokens.length) return true;
+  const hay = normalizeSearch(`${p.name} ${p.brand} ${p.category} ${(p.highlights || []).join(' ')}`);
+  return tokens.every((t) => hay.includes(t));
+}
+export const catalogById = Object.fromEntries(catalog.map((p) => [String(p.id), p]));

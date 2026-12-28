@@ -172,7 +172,7 @@
         },
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"userId\": 2,\n  \"productId\": 3,\n  \"productName\": \"SoundWave Wireless Earbuds\",\n  \"price\": 1999,\n  \"mrp\": 4999,\n  \"imageUrl\": \"/products/p3.svg\",\n  \"quantity\": 1\n}"
+          "raw": "{\n  \"userId\": 2,\n  \"productId\": 3,\n  \"productName\": \"boAt Airdopes Wireless Earbuds\",\n  \"price\": 1999,\n  \"mrp\": 4999,\n  \"imageUrl\": \"/products/p3.svg\",\n  \"quantity\": 1\n}"
         }
       }
     },
@@ -206,7 +206,7 @@
         },
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"userId\": 2,\n  \"productId\": 5,\n  \"productName\": \"PulseFit Smartwatch Series 8\",\n  \"price\": 3499,\n  \"mrp\": 8999,\n  \"imageUrl\": \"/products/p5.svg\"\n}"
+          "raw": "{\n  \"userId\": 2,\n  \"productId\": 5,\n  \"productName\": \"Noise Smartwatch\",\n  \"price\": 3499,\n  \"mrp\": 8999,\n  \"imageUrl\": \"/products/p5.svg\"\n}"
         }
       }
     },
@@ -240,7 +240,7 @@
         },
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"userId\": 2,\n  \"customerName\": \"Demo Customer\",\n  \"email\": \"customer@shopkart.in\",\n  \"phone\": \"9876543210\",\n  \"address\": \"MG Road\",\n  \"city\": \"Bengaluru\",\n  \"pincode\": \"560001\",\n  \"paymentMethod\": \"UPI\",\n  \"totalAmount\": 3197,\n  \"items\": [\n    {\n      \"productId\": 3,\n      \"productName\": \"SoundWave Wireless Earbuds\",\n      \"price\": 1999,\n      \"quantity\": 1,\n      \"imageUrl\": \"/products/p3.svg\"\n    },\n    {\n      \"productId\": 17,\n      \"productName\": \"Yoga Mat 6mm Anti-Skid\",\n      \"price\": 699,\n      \"quantity\": 1,\n      \"imageUrl\": \"/products/p17.svg\"\n    },\n    {\n      \"productId\": 20,\n      \"productName\": \"Atomic Habits Paperback\",\n      \"price\": 499,\n      \"quantity\": 1,\n      \"imageUrl\": \"/products/p20.svg\"\n    }\n  ]\n}"
+          "raw": "{\n  \"userId\": 2,\n  \"customerName\": \"Demo Customer\",\n  \"email\": \"customer@shopkart.in\",\n  \"phone\": \"9876543210\",\n  \"address\": \"MG Road\",\n  \"city\": \"Bengaluru\",\n  \"pincode\": \"560001\",\n  \"paymentMethod\": \"UPI\",\n  \"totalAmount\": 3197,\n  \"items\": [\n    {\n      \"productId\": 3,\n      \"productName\": \"boAt Airdopes Wireless Earbuds\",\n      \"price\": 1999,\n      \"quantity\": 1,\n      \"imageUrl\": \"/products/p3.svg\"\n    },\n    {\n      \"productId\": 17,\n      \"productName\": \"Nike Training Yoga Mat\",\n      \"price\": 699,\n      \"quantity\": 1,\n      \"imageUrl\": \"/products/p17.svg\"\n    },\n    {\n      \"productId\": 20,\n      \"productName\": \"Atomic Habits Paperback\",\n      \"price\": 499,\n      \"quantity\": 1,\n      \"imageUrl\": \"/products/p20.svg\"\n    }\n  ]\n}"
         }
       }
     },

@@ -1,6 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import api from '../api.js';
-import { buildViews, catalog, categories as staticCategories, demoTrioIds } from '../data/catalog.js';
+import { buildViews, catalog, categories as staticCategories, demoTrioIds, OLD_FAKE_BRANDS, OLD_FAKE_NAMES } from '../data/catalog.js';
 
 const StoreCtx = createContext(null);
 export const useStore = () => useContext(StoreCtx);
@@ -43,22 +43,63 @@ export const localUsers = () => {
     .filter((u) => !ov[u.email]?.deleted)
     .map((u) => ({ ...u, ...(ov[u.email] || {}) }));
 };
-const AUTH_OPTS = { timeout: 10000 }; // auth may cold-start; refused connections still fail fast
+const AUTH_OPTS = { timeout: 15000 }; // auth/real OTP sending may be slow; refused connections still fail fast
 
-const apiMsg = (e, fallback) => e?.response?.data?.message || e?.response?.data?.error || fallback;
+const apiMsg = (e, fallback) => {
+  const d = e?.response?.data;
+  if (typeof d === 'string' && d.trim()) return d;
+  const errs = d?.errors || d?.fieldErrors;
+  const firstErr = Array.isArray(errs) ? (errs[0]?.message || errs[0]?.defaultMessage || errs[0])
+    : errs && typeof errs === 'object' ? Object.values(errs)[0] : null;
+  return d?.message || d?.error || d?.detail || firstErr || fallback;
+};
 // Backend unreachable (no response, or gateway 502/503/504 because a
 // service is down) => offline demo fallback. Real HTTP errors (400/401/403)
 // are surfaced to the user, never masked by local data.
 const isNetworkError = (e) => !e?.response || [502, 503, 504].includes(e.response.status);
 export const numericId = (v) => (/^\d+$/.test(String(v ?? '')) ? Number(v) : null);
 const genOtp = () => String(Math.floor(100000 + Math.random() * 900000));
-function storePendingOtp(email, purpose) {
+// ---- OTP channels (EMAIL | PHONE) -------------------------------------
+// New backend contract: POST /api/auth/request-otp {channel, identifier, purpose}
+// and POST /api/auth/verify-otp {channel, identifier, otp, purpose}; register
+// takes verificationChannel. Responses may carry otpMode 'real'|'demo',
+// maskedDestination, demoOtp (demo only) and message. Legacy email endpoints
+// (/login-otp/*, /resend-otp) are still tried when the new ones 404/405, so
+// the old email flow keeps working against an un-updated backend.
+export const normalizePhone = (v) => {
+  let d = String(v || '').replace(/\D/g, '');
+  if (d.length === 12 && d.startsWith('91')) d = d.slice(2);
+  if (d.length === 11 && d.startsWith('0')) d = d.slice(1);
+  return d;
+};
+export const maskEmail = (em) => {
+  const [a, b] = String(em || '').split('@');
+  return b ? `${(a || '').slice(0, 2)}•••@${b}` : em;
+};
+export const maskPhone = (ph) => {
+  const d = normalizePhone(ph);
+  return d.length >= 4 ? `+91 ••••••${d.slice(-4)}` : ph;
+};
+export const maskDestination = (channel, identifier) =>
+  (channel === 'PHONE' ? maskPhone(identifier) : maskEmail(identifier));
+const otpKey = (purpose, channel, identifier) => `${purpose}:${channel}:${identifier}`;
+function storePendingOtp(identifier, purpose, channel = 'EMAIL') {
   const otp = genOtp();
   const all = load('sk_pending_otp', {});
-  all[`${purpose}:${email}`] = { otp, expiresAt: Date.now() + 5 * 60 * 1000 };
+  all[otpKey(purpose, channel, identifier)] = { otp, expiresAt: Date.now() + 5 * 60 * 1000 };
   save('sk_pending_otp', all);
   return otp;
 }
+// Normalise an OTP-send response (new or legacy shape) for the OTP screen.
+const otpSendResult = (data, channel, identifier, offline = false) => ({
+  ok: true, channel, identifier,
+  email: channel === 'EMAIL' ? identifier : (data?.email || ''),
+  phone: channel === 'PHONE' ? identifier : (data?.phone || ''),
+  maskedDestination: data?.maskedDestination || data?.masked_destination || maskDestination(channel, identifier),
+  otpMode: data?.otpMode || (data?.demoOtp || offline ? 'demo' : 'real'),
+  demoOtp: data?.demoOtp || null, offline, message: data?.message || null,
+});
+const isMissingEndpoint = (e) => [404, 405, 410, 501].includes(e?.response?.status);
 const sessionUser = (data, fallback = {}) => {
   const u = data?.user || data || {};
   return {
@@ -99,6 +140,16 @@ function seedOrders() {
 function normalizeProduct(p) {
   const id = p.id ?? p.productId;
   const base = catalog.find((c) => String(c.id) === String(id)) || {};
+  // Seeded row (id 1-24) still carrying a pre-upgrade placeholder brand/name
+  // (backend not yet migrated/restarted): show the real-brand catalog values.
+  // Admin-added products (id > 24, no catalog base) and admin edits using a
+  // real brand pass through untouched, incl. their price.
+  const staleSeed = base.id != null && (OLD_FAKE_BRANDS.includes(String(p.brand || '').trim().toLowerCase())
+    || OLD_FAKE_NAMES.includes(String(p.name || p.title || '').trim()));
+  if (staleSeed) {
+    p = { ...p, name: base.name, brand: base.brand, price: base.price, mrp: base.mrp,
+      highlights: base.highlights, description: base.description };
+  }
   const out = {
     ...base, ...p, id,
     name: p.name || p.title || base.name || 'Product',
@@ -325,7 +376,7 @@ export function StoreProvider({ children }) {
 
   const addDemoTrio = useCallback(() => {
     demoTrioIds.forEach((id) => addToCart(id, 1, true));
-    toast('Demo: 3 products added — SoundWave Earbuds, Yoga Mat & Atomic Habits');
+    toast('Demo: 3 products added — boAt Airdopes 141, Boldfit Yoga Mat & Atomic Habits');
   }, [addToCart, toast]);
 
   const cartDetailed = useMemo(() => cart.map((i) => ({ ...i, product: productById(i.id) })).filter((i) => i.product), [cart, productById]);
@@ -342,7 +393,7 @@ export function StoreProvider({ children }) {
     const found = localUsers().find((u) => u.email === em);
     if (!found || found.password !== password) return { error: 'Invalid email or password. Try customer@shopkart.in / customer123' };
     if (found.active === false) return { error: 'This account has been deactivated by the admin. Please contact support.' };
-    if (found.emailVerified === false) return { error: 'Please verify your email with the OTP sent to you before logging in.', needsVerify: true, email: em };
+    if (found.emailVerified === false && found.phoneVerified !== true && found.verified !== true) return { error: 'Please verify your account with the OTP sent to you before logging in.', needsVerify: true, email: em, phone: found.phone || '' };
     return { user: sessionUser({}, found) };
   }, []);
 
@@ -355,7 +406,7 @@ export function StoreProvider({ children }) {
     } catch (e) {
       const msg = apiMsg(e, '');
       if (e?.response?.status === 403 && /verify/i.test(msg)) {
-        return { ok: false, needsVerify: true, email: em, error: msg || 'Please verify your email with OTP before logging in.' };
+        return { ok: false, needsVerify: true, email: em, error: msg || 'Please verify your account with OTP before logging in.' };
       }
       // Only when the backend is unreachable do we fall back to local /
       // demo accounts (labelled offline demo). A real backend rejection
@@ -363,87 +414,143 @@ export function StoreProvider({ children }) {
       if (!isNetworkError(e)) return { ok: false, error: msg || 'Login failed. Please check your email and password.' };
       const local = localLoginCheck(em, password);
       if (local.user) { setOnline(false); return startSession(local.user, `Welcome, ${local.user.name}! (offline demo mode)`); }
-      if (local.needsVerify) return { ok: false, needsVerify: true, email: em, error: local.error };
+      if (local.needsVerify) return { ok: false, needsVerify: true, email: em, phone: local.phone || '', error: local.error };
       return { ok: false, error: local.error };
     }
   }, [startSession, localLoginCheck]);
 
-  // Register (customer or admin) -> OTP verification step. Online: backend
-  // sends the OTP (demoOtp only returned in demo/no-SMTP mode). Offline: the
-  // account is stored in sk_registered_users and a demo OTP is generated here.
-  const registerAccount = useCallback(async ({ name, email, phone, password, role = 'CUSTOMER', adminCode = '' }) => {
+  // Register (customer or admin) -> OTP verification step on the chosen
+  // channel (verificationChannel: 'EMAIL' | 'PHONE'). Online: backend sends
+  // the OTP (real email/SMS when configured; demoOtp only in demo mode).
+  // Offline: account stored in sk_registered_users + locally generated OTP.
+  const registerAccount = useCallback(async ({ name, email, phone = '', password, role = 'CUSTOMER', adminCode = '', verificationChannel = 'EMAIL' }) => {
     const em = email.trim().toLowerCase();
+    const ph = normalizePhone(phone);
     const r = role.toUpperCase();
+    const channel = verificationChannel === 'PHONE' ? 'PHONE' : 'EMAIL';
+    const identifier = channel === 'PHONE' ? ph : em;
     try {
-      const { data } = await api.post('/api/auth/register', { name, email: em, phone, password, role: r, adminCode: r === 'ADMIN' ? adminCode : undefined }, AUTH_OPTS);
+      const { data } = await api.post('/api/auth/register', {
+        name, email: em, phone: ph, password, role: r, verificationChannel: channel, channel,
+        adminCode: r === 'ADMIN' ? adminCode : undefined,
+      }, AUTH_OPTS);
       setOnline(true);
-      return { ok: true, email: data?.email || em, role: (data?.role || r).toUpperCase(), demoOtp: data?.demoOtp || null, offline: false, message: data?.message };
+      return { ...otpSendResult(data, channel, identifier), role: (data?.role || r).toUpperCase() };
     } catch (e) {
       if (!isNetworkError(e)) return { ok: false, error: apiMsg(e, 'Registration failed. Please check your details and try again.') };
-      // Offline demo registration
+      // Offline demo registration (admin code still enforced locally)
       if (r === 'ADMIN' && adminCode.trim() !== ADMIN_CODE) return { ok: false, error: 'Invalid admin secret code. Ask the store owner for the admin code (demo code is in the project README).' };
       const registered = loadRegisteredUsers();
       const existing = [...DEMO_USERS, ...registered].find((u) => u.email === em);
       if (existing && existing.emailVerified !== false) return { ok: false, error: 'Account already exists. Please login.' };
+      if (ph && [...DEMO_USERS, ...registered].some((u) => u.email !== em && normalizePhone(u.phone) === ph)) {
+        return { ok: false, error: 'This phone number is already registered with another account.' };
+      }
       const record = {
-        id: existing?.id || `local-${Date.now()}`, name, email: em, phone, password, role: r,
-        emailVerified: false, active: true, createdAt: existing?.createdAt || new Date().toISOString(),
+        id: existing?.id || `local-${Date.now()}`, name, email: em, phone: ph, password, role: r,
+        emailVerified: false, phoneVerified: false, verified: false, verificationChannel: channel,
+        active: true, createdAt: existing?.createdAt || new Date().toISOString(),
       };
       saveRegisteredUsers(existing ? registered.map((u) => (u.email === em ? record : u)) : [...registered, record]);
-      const otp = storePendingOtp(em, 'REGISTER');
-      return { ok: true, email: em, role: r, demoOtp: otp, offline: true };
+      const otp = storePendingOtp(identifier, 'REGISTER', channel);
+      return { ...otpSendResult({ demoOtp: otp }, channel, identifier, true), role: r };
     }
   }, []);
 
-  // Verify an OTP. purpose: 'REGISTER' (after sign-up / unverified login) or 'LOGIN'.
-  const verifyOtp = useCallback(async ({ email, otp, purpose = 'REGISTER' }) => {
-    const em = email.trim().toLowerCase();
-    try {
-      const url = purpose === 'LOGIN' ? '/api/auth/login-otp/verify' : '/api/auth/verify-otp';
-      const body = purpose === 'LOGIN' ? { email: em, otp } : { email: em, otp, purpose };
-      const { data } = await api.post(url, body, AUTH_OPTS);
-      setOnline(true);
-      const u = sessionUser(data, { email: em });
-      return startSession(u, purpose === 'REGISTER' ? `Email verified. Welcome to ShopKart, ${u.name}!` : `Welcome back, ${u.name}!`);
-    } catch (e) {
-      if (!isNetworkError(e)) return { ok: false, error: apiMsg(e, 'Invalid or expired OTP. Please try again or resend a new OTP.') };
-      const all = load('sk_pending_otp', {});
-      const pending = all[`${purpose}:${em}`];
-      if (!pending) return { ok: false, error: 'No OTP found for this email (it may have expired). Tap "Resend OTP" to get a new one.' };
-      if (Date.now() > pending.expiresAt) return { ok: false, error: 'This OTP has expired. Tap "Resend OTP" to get a new one.' };
-      if (String(otp).trim() !== pending.otp) return { ok: false, error: 'Wrong OTP. Please check the 6-digit code and try again.' };
-      delete all[`${purpose}:${em}`]; save('sk_pending_otp', all);
-      const registered = loadRegisteredUsers();
-      let found = [...DEMO_USERS, ...registered].find((u) => u.email === em);
-      if (!found) return { ok: false, error: 'Account not found. Please register first.' };
-      if (found.active === false) return { ok: false, error: 'This account has been deactivated by the admin.' };
-      if (!found.demo && found.emailVerified === false) {
-        found = { ...found, emailVerified: true };
-        saveRegisteredUsers(registered.map((u) => (u.email === em ? found : u)));
+  const findLocalByChannel = useCallback((channel, identifier) => (channel === 'PHONE'
+    ? localUsers().find((u) => normalizePhone(u.phone) === identifier)
+    : localUsers().find((u) => u.email === identifier)), []);
+
+  // Request / resend an OTP on either channel. purpose: 'REGISTER' | 'LOGIN'.
+  const requestOtp = useCallback(async ({ channel = 'EMAIL', identifier, email, phone, purpose = 'LOGIN' }) => {
+    const ch = channel === 'PHONE' ? 'PHONE' : 'EMAIL';
+    const idf = ch === 'PHONE' ? normalizePhone(identifier || phone) : String(identifier || email || '').trim().toLowerCase();
+    // New /request-otp first (real email/SMS); on an un-updated backend it
+    // 404s without sending anything, so falling back to the legacy email
+    // endpoint cannot double-send. Phone is new-endpoint only.
+    const attempts = [
+      { url: '/api/auth/request-otp',
+        body: { channel: ch, identifier: idf, purpose, ...(ch === 'EMAIL' ? { email: idf } : { phone: idf }) } },
+      ...(ch === 'EMAIL' ? [{ url: purpose === 'LOGIN' ? '/api/auth/login-otp/request' : '/api/auth/resend-otp',
+        body: purpose === 'LOGIN' ? { email: idf } : { email: idf, purpose } }] : []),
+    ];
+    for (let i = 0; i < attempts.length; i += 1) {
+      try {
+        const { data } = await api.post(attempts[i].url, attempts[i].body, AUTH_OPTS);
+        setOnline(true);
+        return otpSendResult(data, ch, idf);
+      } catch (e) {
+        if (isMissingEndpoint(e) && i < attempts.length - 1) continue; // try next endpoint
+        if (!isNetworkError(e) && !isMissingEndpoint(e)) {
+          return { ok: false, error: apiMsg(e, ch === 'PHONE'
+            ? 'Could not send OTP to this phone number. Check the number and try again.'
+            : 'Could not send OTP. Please try again.') };
+        }
+        break; // backend unreachable (or no OTP endpoint): offline demo below
       }
-      return startSession(sessionUser({}, found), purpose === 'REGISTER' ? `Email verified. Welcome to ShopKart, ${found.name}!` : `Welcome back, ${found.name}!`);
     }
-  }, [startSession]);
+    // Offline demo: simulate the chosen channel locally (labelled demo).
+    const found = findLocalByChannel(ch, idf);
+    if (!found) return { ok: false, error: ch === 'PHONE'
+      ? 'No account found with this phone number (offline demo). Please register first.'
+      : 'No account found with this email (offline demo). Please register first.' };
+    if (found.active === false) return { ok: false, error: 'This account has been deactivated by the admin.' };
+    const otp = storePendingOtp(idf, purpose, ch);
+    return otpSendResult({ demoOtp: otp }, ch, idf, true);
+  }, [findLocalByChannel]);
 
-  // Resend OTP for REGISTER, or request a LOGIN OTP (same offline handling).
-  const resendOtp = useCallback(async ({ email, purpose = 'REGISTER' }) => {
-    const em = email.trim().toLowerCase();
-    try {
-      const url = purpose === 'LOGIN' ? '/api/auth/login-otp/request' : '/api/auth/resend-otp';
-      const body = purpose === 'LOGIN' ? { email: em } : { email: em, purpose };
-      const { data } = await api.post(url, body, AUTH_OPTS);
-      setOnline(true);
-      return { ok: true, demoOtp: data?.demoOtp || null, offline: false, message: data?.message };
-    } catch (e) {
-      if (!isNetworkError(e)) return { ok: false, error: apiMsg(e, 'Could not send OTP. Please try again.') };
-      const found = localUsers().find((u) => u.email === em);
-      if (!found) return { ok: false, error: 'No account found with this email (offline demo). Please register first.' };
-      if (found.active === false) return { ok: false, error: 'This account has been deactivated by the admin.' };
-      const otp = storePendingOtp(em, purpose);
-      return { ok: true, demoOtp: otp, offline: true };
+  // Verify an OTP on either channel. purpose: 'REGISTER' | 'LOGIN'.
+  const verifyOtp = useCallback(async ({ channel = 'EMAIL', identifier, email, phone, otp, purpose = 'REGISTER' }) => {
+    const ch = channel === 'PHONE' ? 'PHONE' : 'EMAIL';
+    const idf = ch === 'PHONE' ? normalizePhone(identifier || phone) : String(identifier || email || '').trim().toLowerCase();
+    const code = String(otp || '').trim();
+    // Email LOGIN verify: legacy first — /verify-otp already existed on the
+    // old backend (register), so a LOGIN purpose there could 400 ambiguously
+    // vs a wrong OTP. If legacy is removed (404), fall through to /verify-otp.
+    const attempts = (ch === 'EMAIL' && purpose === 'LOGIN')
+      ? [{ url: '/api/auth/login-otp/verify', body: { email: idf, otp: code } },
+         { url: '/api/auth/verify-otp', body: { channel: ch, identifier: idf, otp: code, purpose, email: idf } }]
+      : [{ url: '/api/auth/verify-otp',
+           body: { channel: ch, identifier: idf, otp: code, purpose,
+             ...(ch === 'EMAIL' ? { email: idf } : { phone: idf }) } }];
+    for (let i = 0; i < attempts.length; i += 1) {
+      try {
+        const { data } = await api.post(attempts[i].url, attempts[i].body, AUTH_OPTS);
+        setOnline(true);
+        const u = sessionUser(data, { email: ch === 'EMAIL' ? idf : '', phone: ch === 'PHONE' ? idf : '' });
+        return startSession(u, purpose === 'REGISTER' ? `Verified. Welcome to ShopKart, ${u.name}!` : `Welcome back, ${u.name}!`);
+      } catch (e) {
+        if (isMissingEndpoint(e) && i < attempts.length - 1) continue;
+        if (!isNetworkError(e) && !isMissingEndpoint(e)) {
+          return { ok: false, error: apiMsg(e, 'Invalid or expired OTP. Please try again or resend a new OTP.') };
+        }
+        break; // backend unreachable: offline demo below
+      }
     }
-  }, []);
-  const requestLoginOtp = useCallback((email) => resendOtp({ email, purpose: 'LOGIN' }), [resendOtp]);
+    // Offline demo verification (incl. legacy email-only pending keys).
+    const all = load('sk_pending_otp', {});
+    const key = otpKey(purpose, ch, idf);
+    const pending = all[key] || (ch === 'EMAIL' ? all[`${purpose}:${idf}`] : null);
+    const dest = ch === 'PHONE' ? 'phone number' : 'email';
+    if (!pending) return { ok: false, error: `No OTP found for this ${dest} (it may have expired). Tap "Resend OTP" to get a new one.` };
+    if (Date.now() > pending.expiresAt) return { ok: false, error: 'This OTP has expired. Tap "Resend OTP" to get a new one.' };
+    if (code !== pending.otp) return { ok: false, error: 'Wrong OTP. Please check the 6-digit code and try again.' };
+    delete all[key]; delete all[`${purpose}:${idf}`]; save('sk_pending_otp', all);
+    const registered = loadRegisteredUsers();
+    let found = findLocalByChannel(ch, idf);
+    if (!found) return { ok: false, error: 'Account not found. Please register first.' };
+    if (found.active === false) return { ok: false, error: 'This account has been deactivated by the admin.' };
+    if (!found.demo) {
+      found = { ...found, verified: true, ...(ch === 'PHONE' ? { phoneVerified: true } : { emailVerified: true }) };
+      saveRegisteredUsers(registered.map((u) => (u.email === found.email ? found : u)));
+    }
+    return startSession(sessionUser({}, found), purpose === 'REGISTER' ? `Verified. Welcome to ShopKart, ${found.name}!` : `Welcome back, ${found.name}!`);
+  }, [startSession, findLocalByChannel]);
+
+  const resendOtp = useCallback((args) => requestOtp({ purpose: 'REGISTER', ...args }), [requestOtp]);
+  // Accepts requestLoginOtp(email) (legacy) or requestLoginOtp({channel, identifier}).
+  const requestLoginOtp = useCallback((arg) => requestOtp(
+    typeof arg === 'string' ? { channel: 'EMAIL', identifier: arg, purpose: 'LOGIN' } : { purpose: 'LOGIN', ...arg }), [requestOtp]);
 
   // Back-compat wrapper (older callers): register then auto-verify is no
   // longer possible, so this just starts the OTP flow.
@@ -489,7 +596,7 @@ export function StoreProvider({ children }) {
           if (String(pay?.status).toUpperCase() === 'FAILED') {
             toast('Payment declined by bank — order kept as unpaid, please retry payment from My Orders', 'error');
           }
-        } catch { toast('Order placed, but payment could not be recorded on the server', 'error'); }
+        } catch (payErr) { toast(`Order placed, but payment could not be recorded: ${apiMsg(payErr, 'server error')}`, 'error'); }
       }
     }
     const order = {
@@ -561,7 +668,7 @@ export function StoreProvider({ children }) {
           setProducts((list) => list.map((x) => (String(x.id) === String(id)
             ? normalizeProduct({ ...x, ...data }) : x)));
         }
-      }).catch(() => { if (!opts.silent) toast('Saved locally — server update failed (offline demo)', 'error'); });
+      }).catch((err) => { if (!opts.silent) toast(`Saved locally — server update failed: ${apiMsg(err, 'offline demo')}`, 'error'); });
     }
     if (!opts.silent) toast(isNew ? 'Product added' : 'Product saved');
     return record;
@@ -582,7 +689,7 @@ export function StoreProvider({ children }) {
     products, setProducts, online, loadingProducts, user, cart, cartDetailed, cartCount,
     wishlist, orders, myOrders, toasts, toast, productById,
     addToCart, setQty, removeFromCart, clearCart, toggleWishlist, inWishlist, addDemoTrio,
-    login, register, registerAccount, verifyOtp, resendOtp, requestLoginOtp, logout,
+    login, register, registerAccount, verifyOtp, resendOtp, requestOtp, requestLoginOtp, logout,
     placeOrder, advanceOrder, cancelOrder, setOrderStatus, saveProduct, deleteProduct,
     categoriesList, setCategoriesList, setOnline, recent, markViewed, location, setLocation,
   };

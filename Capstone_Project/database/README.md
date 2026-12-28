@@ -3,7 +3,8 @@
 ShopKart uses **MySQL by default** — **one single database named
 `Ecommerce`** shared by all 7 business microservices. The services stay
 separated/grouped inside it because every table carries its owning
-service's prefix, and each service only reads/writes its own tables:
+service's prefix, and each service only reads/writes its own tables
+(**12 tables** in total inside `Ecommerce`):
 
 | Service | Tables in `Ecommerce` |
 |---|---|
@@ -31,7 +32,7 @@ Every service connects with
 3. Build and run the backend (`build-all.ps1`, then `run-all.ps1` from the
    `Capstone_Project` folder). The `Ecommerce` database is auto-created
    (`createDatabaseIfNotExist=true`), tables are created by Hibernate
-   (`ddl-auto=update`), and demo data (24 products, demo users, sample order)
+   (`ddl-auto=update`), and demo data (real-brand products e.g. Apple iPhone 15, HP Pavilion, boAt Airdopes, Sony BRAVIA; demo users, sample order)
    is seeded only when a service's own tables are empty — restarting does
    not duplicate data.
 

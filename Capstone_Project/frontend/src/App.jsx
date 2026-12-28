@@ -1,18 +1,20 @@
 import React from 'react';
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { StoreProvider } from './context/StoreContext.jsx';
-import { Footer, Header, Toasts } from './components/ui.jsx';
+import { BackToTop, Footer, Header, Toasts } from './components/ui.jsx';
 import Home from './pages/Home.jsx';
 import { Listing, ProductDetail } from './pages/Shop.jsx';
 import { Cart, Checkout, Login, OrderDetail, OrderSuccess, Orders, Profile, Register, Wishlist } from './pages/Account.jsx';
 import Admin from './pages/Admin.jsx';
 
-export default function App() {
+function Shell() {
+  const location = useLocation();
   return (
-    <StoreProvider>
-      <BrowserRouter>
-        <Header />
-        <Routes>
+    <>
+      <Header />
+      {/* key by path: each page fades/slides in on navigation */}
+      <div key={location.pathname} className="page-transition">
+        <Routes location={location}>
           <Route path="/" element={<Home />} />
           <Route path="/products" element={<Listing />} />
           <Route path="/product/:id" element={<ProductDetail />} />
@@ -28,8 +30,19 @@ export default function App() {
           <Route path="/admin" element={<Admin />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
-        <Footer />
-        <Toasts />
+      </div>
+      <Footer />
+      <Toasts />
+      <BackToTop />
+    </>
+  );
+}
+
+export default function App() {
+  return (
+    <StoreProvider>
+      <BrowserRouter>
+        <Shell />
       </BrowserRouter>
     </StoreProvider>
   );

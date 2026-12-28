@@ -231,8 +231,17 @@ export function Checkout() {
 
 export function OrderSuccess() {
   const { id } = useParams();
+  const confetti = useMemo(() => Array.from({ length: 70 }, (_, i) => ({
+    left: Math.random() * 100, delay: Math.random() * 0.9, dur: 2.6 + Math.random() * 1.8,
+    size: 6 + Math.random() * 7, round: i % 3 === 0,
+    color: ['#2874f0', '#ff9f00', '#fb641b', '#388e3c', '#ec008c', '#ffe500'][i % 6],
+  })), []);
   return (
-    <main className="page"><div className="empty success">
+    <main className="page"><div className="empty success confetti-wrap">
+      <div className="confetti" aria-hidden="true">{confetti.map((c, i) => (
+        <i key={i} style={{ left: `${c.left}%`, width: c.size, height: c.round ? c.size : c.size * 0.45,
+          background: c.color, borderRadius: c.round ? '50%' : 2,
+          animationDelay: `${c.delay}s`, animationDuration: `${c.dur}s` }} />))}</div>
       <div className="empty-icon">🎉</div><h1>Order placed successfully!</h1>
       <p>Order ID: <b>{id}</b></p>
       <p className="muted">We have sent confirmation. Track each delivery stage — Placed → Confirmed → Shipped → Out for Delivery → Delivered.</p>
@@ -321,41 +330,50 @@ export function OrderDetail() {
 export function Login() {
   const { login, requestLoginOtp, resendOtp } = useStore();
   const navigate = useNavigate(); const location = useLocation();
-  const [tab, setTab] = useState('password'); // 'password' | 'otp'
-  const [form, setForm] = useState({ email: '', password: '' });
+  const [tab, setTab] = useState('password'); // 'password' | 'email-otp' | 'phone-otp'
+  const [form, setForm] = useState({ email: '', password: '', phone: '' });
   const [showPw, setShowPw] = useState(false);
   const [error, setError] = useState(''); const [busy, setBusy] = useState(false);
   const [needsVerify, setNeedsVerify] = useState(false);
-  const [otpStep, setOtpStep] = useState(null); // {email, purpose, demoOtp, offline}
+  const [otpStep, setOtpStep] = useState(null); // {channel, identifier, purpose, maskedDestination, otpMode, demoOtp, offline, message}
 
   const goAfterLogin = (u) => navigate(location.state?.from || (u.role === 'ADMIN' ? '/admin' : '/'));
+  const switchTab = (t) => { setTab(t); setError(''); setNeedsVerify(false); };
 
   const submit = async (e) => {
     e.preventDefault(); setBusy(true); setError(''); setNeedsVerify(false);
     const r = await login(form.email, form.password);
     setBusy(false);
     if (r.ok) goAfterLogin(r.user);
-    else { setError(r.error); setNeedsVerify(!!r.needsVerify); }
+    else { setError(r.error); setNeedsVerify(!!r.needsVerify); if (r.phone) setForm((f) => ({ ...f, phone: r.phone })); }
   };
 
-  // Unverified account: resend a REGISTER OTP and jump into verification.
-  const verifyNow = async () => {
+  // Unverified account: resend a REGISTER OTP (email, or phone if we have it
+  // and the user picks that tab) and jump into verification.
+  const verifyNow = async (channel = 'EMAIL') => {
+    const identifier = channel === 'PHONE' ? form.phone : form.email.trim().toLowerCase();
+    if (channel === 'PHONE' && !/^\d{10}$/.test(identifier)) { switchTab('phone-otp'); setError('Enter your 10-digit phone number to verify by phone OTP.'); return; }
     setBusy(true); setError('');
-    const r = await resendOtp({ email: form.email, purpose: 'REGISTER' });
+    const r = await resendOtp({ channel, identifier, purpose: 'REGISTER' });
     setBusy(false);
-    if (r.ok) setOtpStep({ email: form.email.trim().toLowerCase(), purpose: 'REGISTER', demoOtp: r.demoOtp, offline: r.offline });
+    if (r.ok) setOtpStep({ ...r, purpose: 'REGISTER' });
     else setError(r.error);
   };
 
   const sendLoginOtp = async (e) => {
-    e.preventDefault(); setBusy(true); setError('');
-    const r = await requestLoginOtp(form.email);
+    e.preventDefault();
+    const channel = tab === 'phone-otp' ? 'PHONE' : 'EMAIL';
+    const identifier = channel === 'PHONE' ? form.phone : form.email.trim().toLowerCase();
+    if (channel === 'PHONE' && !/^\d{10}$/.test(identifier)) { setError('Please enter a valid 10-digit mobile number.'); return; }
+    if (channel === 'EMAIL' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(identifier)) { setError('Please enter a valid email address.'); return; }
+    setBusy(true); setError('');
+    const r = await requestLoginOtp({ channel, identifier });
     setBusy(false);
-    if (r.ok) setOtpStep({ email: form.email.trim().toLowerCase(), purpose: 'LOGIN', demoOtp: r.demoOtp, offline: r.offline });
+    if (r.ok) setOtpStep({ ...r, purpose: 'LOGIN' });
     else setError(r.error);
   };
 
-  const quick = (email, password) => { setTab('password'); setForm({ email, password }); setError(''); setNeedsVerify(false); };
+  const quick = (email, password) => { setTab('password'); setForm((f) => ({ ...f, email, password })); setError(''); setNeedsVerify(false); };
 
   if (otpStep) return (
     <main className="page auth-page"><div className="auth-card">
@@ -366,11 +384,11 @@ export function Login() {
   return (
     <main className="page auth-page"><div className="auth-card">
       <h1>Login to ShopKart</h1><p className="muted">Get access to your orders, wishlist and recommendations.</p>
-      <div className="auth-tabs" role="tablist">
-        <button type="button" role="tab" aria-selected={tab === 'password'} className={tab === 'password' ? 'on' : ''}
-          onClick={() => { setTab('password'); setError(''); }}>Password Login</button>
-        <button type="button" role="tab" aria-selected={tab === 'otp'} className={tab === 'otp' ? 'on' : ''}
-          onClick={() => { setTab('otp'); setError(''); }}>Login with OTP</button>
+      <div className="auth-tabs auth-tabs-3" role="tablist">
+        {[['password', '🔑 Password'], ['email-otp', '📩 Email OTP'], ['phone-otp', '📱 Phone OTP']].map(([t, label]) => (
+          <button key={t} type="button" role="tab" aria-selected={tab === t} className={tab === t ? 'on' : ''}
+            onClick={() => switchTab(t)}>{label}</button>
+        ))}
       </div>
       {tab === 'password' ? (
         <form onSubmit={submit}>
@@ -382,18 +400,36 @@ export function Login() {
             </span></label>
           {error && <p className="error-box">⚠️ {error}</p>}
           {needsVerify && (
-            <button type="button" className="btn btn-yellow full" disabled={busy} onClick={verifyNow}>
-              {busy ? 'Sending OTP…' : '📩 Verify with OTP instead'}
-            </button>
+            <div className="row-center" style={{ margin: '10px 0' }}>
+              <button type="button" className="btn btn-yellow" disabled={busy} onClick={() => verifyNow('EMAIL')}>
+                {busy ? 'Sending OTP…' : '📩 Verify with Email OTP'}
+              </button>
+              <button type="button" className="btn" disabled={busy} onClick={() => verifyNow('PHONE')}>
+                📱 Verify with Phone OTP
+              </button>
+            </div>
           )}
           <button className="btn btn-buy big full" disabled={busy}>{busy ? 'Logging in…' : 'Login'}</button>
         </form>
-      ) : (
+      ) : tab === 'email-otp' ? (
         <form onSubmit={sendLoginOtp}>
           <label className="field">Email<input type="email" required value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} placeholder="you@example.com" /></label>
           <p className="muted small">We will email you a 6-digit OTP. No password needed.</p>
           {error && <p className="error-box">⚠️ {error}</p>}
-          <button className="btn btn-buy big full" disabled={busy}>{busy ? 'Sending OTP…' : 'Send OTP'}</button>
+          <button className="btn btn-buy big full" disabled={busy}>{busy ? 'Sending OTP…' : 'Send OTP to Email'}</button>
+        </form>
+      ) : (
+        <form onSubmit={sendLoginOtp}>
+          <label className="field">Mobile number
+            <span className="phone-wrap"><span className="phone-prefix">+91</span>
+              <input required value={form.phone} inputMode="numeric" maxLength={10} placeholder="9876543210"
+                onChange={(e) => setForm({ ...form, phone: e.target.value.replace(/\D/g, '').slice(0, 10) })} />
+            </span></label>
+          <p className="muted small">We will SMS you a 6-digit OTP. No password needed.
+            {' '}(Offline demo customer phone: 9876543210)</p>
+          {error && <p className="error-box">⚠️ {error}</p>}
+          <button className="btn btn-buy big full" disabled={busy || form.phone.length !== 10}>
+            {busy ? 'Sending OTP…' : 'Send OTP to Phone'}</button>
         </form>
       )}
       <div className="demo-box"><b>Demo accounts (click to fill):</b>
@@ -409,6 +445,7 @@ export function Register() {
   const { registerAccount } = useStore();
   const navigate = useNavigate();
   const [role, setRole] = useState('CUSTOMER');
+  const [channel, setChannel] = useState('EMAIL'); // verification channel
   const [form, setForm] = useState({ name: '', email: '', phone: '', password: '', confirm: '', adminCode: '' });
   const [showPw, setShowPw] = useState(false);
   const [error, setError] = useState(''); const [busy, setBusy] = useState(false);
@@ -418,7 +455,8 @@ export function Register() {
   const validate = () => {
     if (form.name.trim().length < 3) return 'Please enter your full name';
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) return 'Please enter a valid email address';
-    if (!/^\d{10}$/.test(form.phone)) return 'Phone number must be exactly 10 digits';
+    if (channel === 'PHONE' && !/^\d{10}$/.test(form.phone)) return 'Phone number must be exactly 10 digits for Phone OTP verification';
+    if (form.phone && !/^\d{10}$/.test(form.phone)) return 'Phone number must be exactly 10 digits';
     if (form.password.length < 6) return 'Password must be at least 6 characters';
     if (form.password !== form.confirm) return 'Passwords do not match. Please re-enter.';
     if (role === 'ADMIN' && !form.adminCode.trim()) return 'Please enter the Admin Secret Code';
@@ -433,9 +471,10 @@ export function Register() {
     const r = await registerAccount({
       name: form.name.trim(), email: form.email, phone: form.phone,
       password: form.password, role, adminCode: form.adminCode.trim(),
+      verificationChannel: channel,
     });
     setBusy(false);
-    if (r.ok) setOtpStep({ email: r.email, purpose: 'REGISTER', demoOtp: r.demoOtp, offline: r.offline });
+    if (r.ok) setOtpStep({ ...r, purpose: 'REGISTER' });
     else setError(r.error);
   };
 
@@ -458,7 +497,7 @@ export function Register() {
   return (
     <main className="page auth-page"><form className="auth-card auth-wide" onSubmit={submit}>
       <h1>Create your account</h1>
-      <p className="muted">Choose how you want to join ShopKart. We will verify your email with an OTP.</p>
+      <p className="muted">Choose how you want to join ShopKart, and how we should verify you — by email OTP or phone OTP.</p>
       <div className="role-cards">
         <button type="button" className={role === 'CUSTOMER' ? 'role-card on' : 'role-card'} onClick={() => setRole('CUSTOMER')}>
           <span className="role-icon">🛒</span><b>Register as Customer</b>
@@ -469,11 +508,25 @@ export function Register() {
           <small>Full control: products, orders, users &amp; more</small>
         </button>
       </div>
+      <div className="channel-cards" role="radiogroup" aria-label="Verification method">
+        <button type="button" role="radio" aria-checked={channel === 'EMAIL'}
+          className={channel === 'EMAIL' ? 'role-card on' : 'role-card'} onClick={() => setChannel('EMAIL')}>
+          <span className="role-icon">📩</span><b>Email OTP</b>
+          <small>6-digit code sent to your email</small>
+        </button>
+        <button type="button" role="radio" aria-checked={channel === 'PHONE'}
+          className={channel === 'PHONE' ? 'role-card on' : 'role-card'} onClick={() => setChannel('PHONE')}>
+          <span className="role-icon">📱</span><b>Phone OTP</b>
+          <small>6-digit code sent by SMS</small>
+        </button>
+      </div>
       <label className="field">Full name<input required value={form.name} onChange={set('name')} placeholder="e.g. Abhishek Kumar" /></label>
       <label className="field">Email<input type="email" required value={form.email} onChange={set('email')} placeholder="you@example.com" /></label>
-      <label className="field">Phone (10 digits)
-        <input required value={form.phone} inputMode="numeric" maxLength={10} placeholder="9876543210"
-          onChange={(e) => setForm({ ...form, phone: e.target.value.replace(/\D/g, '').slice(0, 10) })} /></label>
+      <label className="field">{channel === 'PHONE' ? 'Phone (10 digits) — OTP will be sent here' : 'Phone (10 digits, optional)'}
+        <span className="phone-wrap"><span className="phone-prefix">+91</span>
+          <input required={channel === 'PHONE'} value={form.phone} inputMode="numeric" maxLength={10} placeholder="9876543210"
+            onChange={(e) => setForm({ ...form, phone: e.target.value.replace(/\D/g, '').slice(0, 10) })} />
+        </span></label>
       {pwField('Password', 'password', 'At least 6 characters')}
       {pwField('Confirm password', 'confirm', 'Re-enter your password')}
       {form.confirm && form.password !== form.confirm && <p className="field-hint danger">Passwords do not match</p>}
@@ -485,7 +538,7 @@ export function Register() {
       )}
       {error && <p className="error-box">⚠️ {error}</p>}
       <button className="btn btn-buy big full" disabled={busy}>
-        {busy ? 'Sending OTP…' : `Register as ${role === 'ADMIN' ? 'Admin' : 'Customer'} & Send OTP`}
+        {busy ? 'Sending OTP…' : `Register as ${role === 'ADMIN' ? 'Admin' : 'Customer'} & Send ${channel === 'PHONE' ? 'Phone' : 'Email'} OTP`}
       </button>
       <p>Already have an account? <Link to="/login">Login</Link></p>
     </form></main>

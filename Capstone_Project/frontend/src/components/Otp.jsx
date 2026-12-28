@@ -1,25 +1,41 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { useStore } from '../context/StoreContext.jsx';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { maskDestination, useStore } from '../context/StoreContext.jsx';
 
 /**
- * Reusable 6-box OTP verification screen.
- * Props: email, purpose ('REGISTER' | 'LOGIN'), demoOtp (string|null),
- *        offline (bool — label the demo banner as offline demo),
- *        onSuccess(user), onBack()
- * Verify/resend go through StoreContext, which talks to the backend when it
- * is reachable and falls back to a locally generated demo OTP when it is not.
+ * Reusable 6-box OTP verification screen for EMAIL and PHONE channels.
+ * Props: channel ('EMAIL'|'PHONE'), identifier (email or 10-digit phone;
+ *        legacy `email` prop still accepted), purpose ('REGISTER'|'LOGIN'),
+ *        maskedDestination, otpMode ('real'|'demo'), demoOtp (demo only),
+ *        offline (bool — label the demo banner as offline demo), message,
+ *        onSuccess(user), onBack() / onChangeDestination()
+ * Verify/resend go through StoreContext: real backend OTP when configured,
+ * demo OTP shown on screen only in demo/offline mode.
  */
-export default function OtpScreen({ email, purpose = 'REGISTER', demoOtp: initialDemoOtp = null, offline: initialOffline = false, onSuccess, onBack }) {
-  const { verifyOtp, resendOtp } = useStore();
+export default function OtpScreen({
+  channel = 'EMAIL', identifier, email, phone, purpose = 'REGISTER',
+  maskedDestination: initialMasked, otpMode: initialMode = null,
+  demoOtp: initialDemoOtp = null, offline: initialOffline = false,
+  message: initialMessage = null, onSuccess, onBack, onChangeDestination,
+}) {
+  const { verifyOtp, requestOtp } = useStore();
+  const ch = channel === 'PHONE' ? 'PHONE' : 'EMAIL';
+  const idf = identifier || (ch === 'PHONE' ? phone : email) || '';
+  const destWord = ch === 'PHONE' ? 'phone' : 'email';
   const [digits, setDigits] = useState(['', '', '', '', '', '']);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [demoOtp, setDemoOtp] = useState(initialDemoOtp);
+  const [otpMode, setOtpMode] = useState(initialMode || (initialDemoOtp ? 'demo' : 'real'));
+  const [masked, setMasked] = useState(initialMasked || maskDestination(ch, idf));
+  const [message, setMessage] = useState(initialMessage);
   const [offline, setOffline] = useState(initialOffline);
   const [countdown, setCountdown] = useState(60);
+  const [shake, setShake] = useState(0);
   const inputs = useRef([]);
+  const lastSubmitted = useRef('');
 
   useEffect(() => { inputs.current[0]?.focus(); }, []);
+  useEffect(() => { if (shake) inputs.current[0]?.focus(); }, [shake]);
   useEffect(() => {
     if (countdown <= 0) return undefined;
     const t = setTimeout(() => setCountdown((c) => c - 1), 1000);
@@ -32,7 +48,7 @@ export default function OtpScreen({ email, purpose = 'REGISTER', demoOtp: initia
     // Typing/pasting multiple digits fills forward from this box.
     setDigits((prev) => {
       const next = [...prev];
-      d.slice(0, 6 - i).split('').forEach((ch, k) => { next[i + k] = ch; });
+      d.slice(0, 6 - i).split('').forEach((ch2, k) => { next[i + k] = ch2; });
       return next;
     });
     inputs.current[Math.min(5, i + d.length)]?.focus();
@@ -56,48 +72,79 @@ export default function OtpScreen({ email, purpose = 'REGISTER', demoOtp: initia
     inputs.current[Math.min(5, text.length)]?.focus();
   };
 
-  const submit = async (e) => {
-    e.preventDefault();
-    const otp = digits.join('');
-    if (otp.length !== 6) { setError('Please enter the complete 6-digit OTP.'); return; }
+  const submitOtp = useCallback(async (otp) => {
+    if (otp.length !== 6 || busy) return;
+    lastSubmitted.current = otp;
     setBusy(true); setError('');
-    const r = await verifyOtp({ email, otp, purpose });
+    const r = await verifyOtp({ channel: ch, identifier: idf, otp, purpose });
     setBusy(false);
     if (r.ok) onSuccess?.(r.user);
-    else { setError(r.error || 'Invalid or expired OTP. Please try again.'); setDigits(['', '', '', '', '', '']); inputs.current[0]?.focus(); }
+    else {
+      setError(r.error || 'Invalid or expired OTP. Please try again.');
+      setShake((n) => n + 1);
+      setDigits(['', '', '', '', '', '']);
+      lastSubmitted.current = '';
+      inputs.current[0]?.focus();
+    }
+  }, [busy, ch, idf, purpose, verifyOtp, onSuccess]);
+
+  // Auto-verify as soon as all 6 digits are in (typing or paste).
+  const joined = digits.join('');
+  useEffect(() => {
+    if (joined.length === 6 && joined !== lastSubmitted.current) submitOtp(joined);
+  }, [joined, submitOtp]);
+
+  const submit = (e) => {
+    e.preventDefault();
+    if (joined.length !== 6) { setError('Please enter the complete 6-digit OTP.'); return; }
+    submitOtp(joined);
   };
 
   const resend = async () => {
-    if (countdown > 0) return;
+    if (countdown > 0 || busy) return;
     setBusy(true); setError('');
-    const r = await resendOtp({ email, purpose });
+    const r = await requestOtp({ channel: ch, identifier: idf, purpose });
     setBusy(false);
     if (r.ok) {
       setDemoOtp(r.demoOtp || null);
+      setOtpMode(r.otpMode || (r.demoOtp ? 'demo' : 'real'));
+      setMasked(r.maskedDestination || maskDestination(ch, idf));
+      setMessage(r.message || null);
       setOffline(!!r.offline);
       setCountdown(60);
       setDigits(['', '', '', '', '', '']);
+      lastSubmitted.current = '';
       inputs.current[0]?.focus();
     } else setError(r.error || 'Could not resend OTP. Please try again.');
   };
 
+  const changeDest = onChangeDestination || onBack;
+  const isDemo = otpMode === 'demo' || !!demoOtp || offline;
+
   return (
     <div className="otp-screen">
-      <div className="empty-icon">📩</div>
-      <h1>{purpose === 'LOGIN' ? 'Login with OTP' : 'Verify your email'}</h1>
-      <p className="muted">We sent a 6-digit OTP to <b>{email}</b>. It is valid for 5 minutes.</p>
-      {demoOtp && (
+      <div className="empty-icon otp-icon">{ch === 'PHONE' ? '📱' : '📩'}</div>
+      <h1>{purpose === 'LOGIN' ? 'Login with OTP' : `Verify your ${destWord}`}</h1>
+      <p className="muted">
+        OTP sent to your {destWord} <b>{masked}</b>. It is valid for 5 minutes.
+      </p>
+      {isDemo && demoOtp ? (
         <p className="demo-otp-banner">
-          {offline ? 'Offline demo mode' : 'Demo mode'}: your OTP is <b>{demoOtp}</b> — configure SMTP in backend for real email OTP.
+          {offline ? 'Offline demo mode' : 'Demo mode'}: your OTP is <b>{demoOtp}</b>
+          {' '}— configure {ch === 'PHONE' ? 'an SMS provider' : 'SMTP'} in the backend for real {destWord} OTP.
+        </p>
+      ) : (
+        <p className="otp-sent-banner">
+          ✅ {message || `OTP sent to your ${destWord} ${masked}. Please check your ${ch === 'PHONE' ? 'SMS inbox' : 'inbox (and spam folder)'}.`}
         </p>
       )}
       <form onSubmit={submit}>
-        <div className="otp-boxes" onPaste={onPaste}>
+        <div className={`otp-boxes ${shake ? 'shake' : ''}`} key={shake} onPaste={onPaste}>
           {digits.map((d, i) => (
             <input
               key={i}
               ref={(el) => { inputs.current[i] = el; }}
-              className="otp-box"
+              className={`otp-box ${d ? 'filled' : ''}`}
               value={d}
               inputMode="numeric"
               autoComplete={i === 0 ? 'one-time-code' : 'off'}
@@ -109,7 +156,7 @@ export default function OtpScreen({ email, purpose = 'REGISTER', demoOtp: initia
           ))}
         </div>
         {error && <p className="error-box">⚠️ {error}</p>}
-        <button className="btn btn-buy big full" disabled={busy || digits.join('').length !== 6}>
+        <button className="btn btn-buy big full" disabled={busy || joined.length !== 6}>
           {busy ? 'Verifying…' : 'Verify OTP'}
         </button>
       </form>
@@ -119,7 +166,11 @@ export default function OtpScreen({ email, purpose = 'REGISTER', demoOtp: initia
           ? <span className="muted">Resend OTP in {countdown}s</span>
           : <button type="button" className="link" onClick={resend} disabled={busy}>Resend OTP</button>}
       </p>
-      {onBack && <button type="button" className="link" onClick={onBack}>← Back</button>}
+      {changeDest && (
+        <button type="button" className="link" onClick={changeDest}>
+          ← Change {destWord}
+        </button>
+      )}
     </div>
   );
 }

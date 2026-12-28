@@ -3,6 +3,21 @@
 # Default database is MySQL: make sure the MySQL service is RUNNING and the
 # DB_PASSWORD environment variable is set to your MySQL root password.
 $ErrorActionPreference = "Stop"
+# OTP mode (presence only - secret values are never printed).
+# Real OTP setup guide: documentation/otp-setup.md
+if ($env:MAIL_USERNAME -and $env:MAIL_PASSWORD) {
+    Write-Host "Email OTP: REAL (MAIL_USERNAME + MAIL_PASSWORD set) - OTP will arrive by email." -ForegroundColor Green
+} else {
+    Write-Host "Email OTP: DEMO (MAIL_USERNAME/MAIL_PASSWORD not set) - OTP shown on screen. See documentation/otp-setup.md" -ForegroundColor Yellow
+}
+if ($env:MSG91_AUTH_KEY) {
+    Write-Host "Phone OTP: REAL (MSG91_AUTH_KEY set) - OTP will arrive by SMS via MSG91." -ForegroundColor Green
+} elseif ($env:TWILIO_ACCOUNT_SID -and $env:TWILIO_AUTH_TOKEN -and $env:TWILIO_FROM_NUMBER) {
+    Write-Host "Phone OTP: REAL (TWILIO_ACCOUNT_SID + TWILIO_AUTH_TOKEN + TWILIO_FROM_NUMBER set) - OTP will arrive by SMS via Twilio." -ForegroundColor Green
+} else {
+    Write-Host "Phone OTP: DEMO (MSG91_AUTH_KEY / TWILIO_* not set) - OTP shown on screen. See documentation/otp-setup.md" -ForegroundColor Yellow
+}
+Write-Host ""
 if (-not $env:DB_PASSWORD) {
     Write-Host "WARNING: DB_PASSWORD environment variable is not set." -ForegroundColor Yellow
     Write-Host "Backend services connect to MySQL as root and will fail without it." -ForegroundColor Yellow
