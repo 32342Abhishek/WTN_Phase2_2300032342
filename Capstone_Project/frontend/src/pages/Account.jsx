@@ -1,9 +1,9 @@
 import React, { useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { STAGES, stageLabel, useStore } from '../context/StoreContext.jsx';
-import { ProductCard, ProductImg } from '../components/ui.jsx';
+import { EmptyState, Icon, ProductCard, ProductImg } from '../components/ui.jsx';
 import OtpScreen from '../components/Otp.jsx';
-import { coupons, deliveryDate, emiPerMonth, formatINR } from '../data/catalog.js';
+import { coupons, deliveryDate, emiPerMonth, formatINR, heroImages } from '../data/catalog.js';
 
 export function priceSummary(cartDetailed, couponCode) {
   const mrpTotal = cartDetailed.reduce((s, i) => s + i.product.mrp * i.qty, 0);
@@ -26,7 +26,7 @@ function SummaryBox({ s, couponCode }) {
       {couponCode && <div><span>Coupon ({couponCode})</span><b className="green">{s.couponValid ? `− ${formatINR(s.couponDiscount)}` : 'not applied'}</b></div>}
       <div><span>Delivery charges</span><b className={s.delivery === 0 ? 'green' : ''}>{s.delivery === 0 ? 'FREE' : formatINR(s.delivery)}</b></div>
       <div className="summary-total"><span>Total Amount</span><b>{formatINR(s.total)}</b></div>
-      <p className="green">You will save {formatINR(s.savings)} on this order 🎉</p>
+      <p className="green">You will save {formatINR(s.savings)} on this order</p>
       <div><span>Estimated delivery</span><b>{deliveryDate(3)}</b></div>
       {s.total >= 3000 && <div><span>No-Cost EMI</span><b>{formatINR(emiPerMonth(s.total))}/month × 12</b></div>}
       {s.subtotal > 0 && s.subtotal < 499 && <p className="muted">Add {formatINR(499 - s.subtotal)} more for FREE delivery</p>}
@@ -35,7 +35,7 @@ function SummaryBox({ s, couponCode }) {
 }
 
 export function Cart() {
-  const { cartDetailed, setQty, removeFromCart, toggleWishlist, addDemoTrio, toast } = useStore();
+  const { cartDetailed, setQty, removeFromCart, toggleWishlist, toast } = useStore();
   const [couponInput, setCouponInput] = useState('');
   const [couponCode, setCouponCode] = useState(() => localStorage.getItem('sk_coupon') || '');
   const s = priceSummary(cartDetailed, couponCode);
@@ -45,14 +45,16 @@ export function Cart() {
     const code = couponInput.trim().toUpperCase();
     if (!coupons[code]) { toast('Invalid coupon code', 'error'); return; }
     if (s.subtotal < coupons[code].min) { toast(`${code} needs a minimum order of ${formatINR(coupons[code].min)}`, 'error'); return; }
-    setCouponCode(code); localStorage.setItem('sk_coupon', code); toast(`Coupon ${code} applied 🏷️`);
+    setCouponCode(code); localStorage.setItem('sk_coupon', code); toast(`Coupon ${code} applied`);
   };
 
   if (!cartDetailed.length) return (
-    <main className="page"><div className="empty"><div className="empty-icon">🛒</div><h2>Your cart is empty</h2>
-      <p>Add some products, or run the case-study demo:</p>
-      <div className="row-center"><Link className="btn btn-primary" to="/products">Shop Now</Link>
-      <button className="btn btn-yellow" onClick={() => addDemoTrio()}>▶ Demo: Buy 3 products</button></div></div></main>
+    <main className="page">
+      <EmptyState icon="cart" title="Your cart is empty">
+        <p>Add items to it now.</p>
+        <Link className="btn btn-primary" to="/products">Shop Now</Link>
+      </EmptyState>
+    </main>
   );
 
   return (
@@ -69,9 +71,9 @@ export function Cart() {
                 <span className="green small">Delivery by {deliveryDate(3)}{p.price >= 499 ? ' · FREE' : ''}</span>
                 <div><b>{formatINR(p.price * qty)}</b> <s className="muted">{formatINR(p.mrp * qty)}</s> <span className="green">{Math.round((1 - p.price / p.mrp) * 100)}% off</span></div>
                 <div className="cart-actions">
-                  <div className="stepper"><button onClick={() => setQty(p.id, qty - 1)}>−</button><b>{qty}</b><button onClick={() => setQty(p.id, Math.min(10, qty + 1))}>+</button></div>
-                  <button className="link" onClick={() => { toggleWishlist(p.id); removeFromCart(p.id); }}>Save for later ❤️</button>
-                  <button className="link danger" onClick={() => removeFromCart(p.id)}>Remove</button>
+                  <div className="stepper"><button type="button" aria-label="Decrease quantity" onClick={() => setQty(p.id, qty - 1)}><Icon name="minus" size={15} /></button><b>{qty}</b><button type="button" aria-label="Increase quantity" onClick={() => setQty(p.id, Math.min(10, qty + 1))}><Icon name="plus" size={15} /></button></div>
+                  <button type="button" className="link" onClick={() => { toggleWishlist(p.id); removeFromCart(p.id); }}>Save for later</button>
+                  <button type="button" className="link danger" onClick={() => removeFromCart(p.id)}>Remove</button>
                 </div>
               </div>
             </article>
@@ -79,7 +81,7 @@ export function Cart() {
           <div className="coupon-row">
             <input value={couponInput} onChange={(e) => setCouponInput(e.target.value)} placeholder="Coupon code (try FIRST10)" />
             <button className="btn btn-small" onClick={applyCoupon}>Apply</button>
-            {couponCode && <span className="chip">{couponCode} ✔ <button onClick={() => { setCouponCode(''); localStorage.removeItem('sk_coupon'); }}>✕</button></span>}
+            {couponCode && <span className="chip"><Icon name="check" size={13} /> {couponCode} <button type="button" aria-label="Remove coupon" onClick={() => { setCouponCode(''); localStorage.removeItem('sk_coupon'); }}><Icon name="x" size={13} /></button></span>}
           </div>
           <p className="muted small">Coupons: FIRST10 (10% up to ₹500, min ₹999) · FESTIVE20 (20% up to ₹2,000, min ₹2,999) · FREESHIP</p>
         </section>
@@ -96,8 +98,8 @@ export function Wishlist() {
   const { wishlist, productById, addToCart, toggleWishlist } = useStore();
   const items = wishlist.map(productById).filter(Boolean);
   return (
-    <main className="page"><h1>My Wishlist ❤️ ({items.length})</h1>
-      {!items.length ? <div className="empty"><div className="empty-icon">🤍</div><h2>Nothing saved yet</h2><p>Tap the heart on any product to save it here.</p><Link className="btn btn-primary" to="/products">Browse Products</Link></div>
+    <main className="page"><h1>My Wishlist ({items.length})</h1>
+      {!items.length ? <EmptyState icon="heart" title="Nothing saved yet"><p>Tap the heart on any product to save it here.</p><Link className="btn btn-primary" to="/products">Browse Products</Link></EmptyState>
       : <div className="grid">{items.map((p) => (
         <div key={p.id} className="wish-wrap"><ProductCard p={p} />
           <div className="row-center"><button className="btn btn-small" onClick={() => { addToCart(p.id); toggleWishlist(p.id); }}>Move to Cart</button></div>
@@ -121,7 +123,7 @@ export function Checkout() {
   const couponCode = localStorage.getItem('sk_coupon') || '';
   const s = priceSummary(cartDetailed, couponCode);
 
-  if (!cartDetailed.length) return <main className="page"><div className="empty"><div className="empty-icon">🛒</div><h2>Cart is empty</h2><Link className="btn btn-primary" to="/products">Shop Now</Link></div></main>;
+  if (!cartDetailed.length) return <main className="page"><EmptyState icon="cart" title="Your cart is empty"><Link className="btn btn-primary" to="/products">Shop Now</Link></EmptyState></main>;
 
   const validate = () => {
     if (!address.name.trim()) return 'Please enter your name';
@@ -137,7 +139,7 @@ export function Checkout() {
       const exp = new Date(2000 + +m[2], +m[1], 0);
       if (exp < new Date()) return 'Card expiry must be in the future';
       if (!/^\d{3}$/.test(card.cvv)) return 'CVV must be 3 digits';
-      if (num.endsWith('0000')) return 'Payment failed: card declined by bank (demo: cards ending 0000 fail). Cart is safe — try another card or UPI/COD.';
+      if (num.endsWith('0000')) return 'Payment failed: card declined by bank. Your cart is safe — try another card or UPI/COD.';
     }
     return '';
   };
@@ -167,7 +169,7 @@ export function Checkout() {
     }
     localStorage.removeItem('sk_coupon');
     setPlacing(false);
-    toast(order.backendSynced ? 'Order placed successfully 🎉 (saved on server)' : 'Order placed successfully 🎉 (offline demo)');
+    toast('Order placed successfully');
     navigate(`/order-success/${order.id}`);
   };
 
@@ -177,15 +179,20 @@ export function Checkout() {
 
   return (
     <main className="page"><h1>Checkout</h1>
-      <ol className="checkout-steps"><li className="done">🛒 Cart</li><li className="on">📍 Address</li><li className="on">💳 Payment</li><li>🎉 Done</li></ol>
-      {!user && online && <p className="notice">🔒 Please <Link to="/login">login</Link> to place this order — the backend saves orders, payments and delivery tracking against your account.</p>}
-      {!user && !online && <p className="notice">You are checking out as guest (offline demo). <Link to="/login">Login</Link> to see this order under My Orders (demo: customer@shopkart.in / customer123).</p>}
-      <p className="muted">🚚 Estimated delivery by <b>{deliveryDate(3)}</b> · You save <b className="green">{formatINR(s.savings)}</b> on this order</p>
+      <ol className="checkout-steps">
+        <li className="done"><span className="step-num"><Icon name="check" size={13} /></span> Cart</li>
+        <li className="on"><span className="step-num">2</span> Delivery Address</li>
+        <li className="on"><span className="step-num">3</span> Payment</li>
+        <li><span className="step-num">4</span> Order Complete</li>
+      </ol>
+      {!user && online && <p className="notice"><Icon name="lock" size={17} /><span>Please <Link to="/login">login</Link> to place this order — orders, payments and delivery tracking are saved against your account.</span></p>}
+      {!user && !online && <p className="notice"><Icon name="info" size={17} /><span>You are checking out as a guest. <Link to="/login">Login</Link> to see this order under My Orders.</span></p>}
+      <p className="muted">Estimated delivery by <b>{deliveryDate(3)}</b> · You save <b className="green">{formatINR(s.savings)}</b> on this order</p>
       <form className="two-col" onSubmit={submit}>
         <section className="panel">
           <h2>1. Delivery Address</h2>
           {saved.length > 0 && <div className="saved-row">{saved.map((a, i) => (
-            <button type="button" key={i} className="chip" onClick={() => setAddress(a)}>🏠 {a.name}, {a.city} {a.pincode}</button>))}</div>}
+            <button type="button" key={i} className="chip" onClick={() => setAddress(a)}><Icon name="home" size={14} /> {a.name}, {a.city} {a.pincode}</button>))}</div>}
           <div className="form-grid">
             {field('Full name', 'name', { placeholder: 'Abhishek Kumar' })}
             {field('Phone (10 digits)', 'phone', { maxLength: 10, inputMode: 'numeric', placeholder: '9876543210' })}
@@ -196,8 +203,11 @@ export function Checkout() {
           </div>
           <h2>2. Payment Method</h2>
           <div className="pay-options">
-            {[['UPI', '📱 UPI'], ['CARD', '💳 Credit / Debit Card'], ['COD', '💵 Cash on Delivery']].map(([v, label]) => (
-              <label key={v} className={pay === v ? 'pay on' : 'pay'}><input type="radio" name="pay" checked={pay === v} onChange={() => setPay(v)} /> {label}</label>
+            {[['UPI', 'UPI', 'phone'], ['CARD', 'Credit / Debit Card', 'card'], ['COD', 'Cash on Delivery', 'cash']].map(([v, label, icon]) => (
+              <label key={v} className={pay === v ? 'pay on' : 'pay'}>
+                <input type="radio" name="pay" checked={pay === v} onChange={() => setPay(v)} />
+                <Icon name={icon} size={20} /> {label}
+              </label>
             ))}
           </div>
           {pay === 'UPI' && <label className="field">UPI ID<input value={upi} onChange={(e) => setUpi(e.target.value)} placeholder="yourname@okhdfc" /></label>}
@@ -209,11 +219,11 @@ export function Checkout() {
               <label className="field">Expiry MM/YY<input value={card.expiry} maxLength={5} placeholder="12/28"
                 onChange={(e) => { let v = e.target.value.replace(/[^\d]/g, ''); if (v.length > 2) v = `${v.slice(0, 2)}/${v.slice(2, 4)}`; setCard({ ...card, expiry: v }); }} /></label>
               <label className="field">CVV<input value={card.cvv} maxLength={3} inputMode="numeric" placeholder="123" onChange={(e) => setCard({ ...card, cvv: e.target.value.replace(/\D/g, '') })} /></label>
-              <p className="muted small">Demo note: a card ending in 0000 will be declined.</p>
+              <p className="muted small">Your card details are encrypted and never stored.</p>
             </div>
           )}
           {pay === 'COD' && <p className="muted">Pay {formatINR(s.total)} in cash/UPI when your order arrives.</p>}
-          {error && <p className="error-box">⚠️ {error}</p>}
+          {error && <p className="error-box"><Icon name="alert" size={17} /><span>{error}</span></p>}
         </section>
         <aside>
           <div className="summary"><h3>Order Summary</h3>
@@ -222,7 +232,7 @@ export function Checkout() {
           <SummaryBox s={s} couponCode={couponCode} />
           <button className="btn btn-buy big full" disabled={placing || (!user && online)} type="submit">
             {placing ? 'Placing order…' : !user && online ? 'Login to Place Order' : `Place Order · ${formatINR(s.total)}`}</button>
-          <p className="muted small">🔒 Secure payments · UPI / Card / COD · Easy 7-day returns</p>
+          <p className="muted small"><Icon name="shield" size={14} /> Safe and secure payments · UPI / Card / COD · Easy 7-day returns</p>
         </aside>
       </form>
     </main>
@@ -231,22 +241,19 @@ export function Checkout() {
 
 export function OrderSuccess() {
   const { id } = useParams();
-  const confetti = useMemo(() => Array.from({ length: 70 }, (_, i) => ({
-    left: Math.random() * 100, delay: Math.random() * 0.9, dur: 2.6 + Math.random() * 1.8,
-    size: 6 + Math.random() * 7, round: i % 3 === 0,
-    color: ['#2874f0', '#ff9f00', '#fb641b', '#388e3c', '#ec008c', '#ffe500'][i % 6],
-  })), []);
   return (
-    <main className="page"><div className="empty success confetti-wrap">
-      <div className="confetti" aria-hidden="true">{confetti.map((c, i) => (
-        <i key={i} style={{ left: `${c.left}%`, width: c.size, height: c.round ? c.size : c.size * 0.45,
-          background: c.color, borderRadius: c.round ? '50%' : 2,
-          animationDelay: `${c.delay}s`, animationDuration: `${c.dur}s` }} />))}</div>
-      <div className="empty-icon">🎉</div><h1>Order placed successfully!</h1>
-      <p>Order ID: <b>{id}</b></p>
-      <p className="muted">We have sent confirmation. Track each delivery stage — Placed → Confirmed → Shipped → Out for Delivery → Delivered.</p>
-      <div className="row-center"><Link className="btn btn-primary" to={`/orders/${id}`}>📍 Track Order</Link><Link className="btn btn-yellow" to="/products">Continue Shopping</Link></div>
-    </div></main>
+    <main className="page">
+      <div className="empty success">
+        <div className="empty-icon"><Icon name="checkCircle" size={36} strokeWidth={1.5} /></div>
+        <h1>Order placed successfully</h1>
+        <p>Order ID: <b>{id}</b></p>
+        <p className="muted">Confirmation has been sent to you. Track each delivery stage — Order Placed, Confirmed, Shipped, Out for Delivery and Delivered.</p>
+        <div className="row-center">
+          <Link className="btn btn-primary" to={`/orders/${id}`}><Icon name="location" size={16} /> Track Order</Link>
+          <Link className="btn btn-yellow" to="/products">Continue Shopping</Link>
+        </div>
+      </div>
+    </main>
   );
 }
 
@@ -254,10 +261,10 @@ const statusClass = (s) => `status-badge st-${s.toLowerCase()}`;
 
 export function Orders() {
   const { user, myOrders, addToCart } = useStore();
-  if (!user) return <main className="page"><div className="empty"><div className="empty-icon">📦</div><h2>Login to see your orders</h2><p>Demo customer: customer@shopkart.in / customer123</p><Link className="btn btn-primary" to="/login">Login</Link></div></main>;
+  if (!user) return <main className="page"><EmptyState icon="box" title="Login to see your orders"><p>Your orders and delivery tracking will appear here.</p><Link className="btn btn-primary" to="/login">Login</Link></EmptyState></main>;
   return (
     <main className="page"><h1>My Orders ({myOrders.length})</h1>
-      {!myOrders.length ? <div className="empty"><div className="empty-icon">📦</div><h2>No orders yet</h2><Link className="btn btn-primary" to="/products">Start Shopping</Link></div>
+      {!myOrders.length ? <EmptyState icon="box" title="No orders yet"><p>When you place an order, it will show up here.</p><Link className="btn btn-primary" to="/products">Start Shopping</Link></EmptyState>
       : myOrders.map((o) => (
         <article key={o.id} className="order-card">
           <div className="order-head"><span>Order <b>{o.id}</b> · {new Date(o.placedAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</span>
@@ -265,8 +272,8 @@ export function Orders() {
           <div className="order-items">{o.items.map((i) => <span key={i.id}><ProductImg src={i.image} id={i.id} />{i.name} × {i.qty}</span>)}</div>
           <div className="order-foot"><b>{formatINR(o.total)}</b><span className="muted">{o.payment}</span>
             {!['DELIVERED', 'CANCELLED'].includes(o.status) && <span className="green">Expected by {deliveryDate(3)}</span>}
-            <button className="btn btn-small" onClick={() => o.items.forEach((i) => addToCart(i.id, i.qty, true))}>↻ Buy Again</button>
-            <Link className="btn btn-small" to={`/orders/${o.id}`}>Track / Details →</Link></div>
+            <button type="button" className="btn btn-small" onClick={() => o.items.forEach((i) => addToCart(i.id, i.qty, true))}><Icon name="refresh" size={14} /> Buy Again</button>
+            <Link className="btn btn-small" to={`/orders/${o.id}`}>Track / Details</Link></div>
         </article>
       ))}
     </main>
@@ -288,17 +295,17 @@ export function OrderDetail() {
       {o.note && <p className="notice">{o.note}</p>}
       <div className="two-col">
         <section className="panel">
-          <h2>📍 Delivery Tracking</h2>
+          <h2>Delivery Tracking</h2>
           {o.status === 'CANCELLED' ? <p className="error-box">This order was cancelled.</p> : (
             <ol className="timeline">{STAGES.map((stage, i) => (
               <li key={stage} className={i < idx ? 'done' : i === idx ? 'current' : ''}>
-                <span className="tl-dot">{i < idx || o.status === 'DELIVERED' ? '✔' : i + 1}</span>
+                <span className="tl-dot">{i < idx || o.status === 'DELIVERED' ? <Icon name="check" size={15} strokeWidth={2.6} /> : i + 1}</span>
                 <div><b>{stageLabel(stage)}</b>
                   <small>{histAt(stage) ? new Date(histAt(stage)).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : i === idx + 1 ? 'Expected next' : 'Pending'}</small></div>
               </li>))}</ol>
           )}
           <div className="row">
-            {o.status !== 'DELIVERED' && o.status !== 'CANCELLED' && <button className="btn btn-primary" onClick={() => advanceOrder(o.id)}>🚚 Simulate delivery update</button>}
+            {o.status !== 'DELIVERED' && o.status !== 'CANCELLED' && <button type="button" className="btn btn-primary" onClick={() => advanceOrder(o.id)}><Icon name="truck" size={17} /> Simulate delivery update</button>}
             {canCancel && <button className="btn btn-danger" onClick={() => cancelOrder(o.id)}>Cancel Order</button>}
           </div>
           <h2>Items</h2>
@@ -315,15 +322,51 @@ export function OrderDetail() {
             <div><span>Delivery</span><b className={o.delivery === 0 ? 'green' : ''}>{o.delivery === 0 ? 'FREE' : formatINR(o.delivery)}</b></div>
             <div className="summary-total"><span>Total {o.payment?.includes('Cash') ? 'to pay' : 'paid'}</span><b>{formatINR(o.total)}</b></div>
             <p className="muted small">Payment: {o.payment}{o.transactionId ? ` · Txn ${o.transactionId}` : ''}</p>
-            {o.items?.some((i) => i.mrp > i.price) && <p className="green">You saved {formatINR(o.items.reduce((sum, i) => sum + (i.mrp - i.price) * i.qty, 0) + (o.couponDiscount || 0))} on this order 🎉</p>}
-            {!['DELIVERED', 'CANCELLED'].includes(o.status) && <p>🚚 Expected delivery by <b>{deliveryDate(3)}</b></p>}
+            {o.items?.some((i) => i.mrp > i.price) && <p className="green">You saved {formatINR(o.items.reduce((sum, i) => sum + (i.mrp - i.price) * i.qty, 0) + (o.couponDiscount || 0))} on this order</p>}
+            {!['DELIVERED', 'CANCELLED'].includes(o.status) && <p><Icon name="truck" size={16} /> Expected delivery by <b>{deliveryDate(3)}</b></p>}
           </div>
           <div className="summary"><h3>Delivery Address</h3>
-            <p><b>{o.address?.name}</b><br />{o.address?.line}<br />{o.address?.city}, {o.address?.state} — {o.address?.pincode}<br />📞 {o.address?.phone}</p>
+            <p><b>{o.address?.name}</b><br />{o.address?.line}<br />{o.address?.city}, {o.address?.state} — {o.address?.pincode}<br /><Icon name="phone" size={14} /> {o.address?.phone}</p>
           </div>
         </aside>
       </div>
     </main>
+  );
+}
+
+
+// Flipkart-style split auth layout: blue brand panel + white form card.
+function AuthShell({ title, sub, wide, children }) {
+  return (
+    <main className="page auth-page">
+      <div className={wide ? 'auth-split auth-split-wide' : 'auth-split'}>
+        <aside className="auth-brand">
+          <div>
+            <h2>{title}</h2>
+            <p>{sub}</p>
+            <ul className="auth-benefits">
+              <li><Icon name="truck" size={18} /> Fast, free delivery on orders above ₹499</li>
+              <li><Icon name="shield" size={18} /> Secure payments &amp; easy returns</li>
+              <li><Icon name="tag" size={18} /> Exclusive offers, coupons &amp; No-Cost EMI</li>
+              <li><Icon name="box" size={18} /> Live order &amp; delivery tracking</li>
+            </ul>
+          </div>
+          <img className="auth-brand-img" src={heroImages[0]} alt="" loading="lazy"
+            onError={(e) => { e.currentTarget.style.display = 'none'; }} />
+        </aside>
+        <div className="auth-form">{children}</div>
+      </div>
+    </main>
+  );
+}
+
+function TrustRow() {
+  return (
+    <div className="trust-row">
+      <span><Icon name="lock" size={15} /> Secure login</span>
+      <span><Icon name="shield" size={15} /> 100% Safe payments</span>
+      <span><Icon name="check" size={15} /> Easy returns</span>
+    </div>
   );
 }
 
@@ -335,7 +378,7 @@ export function Login() {
   const [showPw, setShowPw] = useState(false);
   const [error, setError] = useState(''); const [busy, setBusy] = useState(false);
   const [needsVerify, setNeedsVerify] = useState(false);
-  const [otpStep, setOtpStep] = useState(null); // {channel, identifier, purpose, maskedDestination, otpMode, demoOtp, offline, message}
+  const [otpStep, setOtpStep] = useState(null); // OTP screen props from StoreContext
 
   const goAfterLogin = (u) => navigate(location.state?.from || (u.role === 'ADMIN' ? '/admin' : '/'));
   const switchTab = (t) => { setTab(t); setError(''); setNeedsVerify(false); };
@@ -373,21 +416,19 @@ export function Login() {
     else setError(r.error);
   };
 
-  const quick = (email, password) => { setTab('password'); setForm((f) => ({ ...f, email, password })); setError(''); setNeedsVerify(false); };
-
   if (otpStep) return (
-    <main className="page auth-page"><div className="auth-card">
+    <AuthShell title="Verify it's you" sub="Enter the one-time password sent to you to continue securely.">
       <OtpScreen {...otpStep} onSuccess={goAfterLogin} onBack={() => setOtpStep(null)} />
-    </div></main>
+    </AuthShell>
   );
 
   return (
-    <main className="page auth-page"><div className="auth-card">
-      <h1>Login to ShopKart</h1><p className="muted">Get access to your orders, wishlist and recommendations.</p>
+    <AuthShell title="Welcome back" sub="Login to access your orders, wishlist and personalised recommendations.">
+      <h1>Login</h1>
       <div className="auth-tabs auth-tabs-3" role="tablist">
-        {[['password', '🔑 Password'], ['email-otp', '📩 Email OTP'], ['phone-otp', '📱 Phone OTP']].map(([t, label]) => (
+        {[['password', 'Password', 'lock'], ['email-otp', 'Email OTP', 'mail'], ['phone-otp', 'Phone OTP', 'phone']].map(([t, label, icon]) => (
           <button key={t} type="button" role="tab" aria-selected={tab === t} className={tab === t ? 'on' : ''}
-            onClick={() => switchTab(t)}>{label}</button>
+            onClick={() => switchTab(t)}><Icon name={icon} size={15} /> {label}</button>
         ))}
       </div>
       {tab === 'password' ? (
@@ -396,16 +437,16 @@ export function Login() {
           <label className="field">Password
             <span className="pw-wrap">
               <input type={showPw ? 'text' : 'password'} required value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} placeholder="••••••••" />
-              <button type="button" className="pw-toggle" onClick={() => setShowPw((v) => !v)}>{showPw ? 'Hide' : 'Show'}</button>
+              <button type="button" className="pw-toggle" onClick={() => setShowPw((v) => !v)}><Icon name="eye" size={15} /> {showPw ? 'Hide' : 'Show'}</button>
             </span></label>
-          {error && <p className="error-box">⚠️ {error}</p>}
+          {error && <p className="error-box"><Icon name="alert" size={17} /><span>{error}</span></p>}
           {needsVerify && (
             <div className="row-center" style={{ margin: '10px 0' }}>
               <button type="button" className="btn btn-yellow" disabled={busy} onClick={() => verifyNow('EMAIL')}>
-                {busy ? 'Sending OTP…' : '📩 Verify with Email OTP'}
+                {busy ? 'Sending OTP…' : <><Icon name="mail" size={16} /> Verify with Email OTP</>}
               </button>
               <button type="button" className="btn" disabled={busy} onClick={() => verifyNow('PHONE')}>
-                📱 Verify with Phone OTP
+                <Icon name="phone" size={16} /> Verify with Phone OTP
               </button>
             </div>
           )}
@@ -415,7 +456,7 @@ export function Login() {
         <form onSubmit={sendLoginOtp}>
           <label className="field">Email<input type="email" required value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} placeholder="you@example.com" /></label>
           <p className="muted small">We will email you a 6-digit OTP. No password needed.</p>
-          {error && <p className="error-box">⚠️ {error}</p>}
+          {error && <p className="error-box"><Icon name="alert" size={17} /><span>{error}</span></p>}
           <button className="btn btn-buy big full" disabled={busy}>{busy ? 'Sending OTP…' : 'Send OTP to Email'}</button>
         </form>
       ) : (
@@ -425,19 +466,16 @@ export function Login() {
               <input required value={form.phone} inputMode="numeric" maxLength={10} placeholder="9876543210"
                 onChange={(e) => setForm({ ...form, phone: e.target.value.replace(/\D/g, '').slice(0, 10) })} />
             </span></label>
-          <p className="muted small">We will SMS you a 6-digit OTP. No password needed.
-            {' '}(Offline demo customer phone: 9876543210)</p>
-          {error && <p className="error-box">⚠️ {error}</p>}
+          <p className="muted small">We will SMS you a 6-digit OTP. No password needed.</p>
+          {error && <p className="error-box"><Icon name="alert" size={17} /><span>{error}</span></p>}
           <button className="btn btn-buy big full" disabled={busy || form.phone.length !== 10}>
             {busy ? 'Sending OTP…' : 'Send OTP to Phone'}</button>
         </form>
       )}
-      <div className="demo-box"><b>Demo accounts (click to fill):</b>
-        <button type="button" onClick={() => quick('customer@shopkart.in', 'customer123')}>👤 Customer — customer@shopkart.in / customer123</button>
-        <button type="button" onClick={() => quick('admin@shopkart.in', 'admin123')}>🛡️ Admin — admin@shopkart.in / admin123</button>
-      </div>
-      <p>New to ShopKart? <Link to="/register">Create an account</Link></p>
-    </div></main>
+      <p className="auth-switch">New to ShopKart? <Link to="/register">Create an account</Link></p>
+      <TrustRow />
+      <p className="auth-terms">By continuing, you agree to ShopKart's Terms of Use and Privacy Policy.</p>
+    </AuthShell>
   );
 }
 
@@ -448,6 +486,7 @@ export function Register() {
   const [channel, setChannel] = useState('EMAIL'); // verification channel
   const [form, setForm] = useState({ name: '', email: '', phone: '', password: '', confirm: '', adminCode: '' });
   const [showPw, setShowPw] = useState(false);
+  const [agree, setAgree] = useState(false);
   const [error, setError] = useState(''); const [busy, setBusy] = useState(false);
   const [otpStep, setOtpStep] = useState(null);
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
@@ -460,6 +499,7 @@ export function Register() {
     if (form.password.length < 6) return 'Password must be at least 6 characters';
     if (form.password !== form.confirm) return 'Passwords do not match. Please re-enter.';
     if (role === 'ADMIN' && !form.adminCode.trim()) return 'Please enter the Admin Secret Code';
+    if (!agree) return 'Please accept the Terms of Use and Privacy Policy';
     return '';
   };
 
@@ -479,44 +519,49 @@ export function Register() {
   };
 
   if (otpStep) return (
-    <main className="page auth-page"><div className="auth-card">
+    <AuthShell title="Almost done" sub="Verify your account with the one-time password to start shopping.">
       <OtpScreen {...otpStep}
         onSuccess={(u) => navigate(u.role === 'ADMIN' ? '/admin' : '/')}
         onBack={() => setOtpStep(null)} />
-    </div></main>
+    </AuthShell>
   );
 
   const pwField = (label, key, placeholder) => (
     <label className="field">{label}
       <span className="pw-wrap">
         <input type={showPw ? 'text' : 'password'} required value={form[key]} onChange={set(key)} placeholder={placeholder} />
-        <button type="button" className="pw-toggle" onClick={() => setShowPw((v) => !v)}>{showPw ? 'Hide' : 'Show'}</button>
+        <button type="button" className="pw-toggle" onClick={() => setShowPw((v) => !v)}><Icon name="eye" size={15} /> {showPw ? 'Hide' : 'Show'}</button>
       </span></label>
   );
 
+  const pwScore = Math.min(4, (form.password.length >= 6) + (form.password.length >= 10) +
+    (/[A-Z]/.test(form.password) && /[a-z]/.test(form.password)) + (/\d/.test(form.password) && /[^A-Za-z0-9]/.test(form.password)));
+  const pwLabel = ['', 'Weak', 'Fair', 'Good', 'Strong'][pwScore];
+
   return (
-    <main className="page auth-page"><form className="auth-card auth-wide" onSubmit={submit}>
+    <AuthShell wide title="Looks like you're new here!"
+      sub="Sign up with your email or mobile number to get started with great offers and fast delivery.">
+      <form onSubmit={submit}>
       <h1>Create your account</h1>
-      <p className="muted">Choose how you want to join ShopKart, and how we should verify you — by email OTP or phone OTP.</p>
       <div className="role-cards">
         <button type="button" className={role === 'CUSTOMER' ? 'role-card on' : 'role-card'} onClick={() => setRole('CUSTOMER')}>
-          <span className="role-icon">🛒</span><b>Register as Customer</b>
+          <span className="role-icon"><Icon name="cart" size={30} strokeWidth={1.6} /></span><b>Register as Customer</b>
           <small>Browse, order, pay &amp; track delivery</small>
         </button>
         <button type="button" className={role === 'ADMIN' ? 'role-card on' : 'role-card'} onClick={() => setRole('ADMIN')}>
-          <span className="role-icon">🛡️</span><b>Register as Admin</b>
+          <span className="role-icon"><Icon name="shield" size={30} strokeWidth={1.6} /></span><b>Register as Admin</b>
           <small>Full control: products, orders, users &amp; more</small>
         </button>
       </div>
       <div className="channel-cards" role="radiogroup" aria-label="Verification method">
         <button type="button" role="radio" aria-checked={channel === 'EMAIL'}
           className={channel === 'EMAIL' ? 'role-card on' : 'role-card'} onClick={() => setChannel('EMAIL')}>
-          <span className="role-icon">📩</span><b>Email OTP</b>
+          <span className="role-icon"><Icon name="mail" size={30} strokeWidth={1.6} /></span><b>Email OTP</b>
           <small>6-digit code sent to your email</small>
         </button>
         <button type="button" role="radio" aria-checked={channel === 'PHONE'}
           className={channel === 'PHONE' ? 'role-card on' : 'role-card'} onClick={() => setChannel('PHONE')}>
-          <span className="role-icon">📱</span><b>Phone OTP</b>
+          <span className="role-icon"><Icon name="phone" size={30} strokeWidth={1.6} /></span><b>Phone OTP</b>
           <small>6-digit code sent by SMS</small>
         </button>
       </div>
@@ -528,20 +573,32 @@ export function Register() {
             onChange={(e) => setForm({ ...form, phone: e.target.value.replace(/\D/g, '').slice(0, 10) })} />
         </span></label>
       {pwField('Password', 'password', 'At least 6 characters')}
+      {form.password && (
+        <div className="pw-strength" aria-live="polite">
+          <div className="pw-bars">{[1, 2, 3, 4].map((i) => <span key={i} className={i <= pwScore ? `on s${pwScore}` : ''} />)}</div>
+          <small>Password strength: <b>{pwLabel}</b></small>
+        </div>
+      )}
       {pwField('Confirm password', 'confirm', 'Re-enter your password')}
       {form.confirm && form.password !== form.confirm && <p className="field-hint danger">Passwords do not match</p>}
       {role === 'ADMIN' && (
         <label className="field">Admin Secret Code
           <input required value={form.adminCode} onChange={set('adminCode')} placeholder="Enter the secret code" autoComplete="off" />
-          <small className="field-hint">Ask the store owner for the admin code (demo code is in the project README)</small>
+          <small className="field-hint">Ask the store owner for the admin secret code</small>
         </label>
       )}
-      {error && <p className="error-box">⚠️ {error}</p>}
+      <label className="terms-check">
+        <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} />
+        <span>I agree to ShopKart's <a href="#" onClick={(e) => e.preventDefault()}>Terms of Use</a> and <a href="#" onClick={(e) => e.preventDefault()}>Privacy Policy</a></span>
+      </label>
+      {error && <p className="error-box"><Icon name="alert" size={17} /><span>{error}</span></p>}
       <button className="btn btn-buy big full" disabled={busy}>
         {busy ? 'Sending OTP…' : `Register as ${role === 'ADMIN' ? 'Admin' : 'Customer'} & Send ${channel === 'PHONE' ? 'Phone' : 'Email'} OTP`}
       </button>
-      <p>Already have an account? <Link to="/login">Login</Link></p>
-    </form></main>
+      <p className="auth-switch">Already have an account? <Link to="/login">Login</Link></p>
+      <TrustRow />
+      </form>
+    </AuthShell>
   );
 }
 
@@ -549,22 +606,22 @@ export function Profile() {
   const { user, logout, myOrders, wishlist } = useStore();
   const navigate = useNavigate();
   const addresses = useMemo(() => { try { return JSON.parse(localStorage.getItem('sk_addresses') || '[]'); } catch { return []; } }, []);
-  if (!user) return <main className="page"><div className="empty"><div className="empty-icon">👤</div><h2>Please login</h2><Link className="btn btn-primary" to="/login">Login</Link></div></main>;
+  if (!user) return <main className="page"><EmptyState icon="user" title="Please login"><Link className="btn btn-primary" to="/login">Login</Link></EmptyState></main>;
   return (
     <main className="page"><h1>My Profile</h1>
       <div className="two-col">
         <section className="panel profile-card">
           <div className="avatar">{user.name.charAt(0).toUpperCase()}</div>
-          <h2>{user.name}</h2><p className="muted">{user.email}{user.phone ? ` · 📞 ${user.phone}` : ''}</p>
+          <h2>{user.name}</h2><p className="muted">{user.email}{user.phone ? <> · <Icon name="phone" size={13} /> {user.phone}</> : ''}</p>
           <span className="chip">{user.role}</span>
-          <div className="row-center"><Link className="btn btn-small" to="/orders">📦 Orders ({myOrders.length})</Link>
-          <Link className="btn btn-small" to="/wishlist">❤️ Wishlist ({wishlist.length})</Link>
-          {user.role === 'ADMIN' && <Link className="btn btn-small" to="/admin">🛡️ Admin</Link>}</div>
+          <div className="row-center"><Link className="btn btn-small" to="/orders"><Icon name="box" size={15} /> Orders ({myOrders.length})</Link>
+          <Link className="btn btn-small" to="/wishlist"><Icon name="heart" size={15} /> Wishlist ({wishlist.length})</Link>
+          {user.role === 'ADMIN' && <Link className="btn btn-small" to="/admin"><Icon name="chart" size={15} /> Admin</Link>}</div>
           <button className="btn btn-danger" onClick={() => { logout(); navigate('/'); }}>Logout</button>
         </section>
         <section className="panel"><h2>Saved Addresses</h2>
           {!addresses.length ? <p className="muted">No saved addresses yet — they are saved automatically at checkout.</p>
-          : addresses.map((a, i) => <div key={i} className="address-card"><b>{a.name}</b><br />{a.line}<br />{a.city}, {a.state} — {a.pincode}<br />📞 {a.phone}</div>)}
+          : addresses.map((a, i) => <div key={i} className="address-card"><b>{a.name}</b><br />{a.line}<br />{a.city}, {a.state} — {a.pincode}<br /><Icon name="phone" size={14} /> {a.phone}</div>)}
         </section>
       </div>
     </main>

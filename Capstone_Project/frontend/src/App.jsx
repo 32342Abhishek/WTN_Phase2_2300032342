@@ -1,7 +1,7 @@
 import React from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { StoreProvider } from './context/StoreContext.jsx';
-import { BackToTop, Footer, Header, Toasts } from './components/ui.jsx';
+import { BackToTop, BottomNav, Footer, Header, Toasts } from './components/ui.jsx';
 import Home from './pages/Home.jsx';
 import { Listing, ProductDetail } from './pages/Shop.jsx';
 import { Cart, Checkout, Login, OrderDetail, OrderSuccess, Orders, Profile, Register, Wishlist } from './pages/Account.jsx';
@@ -32,6 +32,7 @@ function Shell() {
         </Routes>
       </div>
       <Footer />
+      <BottomNav />
       <Toasts />
       <BackToTop />
     </>

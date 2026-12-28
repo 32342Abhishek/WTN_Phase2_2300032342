@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import api from '../api.js';
+import api, { probeBackend } from '../api.js';
 import { buildViews, catalog, categories as staticCategories, demoTrioIds, OLD_FAKE_BRANDS, OLD_FAKE_NAMES } from '../data/catalog.js';
 
 const StoreCtx = createContext(null);
@@ -34,7 +34,7 @@ export const saveRegisteredUsers = (list) => save('sk_registered_users', list);
 
 export const DEMO_USERS = [
   { id: 'demo-admin', name: 'Admin', email: 'admin@shopkart.in', password: 'admin123', role: 'ADMIN', phone: '9000000001', emailVerified: true, active: true, createdAt: null, demo: true },
-  { id: 'demo-customer', name: 'Demo Customer', email: 'customer@shopkart.in', password: 'customer123', role: 'CUSTOMER', phone: '9876543210', emailVerified: true, active: true, createdAt: null, demo: true },
+  { id: 'demo-customer', name: 'ShopKart Customer', email: 'customer@shopkart.in', password: 'customer123', role: 'CUSTOMER', phone: '9876543210', emailVerified: true, active: true, createdAt: null, demo: true },
 ];
 // Admin offline overrides (role/active/deleted) apply to demo + registered users.
 export const localUsers = () => {
@@ -91,14 +91,17 @@ function storePendingOtp(identifier, purpose, channel = 'EMAIL') {
   return otp;
 }
 // Normalise an OTP-send response (new or legacy shape) for the OTP screen.
-const otpSendResult = (data, channel, identifier, offline = false) => ({
-  ok: true, channel, identifier,
-  email: channel === 'EMAIL' ? identifier : (data?.email || ''),
-  phone: channel === 'PHONE' ? identifier : (data?.phone || ''),
-  maskedDestination: data?.maskedDestination || data?.masked_destination || maskDestination(channel, identifier),
-  otpMode: data?.otpMode || (data?.demoOtp || offline ? 'demo' : 'real'),
-  demoOtp: data?.demoOtp || null, offline, message: data?.message || null,
-});
+const otpSendResult = (data, channel, identifier, localOnly = false) => {
+  const displayOtp = data?.displayOtp || data?.demoOtp || null;
+  const mode = (displayOtp || localOnly) ? 'local' : (data?.otpMode === 'real' ? 'real' : 'local');
+  return {
+    ok: true, channel, identifier,
+    email: channel === 'EMAIL' ? identifier : (data?.email || ''),
+    phone: channel === 'PHONE' ? identifier : (data?.phone || ''),
+    maskedDestination: data?.maskedDestination || data?.masked_destination || maskDestination(channel, identifier),
+    otpMode: mode, displayOtp, localOnly, message: data?.message || null,
+  };
+};
 const isMissingEndpoint = (e) => [404, 405, 410, 501].includes(e?.response?.status);
 const sessionUser = (data, fallback = {}) => {
   const u = data?.user || data || {};
@@ -122,8 +125,8 @@ function seedOrders() {
   const items = [catalog[2], catalog[19]].map((p) => ({ id: p.id, name: p.name, image: p.image, price: p.price, mrp: p.mrp, qty: 1 }));
   const total = items.reduce((s, i) => s + i.price * i.qty, 0);
   const seed = [{
-    id: 'SKDEMO1001', userEmail: 'customer@shopkart.in', items,
-    address: { name: 'Demo Customer', phone: '9876543210', pincode: '560001', city: 'Bengaluru', state: 'Karnataka', line: '12, MG Road' },
+    id: 'SK1001', userEmail: 'customer@shopkart.in', items,
+    address: { name: 'ShopKart Customer', phone: '9876543210', pincode: '560001', city: 'Bengaluru', state: 'Karnataka', line: '12, MG Road' },
     payment: 'UPI', subtotal: total, delivery: 0, couponDiscount: 0, total,
     status: 'SHIPPED', placedAt: new Date(now - 2 * 864e5).toISOString(),
     history: [
@@ -131,7 +134,7 @@ function seedOrders() {
       { stage: 'CONFIRMED', at: new Date(now - 2 * 864e5 + 36e5).toISOString() },
       { stage: 'SHIPPED', at: new Date(now - 864e5).toISOString() },
     ],
-    note: 'Case-study demo order — track its delivery stages here.',
+    note: 'Track its delivery stages here.',
   }];
   save('sk_orders', seed);
   return seed;
@@ -220,7 +223,7 @@ export function StoreProvider({ children }) {
     return Array.isArray(savedCats) && savedCats.length ? savedCats : staticCategories.map((name) => ({ id: name, name }));
   });
   const [recent, setRecent] = useState(() => load('sk_recent', [])); // product ids, newest first
-  const [location, setLocationState] = useState(() => load('sk_location', { city: 'Bengaluru', pincode: '560001' }));
+  const [location, setLocationState] = useState(() => (load('sk_location_set', false) ? load('sk_location', null) : null));
   const [toasts, setToasts] = useState([]);
   const toastId = useRef(0);
 
@@ -239,27 +242,43 @@ export function StoreProvider({ children }) {
     setRecent((r) => [id, ...r.filter((x) => String(x) !== String(id))].slice(0, 12));
   }, []);
   const setLocation = useCallback((loc) => {
-    setLocationState(loc); save('sk_location', loc);
+    setLocationState(loc); save('sk_location', loc); save('sk_location_set', true);
   }, []);
 
-  // Probe backend once on load; fall back to bundled catalog if unreachable.
+  // Probe the backend on load with retries (services may still be starting),
+  // then keep re-checking while unreachable so the UI flips to live data as
+  // soon as the gateway/services come up — no page reload needed.
+  const onlineRef = useRef(null);
   useEffect(() => {
     let cancelled = false;
-    (async () => {
-      try {
-        const { data } = await api.get('/api/products');
-        const list = Array.isArray(data) ? data : (data.products || data.content || []);
-        if (!cancelled) { setOnline(true); if (list.length) setProducts(list.map(normalizeProduct)); }
-      } catch { if (!cancelled) setOnline(false); }
-      finally { if (!cancelled) setLoadingProducts(false); }
-      try {
-        const { data } = await api.get('/api/categories');
-        const list = (Array.isArray(data) ? data : data.categories || data.content || [])
-          .map((c) => (typeof c === 'string' ? { id: c, name: c } : { id: c.id ?? c.name, name: c.name })).filter((c) => c.name);
-        if (!cancelled && list.length) setCategoriesList(list);
-      } catch { /* keep local/static categories */ }
-    })();
-    return () => { cancelled = true; };
+    let timer = null;
+    const applyOnline = (v) => { onlineRef.current = v; setOnline(v); };
+    const loadRemote = async (attempt = 0) => {
+      const { online: up, products: data } = await probeBackend();
+      if (cancelled) return;
+      if (up) {
+        applyOnline(true);
+        const list = Array.isArray(data) ? data : (data?.products || data?.content || []);
+        if (list.length) setProducts(list.map(normalizeProduct));
+        setLoadingProducts(false);
+        try {
+          const { data: catData } = await api.get('/api/categories');
+          const cats = (Array.isArray(catData) ? catData : catData.categories || catData.content || [])
+            .map((c) => (typeof c === 'string' ? { id: c, name: c } : { id: c.id ?? c.name, name: c.name })).filter((c) => c.name);
+          if (!cancelled && cats.length) setCategoriesList(cats);
+        } catch { /* keep local/static categories */ }
+        if (!list.length && !cancelled) timer = setTimeout(() => loadRemote(0), 15000);
+        return;
+      }
+      if (attempt < 2) { timer = setTimeout(() => loadRemote(attempt + 1), attempt === 0 ? 900 : 1800); return; }
+      applyOnline(false);
+      setLoadingProducts(false);
+      timer = setTimeout(() => loadRemote(0), 20000);
+    };
+    loadRemote();
+    const onFocus = () => { if (onlineRef.current === false) loadRemote(2); };
+    window.addEventListener('focus', onFocus);
+    return () => { cancelled = true; clearTimeout(timer); window.removeEventListener('focus', onFocus); };
   }, []);
 
   const productById = useCallback((id) => products.find((p) => String(p.id) === String(id)), [products]);
@@ -335,7 +354,7 @@ export function StoreProvider({ children }) {
       api.post('/api/cart', { userId: uid, productId: numericId(id), quantity: qty, ...productPayload(id) })
         .then(({ data }) => rememberRemoteId('sk_remote_cart', id, data?.id)).catch(() => {});
     }
-    if (!silent) toast('Added to cart 🛒');
+    if (!silent) toast('Added to cart');
   }, [online, user, productPayload, rememberRemoteId, toast]);
 
   const setQty = useCallback((id, qty) => {
@@ -360,7 +379,7 @@ export function StoreProvider({ children }) {
   const toggleWishlist = useCallback((id) => {
     const has = wishlist.some((x) => String(x) === String(id));
     setWishlist((w) => (has ? w.filter((x) => String(x) !== String(id)) : [...w, id]));
-    toast(has ? 'Removed from wishlist' : 'Saved to wishlist ❤️', 'info');
+    toast(has ? 'Removed from wishlist' : 'Saved to wishlist', 'info');
     const uid = numericId(user?.id);
     if (online && uid && numericId(id)) {
       if (has) {
@@ -376,7 +395,7 @@ export function StoreProvider({ children }) {
 
   const addDemoTrio = useCallback(() => {
     demoTrioIds.forEach((id) => addToCart(id, 1, true));
-    toast('Demo: 3 products added — boAt Airdopes 141, Boldfit Yoga Mat & Atomic Habits');
+    toast('3 products added to cart');
   }, [addToCart, toast]);
 
   const cartDetailed = useMemo(() => cart.map((i) => ({ ...i, product: productById(i.id) })).filter((i) => i.product), [cart, productById]);
@@ -391,7 +410,7 @@ export function StoreProvider({ children }) {
   // Local (offline/demo) credential check. Returns {user} or {error, needsVerify}.
   const localLoginCheck = useCallback((em, password) => {
     const found = localUsers().find((u) => u.email === em);
-    if (!found || found.password !== password) return { error: 'Invalid email or password. Try customer@shopkart.in / customer123' };
+    if (!found || found.password !== password) return { error: 'Invalid email or password. Please check your details and try again.' };
     if (found.active === false) return { error: 'This account has been deactivated by the admin. Please contact support.' };
     if (found.emailVerified === false && found.phoneVerified !== true && found.verified !== true) return { error: 'Please verify your account with the OTP sent to you before logging in.', needsVerify: true, email: em, phone: found.phone || '' };
     return { user: sessionUser({}, found) };
@@ -413,7 +432,7 @@ export function StoreProvider({ children }) {
       // (wrong password etc.) is shown as-is.
       if (!isNetworkError(e)) return { ok: false, error: msg || 'Login failed. Please check your email and password.' };
       const local = localLoginCheck(em, password);
-      if (local.user) { setOnline(false); return startSession(local.user, `Welcome, ${local.user.name}! (offline demo mode)`); }
+      if (local.user) { setOnline(false); return startSession(local.user, `Welcome, ${local.user.name}!`); }
       if (local.needsVerify) return { ok: false, needsVerify: true, email: em, phone: local.phone || '', error: local.error };
       return { ok: false, error: local.error };
     }
@@ -439,7 +458,7 @@ export function StoreProvider({ children }) {
     } catch (e) {
       if (!isNetworkError(e)) return { ok: false, error: apiMsg(e, 'Registration failed. Please check your details and try again.') };
       // Offline demo registration (admin code still enforced locally)
-      if (r === 'ADMIN' && adminCode.trim() !== ADMIN_CODE) return { ok: false, error: 'Invalid admin secret code. Ask the store owner for the admin code (demo code is in the project README).' };
+      if (r === 'ADMIN' && adminCode.trim() !== ADMIN_CODE) return { ok: false, error: 'Invalid admin secret code. Please ask the store owner for the admin code.' };
       const registered = loadRegisteredUsers();
       const existing = [...DEMO_USERS, ...registered].find((u) => u.email === em);
       if (existing && existing.emailVerified !== false) return { ok: false, error: 'Account already exists. Please login.' };
@@ -453,7 +472,7 @@ export function StoreProvider({ children }) {
       };
       saveRegisteredUsers(existing ? registered.map((u) => (u.email === em ? record : u)) : [...registered, record]);
       const otp = storePendingOtp(identifier, 'REGISTER', channel);
-      return { ...otpSendResult({ demoOtp: otp }, channel, identifier, true), role: r };
+      return { ...otpSendResult({ displayOtp: otp }, channel, identifier, true), role: r };
     }
   }, []);
 
@@ -492,11 +511,11 @@ export function StoreProvider({ children }) {
     // Offline demo: simulate the chosen channel locally (labelled demo).
     const found = findLocalByChannel(ch, idf);
     if (!found) return { ok: false, error: ch === 'PHONE'
-      ? 'No account found with this phone number (offline demo). Please register first.'
-      : 'No account found with this email (offline demo). Please register first.' };
+      ? 'No account found with this phone number. Please register first.'
+      : 'No account found with this email. Please register first.' };
     if (found.active === false) return { ok: false, error: 'This account has been deactivated by the admin.' };
     const otp = storePendingOtp(idf, purpose, ch);
-    return otpSendResult({ demoOtp: otp }, ch, idf, true);
+    return otpSendResult({ displayOtp: otp }, ch, idf, true);
   }, [findLocalByChannel]);
 
   // Verify an OTP on either channel. purpose: 'REGISTER' | 'LOGIN'.
@@ -627,7 +646,7 @@ export function StoreProvider({ children }) {
       return { ...o, status: next, history: [...(o.history || []), { stage: next, at: new Date().toISOString() }] };
     }));
     if (numericId(id)) mirror(() => api.put(`/api/delivery/order/${id}/advance`));
-    setTimeout(() => toast(next ? `Delivery updated: ${stageLabel(next)} 🚚` : 'Order already delivered', 'info'), 0);
+    setTimeout(() => toast(next ? `Delivery updated: ${stageLabel(next)}` : 'Order already delivered', 'info'), 0);
   }, [mirror, toast]);
 
   const cancelOrder = useCallback((id) => {
@@ -668,7 +687,7 @@ export function StoreProvider({ children }) {
           setProducts((list) => list.map((x) => (String(x.id) === String(id)
             ? normalizeProduct({ ...x, ...data }) : x)));
         }
-      }).catch((err) => { if (!opts.silent) toast(`Saved locally — server update failed: ${apiMsg(err, 'offline demo')}`, 'error'); });
+      }).catch((err) => { if (!opts.silent) toast(`Saved on this device — server update failed: ${apiMsg(err, 'server unreachable')}`, 'error'); });
     }
     if (!opts.silent) toast(isNew ? 'Product added' : 'Product saved');
     return record;

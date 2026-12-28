@@ -1,46 +1,60 @@
 # ShopKart Image Credits
 
-Real product photographs (remote URLs; no image binaries in the repo). Every URL below was verified with a cross-origin-referer HEAD request returning 2xx with an `image/*` content type.
+Real matching brand product photographs on bright white/light backgrounds (Flipkart-listing style), replacing the earlier generic stock photos. Remote URLs only; no image binaries in the repo.
 
-Photos via Unsplash/Pexels (free to use); verify license on source page.
+Every URL below was verified on 2026-12-29 with a cross-origin-referer HEAD request (`curl -fsSLI -A 'Mozilla/5.0' -H 'Accept: image/*' -H 'Referer: https://example.com/'`) returning HTTP 200 with an `image/*` content type, and the key product photos (iPhone, HP, boAt, Sony TV, Nike, Lakmé, both books, JBL) plus hero/category images were downloaded and visually checked to confirm they depict the named product on a bright background. Rejected during verification: Philips' own CDN (`images.philips.com`, 403 with cross-origin referer — hotlink-blocked), Telstra JBL image (empty reply), Biffi Levi's image (404).
 
-Brand names (Apple, HP, boAt, Sony, Noise, Nike, Levi's, Philips, JBL, Prestige, Lakmé) are used for demo catalog identification only; photos are representative product-type photographs, not official brand product shots. ShopKart is an original capstone store brand, not affiliated with Flipkart, Amazon, or any product brand.
+Brand names (Apple, HP, boAt, Sony, Noise, Bewakoof, Nike, AND, WildHorn, Prestige, Pigeon, Bombay Dyeing, Green Soul, Minimalist, Lakmé, Philips, Boldfit, Kore, SG, JBL, Levi's) and product photos are used for this student capstone demo catalog identification only. ShopKart is an original store brand, not affiliated with Flipkart, Amazon, Myntra, or any product brand. Replace with licensed photos before any commercial use.
 
-Exception: the Air Fryer photo is a manufacturer (Dash) product image hosted on its Shopify CDN, used as a placeholder product shot — replace with a licensed photo before any commercial use.
+Renames made so the listing matches the verified photo: #11 Pigeon Air Fryer 5.5L -> Pigeon Healthifry 4.2L Digital Air Fryer; #16 Philips ThermoProtect Hair Dryer 1800W -> 2100W; #12 bedsheet highlights 144 TC -> 180 TC. Ids, categories, prices and ratings unchanged. The backend `DataSeeder` upsert migration updates name/brand/imageUrl on existing Ecommerce rows 1-24 at restart, so the new photos appear without wiping the database.
 
-| Item | Image URL | Source page |
+## Products
+
+| # | Product (photo depicts this item) | Image URL | Source |
+|---|---|---|---|
+| 1 | Apple iPhone 15 (128 GB) — front+back, white bg | https://online.citizencard.com/discount-images/offer/get-the-apple-iphone-15-for-gbp29-99-month-with-10gb-of-data.jpg | online.citizencard.com (Carphone Warehouse offer image) |
+| 2 | HP Pavilion 14 Laptop Intel Core i5 — silver, white bg | https://www.red-dot.org/fileadmin/_processed_/1/a/csm_50-03611-2021-3_1eb91f6703.jpg | red-dot.org (HP Pavilion 14 project page) |
+| 3 | boAt Airdopes 141 True Wireless Earbuds — boAt logo visible, white bg | https://images-na.ssl-images-amazon.com/images/I/71q7Fb5YPJL.jpg | images-na.ssl-images-amazon.com (Amazon media) |
+| 4 | Sony BRAVIA 55 inch 4K Ultra HD Smart TV — front, white bg | https://images.lifestyleasia.com/wp-content/uploads/sites/7/2023/07/12175603/1-14.jpg | images.lifestyleasia.com |
+| 5 | Noise ColorFit Pro 5 Smartwatch — white bg | https://media.tatacroma.com/Croma%20Assets/Communication/Wearable%20Devices/Images/302654_3_nyyyxf.png | media.tatacroma.com (Croma product image) |
+| 6 | Bewakoof Cotton Regular Fit T-Shirt (Pack of 3) — black/blue/white | https://images.bewakoof.com/original/men-s-half-sleeve-t-shirt-pack-of-3-black-blue-white-325725-1655930056-1.jpg | images.bewakoof.com (Bewakoof official CDN) |
+| 7 | Nike Revolution 7 Running Shoes — side profile, light bg | https://static.nike.com/a/images/t_web_pdp_936_v2/f_auto,u_9ddf04c7-2a9a-4d76-add1-d15af8f0263d,c_scale,fl_relative,w_1.0,h_1.0,fl_layer_apply/cd6dd402-923f-4db1-8b88-54ca099531b1/NIKE+REVOLUTION+7.png | static.nike.com (Nike official CDN) |
+| 8 | AND Women Floral Summer Dress — model shot | https://assets.myntassets.com/h_200,w_200,c_fill,g_auto/h_1440,q_75,w_1080/v1/assets/images/2024/OCTOBER/14/z0H3F8Ak_b687d56eadc2478d867e0c8fd907d4f2.jpg | assets.myntassets.com (Myntra, AND listing) |
+| 9 | WildHorn Leather Wallet RFID Protected — WildHorn emblem visible | https://m.media-amazon.com/images/I/912ZGIQ-36L.jpg | m.media-amazon.com (Amazon media) |
+| 10 | Prestige Non-Stick Cookware Set (5 Piece) | https://www.homestoreandmore.ie/dw/image/v2/BCBN_PRD/on/demandware.static/-/Sites-master/default/images/Prestige-9x-Stronger-5-Piece-Cookware-Set-saucepan-sets-132218-hi-res-0.jpg | homestoreandmore.ie (Prestige 5-piece listing) |
+| 11 | Pigeon Healthifry 4.2L Digital Air Fryer — renamed from 5.5L to match photo | https://rukmini1.flixcart.com/image/1200/1200/xif0q/air-fryer/v/p/d/green-4-2-1200-digital-air-fryer-4-2l-pegion-enriched-transparent-original-imah48fkassc6kw7.png?q=70 | rukmini1.flixcart.com (Flipkart media) |
+| 12 | Bombay Dyeing Cotton Bedsheet King Size — 180 TC in photo, highlights updated | https://assets.myntassets.com/assets/images/20395002/2022/10/14/e781a76c-bae7-460a-8716-12eaba2ca1111665733458299BOMBAYDYEINGBlueWhiteGeometric180TCKingBedsheetwith2PillowCo1.jpg | assets.myntassets.com (Myntra, Bombay Dyeing listing) |
+| 13 | Green Soul Ergonomic Office Chair — front view | https://m.media-amazon.com/images/I/81Jzxw-CVhL.jpg | m.media-amazon.com (Amazon media) |
+| 14 | Minimalist Vitamin C Face Serum 30ml — Minimalist label visible | https://assets.myntassets.com/h_720,q_90,w_540/v1/assets/images/27955566/2024/3/1/529bd56b-76cd-41c6-b4ac-bcfafe85be5d1709272145042MinimalistVitaminC10FaceSerumforForBrighterGlowingHealthyLoo1.jpg | assets.myntassets.com (Myntra, Minimalist listing) |
+| 15 | Lakmé Matte Lipstick Set of 6 — six shades, LAKMÉ branding | https://www.dealhub.pk/storage/product-image/638_dealhub.pk_413768_id_192.jpg | dealhub.pk (Lakme pack-of-6 listing) |
+| 16 | Philips ThermoProtect Hair Dryer 2100W — renamed from 1800W to match photo | https://m.media-amazon.com/images/I/61PiNyzXQfL._AC_SL3840_.jpg | m.media-amazon.com (Amazon media) |
+| 17 | Boldfit Yoga Mat 6mm Anti-Skid — BOLDFIT branding visible | https://m.media-amazon.com/images/I/617ETkZVl2L._SL1500_.jpg | m.media-amazon.com (Amazon media) |
+| 18 | Kore Adjustable Dumbbell Set 20kg — KORE FITNESS branding visible | https://m.media-amazon.com/images/I/811ZHNca4EL._AC_SL3840_.jpg | m.media-amazon.com (Amazon media) |
+| 19 | SG English Willow Cricket Bat — SG logo visible | https://shop.teamsg.in/cdn/shop/files/01_fc48ba8d-09a8-404d-8327-004a9f275173.jpg?v=1786957453&width=1680 | shop.teamsg.in (SG official store CDN) |
+| 20 | Atomic Habits by James Clear (Paperback) — actual cover | https://m.media-amazon.com/images/I/61M6KzUbf7L._AC_UF1000,1000_QL80_.jpg | m.media-amazon.com (Amazon media) |
+| 21 | The Psychology of Money by Morgan Housel — actual cover | https://www.midlandbookshop.com/s/607fe93d7eafcac1f2c73ea4/60b649f9c105016f922d4b08/81cpdacjjcl-640x640.jpg | midlandbookshop.com |
+| 22 | JBL Flip 6 Bluetooth Speaker — front, white bg (+ verified side angle in extraViews) | https://content.abt.com/image.php/c219db7905fb95f1bf5d2dfc4eb73588?image=/images/products/BDP_Images/JBL-Flip-6-Black-Portable-Waterproof-Speaker-JBLFLIP6BLKAM-Front-View.jpg&ck=2 | content.abt.com / ar.huemenar.com (JBL asset) |
+| 23 | Philips HL7756 Mixer Grinder 750W (3 Jars) — pink HL7756, PHILIPS visible | https://rukminim2.flixcart.com/image/1600/2130/xif0q/mixer-grinder-juicer/r/7/i/hl7756-03-philips-original-imaheqngksjezgyw.jpeg?q=80 | rukminim2.flixcart.com (Flipkart media) |
+| 24 | Levi's Denim Jacket Classic Fit — trucker jacket, light bg | https://merci-merci.com/cdn/shop/files/Levis_A17430176_Veste_Seule_e687ae6b-eb80-474b-9090-f27ba1217984.jpg?v=1792414664&width=1080 | merci-merci.com (Shopify CDN, Levi's listing) |
+
+Extra 360 view: #22 JBL Flip 6 side angle — https://ar.huemenar.com/media/assets/jbl/flip-6/black/poster.png (ar.huemenar.com, JBL asset). All earlier mismatched extra views were removed; other products rotate via CSS transforms of the main photo.
+
+## Categories (bright, instantly recognisable product shots)
+
+| Category | Image URL | Source |
 |---|---|---|
-| 1. Apple iPhone 15 (representative smartphone photo) | https://images.pexels.com/photos/6753219/pexels-photo-6753219.jpeg?auto=compress&cs=tinysrgb&w=800 | https://www.pexels.com/photo/6753219/ |
-| 2. HP Pavilion Laptop (representative laptop photo) | https://images.pexels.com/photos/6372819/pexels-photo-6372819.jpeg?auto=compress&cs=tinysrgb&w=800 | https://www.pexels.com/photo/6372819/ |
-| 3. boAt Airdopes Wireless Earbuds (representative earbuds photo) | https://images.pexels.com/photos/3585795/pexels-photo-3585795.jpeg?auto=compress&cs=tinysrgb&w=800 | https://www.pexels.com/photo/3585795/ |
-| 4. Sony BRAVIA 55 inch 4K Smart TV (representative TV photo) | https://images.pexels.com/photos/7031884/pexels-photo-7031884.jpeg?auto=compress&cs=tinysrgb&w=800 | https://www.pexels.com/photo/7031884/ |
-| 5. Noise Smartwatch (representative smartwatch photo) | https://images.pexels.com/photos/11700618/pexels-photo-11700618.jpeg?auto=compress&cs=tinysrgb&w=800 | https://www.pexels.com/photo/11700618/ |
-| 6. Cotton T-Shirt Pack | https://images.pexels.com/photos/8015312/pexels-photo-8015312.jpeg?auto=compress&cs=tinysrgb&w=800 | https://www.pexels.com/photo/8015312/ |
-| 7. Nike Running Shoes (representative shoes photo) | https://images.pexels.com/photos/1456737/pexels-photo-1456737.jpeg?auto=compress&cs=tinysrgb&w=800 | https://www.pexels.com/photo/1456737/ |
-| 8. Women Floral Summer Dress | https://images.pexels.com/photos/7588851/pexels-photo-7588851.jpeg?auto=compress&cs=tinysrgb&w=800 | https://www.pexels.com/photo/7588851/ |
-| 9. Leather Wallet | https://images.pexels.com/photos/915917/pexels-photo-915917.jpeg?auto=compress&cs=tinysrgb&w=800 | https://www.pexels.com/photo/915917/ |
-| 10. Non-Stick Cookware Set | https://images.pexels.com/photos/4509047/pexels-photo-4509047.jpeg?auto=compress&cs=tinysrgb&w=800 | https://www.pexels.com/photo/4509047/ |
-| 11. Air Fryer Digital | https://bydash.com/cdn/shop/products/DMAF360RD_Hero_2.jpg?v=1673370296&width=1946 | https://bydash.com/products/aircrisp-pro-digital-air-fryer-3qt |
-| 12. Cotton Bedsheet King Size | https://images.pexels.com/photos/8251914/pexels-photo-8251914.jpeg?auto=compress&cs=tinysrgb&w=800 | https://www.pexels.com/photo/8251914/ |
-| 13. Ergonomic Office Chair | https://images.pexels.com/photos/5824550/pexels-photo-5824550.jpeg?auto=compress&cs=tinysrgb&w=800 | https://www.pexels.com/photo/5824550/ |
-| 14. Vitamin C Face Serum | https://images.pexels.com/photos/7321710/pexels-photo-7321710.jpeg?auto=compress&cs=tinysrgb&w=800 | https://www.pexels.com/photo/7321710/ |
-| 15. Lakmé Matte Lipstick Set (representative lipstick photo) | https://images.pexels.com/photos/7810564/pexels-photo-7810564.jpeg?auto=compress&cs=tinysrgb&w=800 | https://www.pexels.com/photo/7810564/ |
-| 16. Philips Hair Dryer (representative hair-dryer photo) | https://images.pexels.com/photos/7755521/pexels-photo-7755521.jpeg?auto=compress&cs=tinysrgb&w=800 | https://www.pexels.com/photo/7755521/ |
-| 17. Yoga Mat Anti-Skid | https://images.pexels.com/photos/8437015/pexels-photo-8437015.jpeg?auto=compress&cs=tinysrgb&w=800 | https://www.pexels.com/photo/8437015/ |
-| 18. Adjustable Dumbbell Set | https://images.pexels.com/photos/1587202/pexels-photo-1587202.jpeg?auto=compress&cs=tinysrgb&w=800 | https://www.pexels.com/photo/1587202/ |
-| 19. Cricket Bat English Willow | https://images.pexels.com/photos/4747326/pexels-photo-4747326.jpeg?auto=compress&cs=tinysrgb&w=800 | https://www.pexels.com/photo/4747326/ |
-| 20. Atomic Habits Paperback | https://images.pexels.com/photos/23833967/pexels-photo-23833967.jpeg?auto=compress&cs=tinysrgb&w=800 | https://www.pexels.com/photo/23833967/ |
-| 21. The Psychology of Money | https://images.pexels.com/photos/5632401/pexels-photo-5632401.jpeg?auto=compress&cs=tinysrgb&w=800 | https://www.pexels.com/photo/5632401/ |
-| 22. JBL Bluetooth Speaker (representative speaker photo) | https://images.pexels.com/photos/34241799/pexels-photo-34241799/free-photo-of-portable-bluetooth-speaker-against-yellow-background.jpeg?auto=compress&cs=tinysrgb&w=800 | https://www.pexels.com/photo/34241799/ |
-| 23. Prestige Mixer Grinder (representative mixer photo) | https://images.pexels.com/photos/6802632/pexels-photo-6802632.jpeg?auto=compress&cs=tinysrgb&w=800 | https://www.pexels.com/photo/6802632/ |
-| 24. Levi's Denim Jacket (representative denim photo) | https://images.pexels.com/photos/6770027/pexels-photo-6770027.jpeg?auto=compress&cs=tinysrgb&w=800 | https://www.pexels.com/photo/6770027/ |
-| Category: Electronics | https://images.pexels.com/photos/16387546/pexels-photo-16387546/free-photo-of-camera-iphone-rellotge-de-polsera-auriculars.jpeg?auto=compress&cs=tinysrgb&w=800 | https://www.pexels.com/photo/16387546/ |
-| Category: Fashion | https://images.pexels.com/photos/11435536/pexels-photo-11435536.jpeg?auto=compress&cs=tinysrgb&w=800 | https://www.pexels.com/photo/11435536/ |
-| Category: Home & Kitchen | https://images.pexels.com/photos/6933769/pexels-photo-6933769.jpeg?auto=compress&cs=tinysrgb&w=800 | https://www.pexels.com/photo/6933769/ |
-| Category: Beauty | https://images.pexels.com/photos/4620873/pexels-photo-4620873.jpeg?auto=compress&cs=tinysrgb&w=800 | https://www.pexels.com/photo/4620873/ |
-| Category: Sports | https://images.pexels.com/photos/6739958/pexels-photo-6739958.jpeg?auto=compress&cs=tinysrgb&w=800 | https://www.pexels.com/photo/6739958/ |
-| Category: Books | https://images.pexels.com/photos/9325321/pexels-photo-9325321.jpeg?auto=compress&cs=tinysrgb&w=800 | https://www.pexels.com/photo/9325321/ |
-| Hero banner 1 | https://images.pexels.com/photos/8638308/pexels-photo-8638308.jpeg?auto=compress&cs=tinysrgb&w=1600 | https://www.pexels.com/photo/8638308/ |
-| Hero banner 2 | https://images.pexels.com/photos/6214387/pexels-photo-6214387.jpeg?auto=compress&cs=tinysrgb&w=1600 | https://www.pexels.com/photo/6214387/ |
+| Electronics — smartphone, smartwatch, earbuds on light bg | https://images.pexels.com/photos/30909359/pexels-photo-30909359/free-photo-of-maqueta-de-pantalla-buida-del-telefon-intel-ligent-rellotge-d-auriculars-per-portar-cada-dia.jpeg?auto=compress&cs=tinysrgb&w=800 | images.pexels.com |
+| Fashion — sneakers on bright yellow/teal bg | https://cdn.shopify.com/s/files/1/0458/6117/5446/files/fashion-sneakers-on-yellow-turquoise-background-c-2023-11-27-05-34-18-utc.jpg?v=1729510486 | cdn.shopify.com |
+| Home & Kitchen — cookware set on white bg | https://images.quince.com/2KCsCegjohDfaxgp9Go2DW/2a4fcfa8855e243c741a95b53f51d76d/Pan_Set_190682__2_.jpg?w=1600&q=90&h=2000&reqOrigin=website-ssr | images.quince.com |
+| Beauty — pink lipstick close-up on pink bg | https://images.squarespace-cdn.com/content/v1/54379dc9e4b02667fff75285/1463451121420-64SYIO8E6NN9CDGO7VBF/lipstick-still-life-photography-big-close-up-cosmetics-make-up-photographer-london-3-pink.jpg?format=1500w | images.squarespace-cdn.com |
+| Sports — cricket bat, ball and stumps on bright yellow bg | https://d3shuj1m0xtav1.cloudfront.net/blog/covers/ai/what-sports-goods-shops-should-list-first-in-an-online-store-9b59db25f6.jpg | d3shuj1m0xtav1.cloudfront.net |
+| Books — colourful book stack on bright blue bg | https://images.squarespace-cdn.com/content/v1/676dadaad6f4690c3dd96007/44d6b7f3-658f-4384-b3c2-80f8d8523f94/stacked-books-on-wooden-desk-front-view-2023-11-27-05-03-48-utc.jpg?format=1000w | images.squarespace-cdn.com |
 
-Note: book and cricket images are generic photographs of the product type (stack of books / books-and-money concept / cricket batsman in action), not the exact book covers or a studio bat shot.
+## Hero banners (bright, product-focused, sale-banner style)
+
+| Banner | Image URL | Source |
+|---|---|---|
+| Hero 1 — smartphone + headphones flat lay on bright yellow bg | https://static.vecteezy.com/system/resources/previews/048/634/529/non_2x/mobile-device-mockup-with-screen-and-headphones-on-lemon-background-free-photo.jpg | static.vecteezy.com |
+| Hero 2 — fashion shopping bags, bright blue bg (700px source, softest of the four) | https://img.myloview.se/affischer/ung-beautfiul-rodharig-tjej-med-pasar-700-114043124.jpg | img.myloview.se |
+| Hero 3 — Sony headphones on pastel yellow/pink bg | https://next-media.elkjop.com/resource/blob/6243582/4b3f1e10754cdc497d881d977f6ac26c/sony-wh-ch520-superb-sound-data.jpg?w=3840&q=75 | next-media.elkjop.com |
+| Hero 4 — headphones lifestyle, bright daylight | https://www.boundlessnetwork.com/hs-fs/hubfs/headphones%20BL%20moment.jpg?width=1920&name=headphones%20BL%20moment.jpg | boundlessnetwork.com |

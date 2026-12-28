@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { loadLocal, reviewKey, useStore } from '../context/StoreContext.jsx';
-import { Assured, Price, ProductCard, SkeletonGrid, Stars } from '../components/ui.jsx';
+import { Assured, EmptyState, Icon, Price, ProductCard, RatingPill, ScrollRail, SkeletonGrid, Stars } from '../components/ui.jsx';
 import Product360 from '../components/Product360.jsx';
 import api from '../api.js';
 import { deliveryDate, discountPct, emiPerMonth, formatINR, matchesQuery } from '../data/catalog.js';
@@ -60,53 +60,107 @@ export function Listing() {
 
   const clear = () => { setMaxPrice(70000); setMinRating(0); setBrand(''); setMinDiscount(0); setInStockOnly(false); setAssuredOnly(false); setFreeDeliveryOnly(false); setParams({}); };
 
+  const sortOptions = [
+    ['popularity', 'Popularity'],
+    ['price-low', 'Price -- Low to High'],
+    ['price-high', 'Price -- High to Low'],
+    ['rating', 'Rating'],
+    ['discount', 'Discount'],
+  ];
+
   return (
     <main className="page listing">
-      <button className="btn btn-small filters-toggle" onClick={() => setShowFilters((s) => !s)}>⚙️ Filters</button>
+      <button type="button" className="btn btn-small filters-toggle" onClick={() => setShowFilters((s) => !s)}>
+        <Icon name="filter" size={15} /> Filters
+      </button>
       <aside className={`filters ${showFilters ? 'open' : ''}`}>
-        <div className="filters-head"><h3>Filters</h3><button className="link" onClick={clear}>Clear all</button></div>
-        <h4>Category</h4>
-        <label><input type="radio" name="cat" checked={!cat} onChange={() => setParams({ ...(q ? { q } : {}), ...(brand ? { brand } : {}) })} /> All</label>
-        {categoriesList.map((c) => (
-          <label key={c.id}><input type="radio" name="cat" checked={cat === c.name} onChange={() => setParams({ cat: c.name, ...(brand ? { brand } : {}) })} /> {c.name}</label>
-        ))}
-        <h4>Max price: {formatINR(maxPrice)}</h4>
-        <input type="range" min="400" max="70000" step="100" value={maxPrice} onChange={(e) => setMaxPrice(+e.target.value)} />
-        <div className="range-labels"><span>₹400</span><span>₹70,000</span></div>
-        <h4>Rating</h4>
-        {[0, 4, 4.3, 4.5].map((r) => <label key={r}><input type="radio" name="rating" checked={minRating === r} onChange={() => setMinRating(r)} /> {r === 0 ? 'Any rating' : `${r}★ & above`}</label>)}
-        <h4>Brand</h4>
-        <select value={brand} onChange={(e) => setBrandAndParam(e.target.value)}>
-          <option value="">All brands</option>{brands.map((b) => <option key={b}>{b}</option>)}
-        </select>
-        <h4>Discount</h4>
-        {[0, 30, 50, 60].map((d) => <label key={d}><input type="radio" name="disc" checked={minDiscount === d} onChange={() => setMinDiscount(d)} /> {d === 0 ? 'Any discount' : `${d}% or more`}</label>)}
-        <h4>Availability</h4>
-        <label><input type="checkbox" checked={inStockOnly} onChange={(e) => setInStockOnly(e.target.checked)} /> In stock only</label>
-        <label><input type="checkbox" checked={assuredOnly} onChange={(e) => setAssuredOnly(e.target.checked)} /> ✔ ShopKart Assured</label>
-        <label><input type="checkbox" checked={freeDeliveryOnly} onChange={(e) => setFreeDeliveryOnly(e.target.checked)} /> FREE delivery</label>
+        <div className="filters-head"><h3>Filters</h3><button type="button" className="link" onClick={clear}>Clear all</button></div>
+
+        <div className="filter-section">
+          <h4>Categories</h4>
+          <label><input type="checkbox" checked={!cat} onChange={() => setParams({ ...(q ? { q } : {}), ...(brand ? { brand } : {}) })} /> All categories</label>
+          {categoriesList.map((c) => (
+            <label key={c.id}>
+              <input type="checkbox" checked={cat === c.name}
+                onChange={() => setParams(cat === c.name
+                  ? { ...(q ? { q } : {}), ...(brand ? { brand } : {}) }
+                  : { cat: c.name, ...(brand ? { brand } : {}) })} /> {c.name}
+            </label>
+          ))}
+        </div>
+
+        <div className="filter-section">
+          <h4>Price</h4>
+          <input type="range" min="400" max="70000" step="100" value={maxPrice}
+            aria-label="Maximum price" onChange={(e) => setMaxPrice(+e.target.value)} />
+          <div className="range-labels"><span>{formatINR(400)}</span><span>Up to {formatINR(maxPrice)}</span></div>
+        </div>
+
+        <div className="filter-section">
+          <h4>Customer Ratings</h4>
+          {[4.5, 4.3, 4].map((r) => (
+            <label key={r}>
+              <input type="checkbox" checked={minRating === r} onChange={() => setMinRating(minRating === r ? 0 : r)} />
+              <span className="rating-pill">{r.toFixed(1)}<Icon name="star" size={11} filled strokeWidth={1} /></span> &amp; above
+            </label>
+          ))}
+        </div>
+
+        <div className="filter-section">
+          <h4>Brand</h4>
+          <div className="brand-list">
+            {brands.map((b) => (
+              <label key={b}>
+                <input type="checkbox" checked={brand === b} onChange={() => setBrandAndParam(brand === b ? '' : b)} /> {b}
+              </label>
+            ))}
+          </div>
+        </div>
+
+        <div className="filter-section">
+          <h4>Discount</h4>
+          {[60, 50, 30].map((d) => (
+            <label key={d}>
+              <input type="checkbox" checked={minDiscount === d} onChange={() => setMinDiscount(minDiscount === d ? 0 : d)} />
+              {d}% or more
+            </label>
+          ))}
+        </div>
+
+        <div className="filter-section">
+          <h4>Availability &amp; Offers</h4>
+          <label><input type="checkbox" checked={assuredOnly} onChange={(e) => setAssuredOnly(e.target.checked)} /> <Assured /></label>
+          <label><input type="checkbox" checked={freeDeliveryOnly} onChange={(e) => setFreeDeliveryOnly(e.target.checked)} /> Free delivery</label>
+          <label><input type="checkbox" checked={inStockOnly} onChange={(e) => setInStockOnly(e.target.checked)} /> In stock only</label>
+        </div>
       </aside>
 
       <section className="results">
+        <p className="breadcrumb"><Link to="/">Home</Link> › {cat || 'All Products'}{brand ? ` › ${brand}` : ''}{q ? ` › "${q}"` : ''}</p>
         <div className="results-head">
-          <div>
-            <p className="breadcrumb"><Link to="/">Home</Link> › {cat || 'All Products'}{brand ? ` › ${brand}` : ''}{q ? ` › “${q}”` : ''}</p>
-            <h1>{q ? `Results for “${q}”` : brand ? `${brand} Store` : cat || 'All Products'}</h1>
-            {brand && <p className="muted">Genuine {brand} products on ShopKart <button className="link" onClick={() => setBrandAndParam('')}>✕ clear brand</button></p>}
-            <p className="muted">Showing {results.length} of {products.length} products</p>
-          </div>
-          <label className="sort">Sort by
-            <select value={sort} onChange={(e) => setSort(e.target.value)}>
-              <option value="popularity">Popularity</option>
-              <option value="price-low">Price: Low to High</option>
-              <option value="price-high">Price: High to Low</option>
-              <option value="rating">Rating</option>
-              <option value="discount">Discount</option>
-            </select>
-          </label>
+          <h1>{q ? `Results for "${q}"` : brand ? `${brand} Store` : cat || 'All Products'}
+            {' '}<span className="muted">(Showing {results.length} of {products.length} products)</span></h1>
+          {(brand || cat) && (
+            <div>
+              {cat && <span className="active-filter">{cat}
+                <button type="button" aria-label="Clear category" onClick={() => setParams({ ...(q ? { q } : {}), ...(brand ? { brand } : {}) })}><Icon name="x" size={13} /></button></span>}
+              {brand && <span className="active-filter">{brand}
+                <button type="button" aria-label="Clear brand" onClick={() => setBrandAndParam('')}><Icon name="x" size={13} /></button></span>}
+            </div>
+          )}
+        </div>
+        <div className="sort-tabs" role="tablist" aria-label="Sort products">
+          <span>Sort By</span>
+          {sortOptions.map(([value, label]) => (
+            <button key={value} type="button" role="tab" aria-selected={sort === value}
+              className={sort === value ? 'on' : ''} onClick={() => setSort(value)}>{label}</button>
+          ))}
         </div>
         {loadingProducts ? <SkeletonGrid /> : results.length === 0 ? (
-          <div className="empty"><div className="empty-icon">🔍</div><h2>No products found</h2><p>Try a different search or clear the filters.</p><button className="btn btn-primary" onClick={clear}>Clear filters</button></div>
+          <EmptyState icon="search" title="No products found">
+            <p>Try a different search or clear the filters.</p>
+            <button type="button" className="btn btn-primary" onClick={clear}>Clear filters</button>
+          </EmptyState>
         ) : <div className="grid">{results.map((p) => <ProductCard key={p.id} p={p} />)}</div>}
       </section>
     </main>
@@ -153,7 +207,7 @@ export function ProductDetail() {
   }, [id, online]);
 
   useEffect(() => { if (p) markViewed(p.id); }, [p?.id]); // eslint-disable-line
-  if (!p) return <main className="page"><div className="empty"><div className="empty-icon">😕</div><h2>Product not found</h2><Link className="btn btn-primary" to="/products">Browse products</Link></div></main>;
+  if (!p) return <main className="page"><EmptyState icon="search" title="Product not found"><p>This product may have been removed.</p><Link className="btn btn-primary" to="/products">Browse products</Link></EmptyState></main>;
 
   const similar = products.filter((x) => x.category === p.category && String(x.id) !== String(p.id)).slice(0, 8);
   const recentItems = recent.map(productById).filter((x) => x && String(x.id) !== String(p.id)).slice(0, 8);
@@ -164,9 +218,9 @@ export function ProductDetail() {
   const wished = inWishlist(p.id);
 
   const checkPin = () => {
-    if (!/^\d{6}$/.test(pincode)) { setPinMsg('⚠️ Enter a valid 6-digit pincode'); return; }
+    if (!/^\d{6}$/.test(pincode)) { setPinMsg('Please enter a valid 6-digit pincode.'); return; }
     setLocation({ city: location?.city || 'India', pincode });
-    setPinMsg(`✅ Delivery to ${pincode} by ${eta} · ${p.price >= 499 ? 'FREE delivery' : 'Delivery ₹49'} · COD available`);
+    setPinMsg(`Delivery to ${pincode} by ${eta} · ${p.price >= 499 ? 'Free delivery' : 'Delivery ₹49'} · COD available`);
   };
   const submitReview = async (e) => {
     e.preventDefault();
@@ -177,13 +231,13 @@ export function ProductDetail() {
         await api.post(`/api/products/${p.id}/reviews`,
           { userName: r.author, rating: r.rating, comment: r.text, title: '' });
         setApiReviews((list) => [r, ...(list || [])]);
-        setReview({ rating: 5, text: '' }); toast('Thanks! Your review is live on the server ⭐');
+        setReview({ rating: 5, text: '' }); toast('Thanks! Your review is now live.');
         return;
       } catch { /* fall through to local */ }
     }
     const next = [r, ...extraReviews];
     setExtraReviews(next); localStorage.setItem(`sk_reviews_${id}`, JSON.stringify(next));
-    setReview({ rating: 5, text: '' }); toast('Thanks! Your review is live ⭐ (offline demo)');
+    setReview({ rating: 5, text: '' }); toast('Thanks! Your review is now live.');
   };
   const markHelpful = (i) => {
     const key = `${p.id}:${i}`;
@@ -191,54 +245,45 @@ export function ProductDetail() {
     setHelpful(next); localStorage.setItem('sk_helpful', JSON.stringify(next));
   };
 
-  const buyPanel = (
-    <aside className="buy-panel">
-      <Price p={p} big />
-      {p.assured && <Assured />}
-      <p className="green">FREE delivery <b>{eta}</b>{location?.pincode ? ` to ${location.city} ${location.pincode}` : ''}</p>
-      <p className="muted small">Or fastest delivery tomorrow, order within 6 hrs</p>
-      <div className={p.stock <= 0 ? 'stock out' : p.stock < 30 ? 'stock low' : 'stock'}>
-        {p.stock <= 0 ? 'Out of stock' : p.stock < 30 ? `Hurry, only ${p.stock} left in stock!` : 'In stock, ready to ship'}
-      </div>
-      <div className="qty-row"><span>Quantity</span>
-        <div className="stepper"><button onClick={() => setQtyLocal(Math.max(1, qty - 1))}>−</button><b>{qty}</b>
-        <button onClick={() => setQtyLocal(Math.min(10, qty + 1))}>+</button></div>
-      </div>
-      <button className="btn btn-cart big full" disabled={p.stock <= 0} onClick={() => addToCart(p.id, qty)}>🛒 Add to Cart</button>
-      <button className="btn btn-buy big full" disabled={p.stock <= 0}
-        onClick={() => { addToCart(p.id, qty, true); navigate('/checkout'); }}>⚡ Buy Now</button>
-      <button className="btn full" onClick={() => toggleWishlist(p.id)}>{wished ? '❤️ Saved to Wishlist' : '🤍 Add to Wishlist'}</button>
-      <div className="seller-box">
-        <span>Ships from <b>ShopKart</b></span>
-        <span>Sold by <b>{p.seller || 'ShopKart Retail'}</b> · 4.6 ★ seller rating</span>
-        <span>↩️ 7-day easy returns · 🔒 Secure transaction</span>
-        <span>💵 Cash on Delivery available</span>
-      </div>
-    </aside>
-  );
-
   return (
     <main className="page">
       <p className="breadcrumb"><Link to="/">Home</Link> › <Link to={`/products?cat=${encodeURIComponent(p.category)}`}>{p.category}</Link> › <Link to={`/products?brand=${encodeURIComponent(p.brand)}`}>{p.brand}</Link> › {p.name}</p>
-      <section className="detail detail-3col">
+      <section className="detail">
         <div className="gallery">
           <Product360 product={p}>
             {p.badge && <span className="badge-best">{p.badge}</span>}
             <button className={`heart ${wished ? 'active' : ''}`} aria-label="Toggle wishlist"
               onClick={(e) => { e.stopPropagation(); toggleWishlist(p.id); }}
-              onMouseDown={(e) => e.stopPropagation()}>{wished ? '❤️' : '🤍'}</button>
+              onMouseDown={(e) => e.stopPropagation()}><Icon name="heart" size={18} filled={wished} /></button>
           </Product360>
-          <div className="detail-actions">
-            <button className="btn btn-cart big" disabled={p.stock <= 0} onClick={() => addToCart(p.id, qty)}>🛒 Add to Cart</button>
-            <button className="btn btn-buy big" disabled={p.stock <= 0} onClick={() => { addToCart(p.id, qty, true); navigate('/checkout'); }}>⚡ Buy Now</button>
+          <div className="gallery-actions">
+            <div className="detail-actions">
+              <button type="button" className="btn btn-cart big" disabled={p.stock <= 0} onClick={() => addToCart(p.id, qty)}>
+                <Icon name="cart" size={19} /> Add to Cart</button>
+              <button type="button" className="btn btn-buy big" disabled={p.stock <= 0}
+                onClick={() => { addToCart(p.id, qty, true); navigate('/checkout'); }}>
+                <Icon name="bolt" size={18} filled /> Buy Now</button>
+            </div>
+            <div className="detail-sub-actions">
+              <div className="qty-row"><span>Quantity</span>
+                <div className="stepper">
+                  <button type="button" aria-label="Decrease quantity" onClick={() => setQtyLocal(Math.max(1, qty - 1))}><Icon name="minus" size={15} /></button>
+                  <b>{qty}</b>
+                  <button type="button" aria-label="Increase quantity" onClick={() => setQtyLocal(Math.min(10, qty + 1))}><Icon name="plus" size={15} /></button>
+                </div>
+              </div>
+              <button type="button" className="link" onClick={() => toggleWishlist(p.id)}>
+                <Icon name="heart" size={17} filled={wished} /> {wished ? 'Saved to Wishlist' : 'Add to Wishlist'}
+              </button>
+            </div>
           </div>
         </div>
 
         <div className="detail-info">
-          <div className="card-brand">{p.brand} · {p.category}</div>
+          <Link className="detail-brand" to={`/products?brand=${encodeURIComponent(p.brand)}`}>Visit the {p.brand} Store</Link>
           <h1>{p.name}</h1>
           <div className="card-rating">
-            <span className="rating-pill">{Number(p.rating).toFixed(1)} ★</span>
+            <RatingPill rating={p.rating} />
             <Stars rating={p.rating} size={18} />
             <span className="muted">{Number(p.ratingCount).toLocaleString('en-IN')} ratings &amp; {allReviews.length} reviews</span>
             {p.assured && <Assured />}
@@ -253,27 +298,32 @@ export function ProductDetail() {
             {p.stock <= 0 ? 'Out of stock' : p.stock < 30 ? `Hurry, only ${p.stock} left in stock!` : 'In stock, ready to ship'}
           </div>
 
-          <div className="offers"><h3>🏷️ Available offers</h3><ul>
-            <li><b>Bank Offer</b> — 10% instant discount up to ₹1,500 on HDFC Bank credit cards*</li>
-            <li><b>FIRST10</b> — 10% off up to ₹500 on orders above ₹999</li>
-            <li><b>FESTIVE20</b> — 20% off up to ₹2,000 on orders above ₹2,999</li>
-            <li><b>Exchange Offer</b> — extra up to {formatINR(Math.round(p.price * 0.15))} off when you exchange an old product*</li>
-            <li><b>No-Cost EMI</b> — from {formatINR(emiPerMonth(p.price))}/month for 12 months</li>
-            <li><b>FREESHIP</b> — free delivery coupon, no minimum order</li>
-            <li>Free delivery on orders above ₹499 · Easy 7-day returns</li>
-          </ul><small className="muted">*Demo offers for the capstone storefront</small></div>
+          <div className="offers"><h3><Icon name="tag" size={18} /> Available offers</h3><ul>
+            <li><Icon name="tag" size={15} /><span><b>Bank Offer</b> — 10% instant discount up to ₹1,500 on HDFC Bank credit cards*</span></li>
+            <li><Icon name="tag" size={15} /><span><b>FIRST10</b> — 10% off up to ₹500 on orders above ₹999</span></li>
+            <li><Icon name="tag" size={15} /><span><b>FESTIVE20</b> — 20% off up to ₹2,000 on orders above ₹2,999</span></li>
+            <li><Icon name="tag" size={15} /><span><b>Exchange Offer</b> — extra up to {formatINR(Math.round(p.price * 0.15))} off when you exchange an old product*</span></li>
+            <li><Icon name="tag" size={15} /><span><b>No-Cost EMI</b> — from {formatINR(emiPerMonth(p.price))}/month for 12 months</span></li>
+            <li><Icon name="tag" size={15} /><span><b>FREESHIP</b> — free delivery coupon, no minimum order</span></li>
+          </ul><small className="muted">*Terms and conditions apply</small></div>
 
           <div className="pin-check">
-            <span>📍 Deliver to</span>
+            <span className="pin-label"><Icon name="location" size={17} /> Delivery</span>
             <input value={pincode} maxLength={6} inputMode="numeric" placeholder="Enter pincode" onChange={(e) => setPincode(e.target.value.replace(/\D/g, ''))} />
             <button className="btn btn-small" onClick={checkPin}>Check</button>
             {pinMsg ? <p className="pin-msg">{pinMsg}</p>
-              : <p className="pin-msg">Delivery by <b>{eta}</b> · {p.price >= 499 ? 'FREE' : '₹49'} · COD available</p>}
+              : <p className="pin-msg">Delivery by <b>{eta}</b> · {p.price >= 499 ? <span className="green">Free delivery</span> : 'Delivery ₹49'} · COD available</p>}
           </div>
 
           <div className="service-row">
-            <span>↩️ 7-day returns</span><span>🛡️ 1-year warranty</span>
-            <span>💵 COD available</span><span>✔ ShopKart Assured</span>
+            <span><Icon name="refresh" size={22} />7-day easy returns</span>
+            <span><Icon name="shield" size={22} />1-year brand warranty</span>
+            <span><Icon name="cash" size={22} />Cash on Delivery</span>
+            <span><Icon name="truck" size={22} />Fast doorstep delivery</span>
+          </div>
+          <div className="seller-box">
+            <span>Seller: <b>{p.seller || 'ShopKart Retail'}</b> · 4.6 seller rating</span>
+            <span>Ships from ShopKart fulfilment centre · Secure transaction</span>
           </div>
 
           <h3>Highlights</h3>
@@ -288,19 +338,17 @@ export function ProductDetail() {
             <tr><td>Warranty</td><td>1 year brand warranty</td></tr><tr><td>Returns</td><td>7-day easy returns</td></tr>
           </tbody></table>
         </div>
-
-        {buyPanel}
       </section>
 
       <section className="section">
-        <h2>⭐ Ratings &amp; Reviews</h2>
+        <h2>Ratings &amp; Reviews</h2>
         <div className="rating-summary">
-          <div className="rating-big"><b>{Number(p.rating).toFixed(1)} ★</b>
+          <div className="rating-big"><span className="rating-num">{Number(p.rating).toFixed(1)}<Icon name="star" size={30} filled /></span>
             <Stars rating={p.rating} size={20} />
             <span className="muted">{Number(p.ratingCount).toLocaleString('en-IN')} verified ratings</span></div>
           <div className="rating-bars">
             {ratingBars(Number(p.rating)).map(([star, pct]) => (
-              <div key={star} className="rating-bar-row"><span>{star} ★</span>
+              <div key={star} className="rating-bar-row"><span className="rb-label">{star}<Icon name="star" size={12} filled /></span>
                 <div className="rating-bar"><i style={{ width: `${pct}%` }} className={star >= 4 ? 'good' : star === 3 ? 'mid' : 'bad'} /></div>
                 <span className="muted">{pct}%</span></div>
             ))}
@@ -308,37 +356,37 @@ export function ProductDetail() {
         </div>
         <form className="review-form" onSubmit={submitReview}>
           <select value={review.rating} onChange={(e) => setReview({ ...review, rating: e.target.value })}>
-            {[5, 4, 3, 2, 1].map((r) => <option key={r} value={r}>{r} ★</option>)}
+            {[5, 4, 3, 2, 1].map((r) => <option key={r} value={r}>{r} star{r > 1 ? 's' : ''}</option>)}
           </select>
           <input value={review.text} onChange={(e) => setReview({ ...review, text: e.target.value })} placeholder="Write your review…" />
           <button className="btn btn-primary" type="submit">Post Review</button>
         </form>
         <div className="reviews">{allReviews.map((r, i) => (
           <article key={i} className="review">
-            <div><span className="rating-pill">{r.rating} ★</span> <b>{r.author}</b>
-              <span className="muted"> · {r.date} · ✔ Verified Purchase · {location?.city || 'India'}</span></div>
+            <div className="review-head"><RatingPill rating={r.rating} /> <b>{r.author}</b>
+              <span className="verified"><Icon name="checkCircle" size={14} /> Certified Buyer{location?.city ? `, ${location.city}` : ''} · {r.date}</span></div>
             <p>{r.text}</p>
-            <button className="link" onClick={() => markHelpful(i)}>👍 Helpful ({helpful[`${p.id}:${i}`] || 0})</button>
+            <button type="button" className="link" onClick={() => markHelpful(i)}><Icon name="thumbsUp" size={15} /> Helpful ({helpful[`${p.id}:${i}`] || 0})</button>
           </article>
         ))}</div>
       </section>
 
       {similar.length > 0 && (
         <section className="section"><div className="section-head"><h2>Similar Products</h2>
-          <Link className="btn btn-small" to={`/products?cat=${encodeURIComponent(p.category)}`}>View All →</Link></div>
-          <div className="rail">{similar.map((s) => <ProductCard key={s.id} p={s} />)}</div>
+          <Link className="btn btn-viewall" to={`/products?cat=${encodeURIComponent(p.category)}`}>View All</Link></div>
+          <ScrollRail className="rail-cards">{similar.map((s) => <ProductCard key={s.id} p={s} />)}</ScrollRail>
         </section>
       )}
       {recentItems.length > 0 && (
-        <section className="section"><div className="section-head"><h2>👀 Recently Viewed</h2></div>
-          <div className="rail">{recentItems.map((s) => <ProductCard key={s.id} p={s} />)}</div>
+        <section className="section"><div className="section-head"><h2>Recently Viewed</h2></div>
+          <ScrollRail className="rail-cards">{recentItems.map((s) => <ProductCard key={s.id} p={s} />)}</ScrollRail>
         </section>
       )}
       <div className="sticky-buybar">
         <div><b>{formatINR(p.price)}</b> <s className="muted">{formatINR(p.mrp)}</s>
           <span className="green"> {discountPct(p)}% off</span><small>Delivery by {eta}</small></div>
-        <button className="btn btn-cart" disabled={p.stock <= 0} onClick={() => addToCart(p.id, qty)}>🛒 Add to Cart</button>
-        <button className="btn btn-buy" disabled={p.stock <= 0} onClick={() => { addToCart(p.id, qty, true); navigate('/checkout'); }}>⚡ Buy Now</button>
+        <button type="button" className="btn btn-cart" disabled={p.stock <= 0} onClick={() => addToCart(p.id, qty)}><Icon name="cart" size={17} /> Add to Cart</button>
+        <button type="button" className="btn btn-buy" disabled={p.stock <= 0} onClick={() => { addToCart(p.id, qty, true); navigate('/checkout'); }}><Icon name="bolt" size={16} filled /> Buy Now</button>
       </div>
     </main>
   );

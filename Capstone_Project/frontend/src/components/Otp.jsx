@@ -1,20 +1,19 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { maskDestination, useStore } from '../context/StoreContext.jsx';
+import { Icon } from './ui.jsx';
 
 /**
  * Reusable 6-box OTP verification screen for EMAIL and PHONE channels.
- * Props: channel ('EMAIL'|'PHONE'), identifier (email or 10-digit phone;
- *        legacy `email` prop still accepted), purpose ('REGISTER'|'LOGIN'),
- *        maskedDestination, otpMode ('real'|'demo'), demoOtp (demo only),
- *        offline (bool — label the demo banner as offline demo), message,
- *        onSuccess(user), onBack() / onChangeDestination()
- * Verify/resend go through StoreContext: real backend OTP when configured,
- * demo OTP shown on screen only in demo/offline mode.
+ * Props: channel ('EMAIL'|'PHONE'), identifier (email or 10-digit phone),
+ * purpose ('REGISTER'|'LOGIN'), maskedDestination, otpMode ('real'|'local'),
+ * displayOtp (only when email/SMS delivery is not configured on the server),
+ * localOnly, message, onSuccess(user), onBack() / onChangeDestination().
+ * Verify/resend go through StoreContext.
  */
 export default function OtpScreen({
   channel = 'EMAIL', identifier, email, phone, purpose = 'REGISTER',
   maskedDestination: initialMasked, otpMode: initialMode = null,
-  demoOtp: initialDemoOtp = null, offline: initialOffline = false,
+  displayOtp: initialDisplayOtp = null, localOnly: initialLocalOnly = false,
   message: initialMessage = null, onSuccess, onBack, onChangeDestination,
 }) {
   const { verifyOtp, requestOtp } = useStore();
@@ -24,11 +23,11 @@ export default function OtpScreen({
   const [digits, setDigits] = useState(['', '', '', '', '', '']);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [demoOtp, setDemoOtp] = useState(initialDemoOtp);
-  const [otpMode, setOtpMode] = useState(initialMode || (initialDemoOtp ? 'demo' : 'real'));
+  const [displayOtp, setDisplayOtp] = useState(initialDisplayOtp);
+  const [otpMode, setOtpMode] = useState(initialMode || (initialDisplayOtp ? 'local' : 'real'));
   const [masked, setMasked] = useState(initialMasked || maskDestination(ch, idf));
   const [message, setMessage] = useState(initialMessage);
-  const [offline, setOffline] = useState(initialOffline);
+  const [localOnly, setLocalOnly] = useState(initialLocalOnly);
   const [countdown, setCountdown] = useState(60);
   const [shake, setShake] = useState(0);
   const inputs = useRef([]);
@@ -106,11 +105,11 @@ export default function OtpScreen({
     const r = await requestOtp({ channel: ch, identifier: idf, purpose });
     setBusy(false);
     if (r.ok) {
-      setDemoOtp(r.demoOtp || null);
-      setOtpMode(r.otpMode || (r.demoOtp ? 'demo' : 'real'));
+      setDisplayOtp(r.displayOtp || null);
+      setOtpMode(r.otpMode || (r.displayOtp ? 'local' : 'real'));
       setMasked(r.maskedDestination || maskDestination(ch, idf));
       setMessage(r.message || null);
-      setOffline(!!r.offline);
+      setLocalOnly(!!r.localOnly);
       setCountdown(60);
       setDigits(['', '', '', '', '', '']);
       lastSubmitted.current = '';
@@ -119,23 +118,24 @@ export default function OtpScreen({
   };
 
   const changeDest = onChangeDestination || onBack;
-  const isDemo = otpMode === 'demo' || !!demoOtp || offline;
+  const showCode = otpMode === 'local' || !!displayOtp || localOnly;
 
   return (
     <div className="otp-screen">
-      <div className="empty-icon otp-icon">{ch === 'PHONE' ? '📱' : '📩'}</div>
+      <div className="empty-icon otp-icon"><Icon name={ch === 'PHONE' ? 'phone' : 'mail'} size={32} strokeWidth={1.5} /></div>
       <h1>{purpose === 'LOGIN' ? 'Login with OTP' : `Verify your ${destWord}`}</h1>
       <p className="muted">
         OTP sent to your {destWord} <b>{masked}</b>. It is valid for 5 minutes.
       </p>
-      {isDemo && demoOtp ? (
-        <p className="demo-otp-banner">
-          {offline ? 'Offline demo mode' : 'Demo mode'}: your OTP is <b>{demoOtp}</b>
-          {' '}— configure {ch === 'PHONE' ? 'an SMS provider' : 'SMTP'} in the backend for real {destWord} OTP.
+      {showCode && displayOtp ? (
+        <p className="otp-code-banner">
+          Your OTP is <b>{displayOtp}</b>
+          <span>{ch === 'PHONE' ? 'SMS' : 'Email'} delivery is not configured on the server yet, so the code is shown here.</span>
         </p>
       ) : (
         <p className="otp-sent-banner">
-          ✅ {message || `OTP sent to your ${destWord} ${masked}. Please check your ${ch === 'PHONE' ? 'SMS inbox' : 'inbox (and spam folder)'}.`}
+          <Icon name="checkCircle" size={18} />
+          <span>{message || `OTP sent to your ${destWord} ${masked}. Please check your ${ch === 'PHONE' ? 'SMS inbox' : 'inbox (and spam folder)'}.`}</span>
         </p>
       )}
       <form onSubmit={submit}>
@@ -155,7 +155,7 @@ export default function OtpScreen({
             />
           ))}
         </div>
-        {error && <p className="error-box">⚠️ {error}</p>}
+        {error && <p className="error-box"><Icon name="alert" size={17} /><span>{error}</span></p>}
         <button className="btn btn-buy big full" disabled={busy || joined.length !== 6}>
           {busy ? 'Verifying…' : 'Verify OTP'}
         </button>
@@ -168,7 +168,7 @@ export default function OtpScreen({
       </p>
       {changeDest && (
         <button type="button" className="link" onClick={changeDest}>
-          ← Change {destWord}
+          <Icon name="chevronLeft" size={15} /> Change {destWord}
         </button>
       )}
     </div>

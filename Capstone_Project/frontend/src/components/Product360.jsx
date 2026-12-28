@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { buildViews } from '../data/catalog.js';
+import { Icon } from './ui.jsx';
 
 // 360° product viewer. Honest simulation: we have 1-3 real photos per
 // product (front + optional side/detail), so rotation crossfades between
@@ -137,6 +138,13 @@ export default function Product360({ product, children }) {
 
   return (
     <div className="p360-wrap">
+      <div className="thumbs p360-thumbs">
+        {thumb(front, 'Front', () => { setDetailMode(false); setZoom(false); animateTo(0); })}
+        {thumb(side, 'Side', () => { setDetailMode(false); setZoom(false); animateTo(90); })}
+        {thumb(back, 'Back', () => { setDetailMode(false); setZoom(false); animateTo(180); })}
+        {thumb(detail, 'Detail', () => { setAuto(false); setDetailMode(true); })}
+      </div>
+      <div className="p360-main">
       <div className={`p360 ${zoom ? 'zoomed' : ''}`} role="slider" aria-label="360 degree product view. Drag to rotate."
         aria-valuemin="0" aria-valuemax="360" aria-valuenow={Math.round(a)} tabIndex="0"
         onKeyDown={(e) => {
@@ -146,7 +154,7 @@ export default function Product360({ product, children }) {
         onMouseDown={onDown} onMouseMove={onMove} onMouseUp={onUp} onMouseLeave={() => { drag.current = null; }}
         onTouchStart={onDown} onTouchMove={onMove} onTouchEnd={onUp}>
         {children}
-        <span className="p360-badge">⟳ 360°</span>
+        <span className="p360-badge"><Icon name="rotate" size={13} /> 360° view</span>
         <div className="p360-stage" style={{ transform: `scale(${zoom || detailMode ? 1.9 : 1})`, transformOrigin: origin }}>
           <div className="p360-rotor" style={{ transform: `perspective(900px) rotateY(${rotateY}deg) scaleX(${detailMode ? 1 : scaleX})` }}>
             {detailMode ? (
@@ -166,25 +174,22 @@ export default function Product360({ product, children }) {
           </div>
         </div>
         <div className="p360-shadow" style={{ width: `${46 + 26 * Math.abs(Math.cos(rad))}%`, opacity: 0.28 + 0.14 * Math.abs(Math.cos(rad)) }} />
-        <span className="p360-hint">{zoom ? 'Move to pan · click to zoom out' : '↔ Drag to rotate 360° · click to zoom'}</span>
+        <span className="p360-hint">{zoom ? 'Move to pan · click to zoom out' : 'Drag to rotate 360° · click to zoom'}</span>
       </div>
 
       <div className="p360-controls">
         <button type="button" className="btn btn-small" onClick={() => { setDetailMode(false); setAuto((v) => !v); }}>
-          {auto ? '⏸ Pause' : '▶ Auto-rotate'}
+          <Icon name={auto ? 'pause' : 'play'} size={14} filled /> {auto ? 'Pause' : 'Auto-rotate'}
         </button>
         <span className="p360-angle" aria-live="polite">
           <b>{detailMode ? 'Detail' : `${Math.round(a)}°`}</b> · {detailMode ? 'Close-up view' : sideLabel(a)}
         </span>
-        <button type="button" className="btn btn-small" onClick={() => setZoom((z) => !z)}>{zoom ? '🔍 Zoom out' : '🔍 Zoom'}</button>
+        <button type="button" className="btn btn-small" onClick={() => setZoom((z) => !z)}>
+          <Icon name="search" size={14} /> {zoom ? 'Zoom out' : 'Zoom'}
+        </button>
       </div>
       <input className="p360-range" type="range" min="0" max="360" value={Math.round(a)} aria-label="Rotation angle"
         onChange={(e) => { stopAnim(); setAuto(false); setDetailMode(false); setAngle(+e.target.value); }} />
-      <div className="thumbs p360-thumbs">
-        {thumb(front, 'Front', () => { setDetailMode(false); setZoom(false); animateTo(0); })}
-        {thumb(side, 'Side', () => { setDetailMode(false); setZoom(false); animateTo(90); })}
-        {thumb(back, 'Back', () => { setDetailMode(false); setZoom(false); animateTo(180); })}
-        {thumb(detail, 'Detail', () => { setAuto(false); setDetailMode(true); })}
       </div>
       <p className="p360-note">360° preview simulated from product photos — drag to see front, sides &amp; back.</p>
     </div>

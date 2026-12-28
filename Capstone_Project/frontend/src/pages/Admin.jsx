@@ -5,7 +5,7 @@ import {
   STAGES, loadLocal, loadRegisteredUsers, localUsers, reviewKey, saveLocal,
   saveRegisteredUsers, stageLabel, useStore,
 } from '../context/StoreContext.jsx';
-import { ProductImg } from '../components/ui.jsx';
+import { EmptyState, Icon, ProductImg, RatingPill } from '../components/ui.jsx';
 import { formatINR } from '../data/catalog.js';
 
 const ORDER_STATUSES = [...STAGES, 'CANCELLED'];
@@ -19,8 +19,8 @@ const asList = (d) => (Array.isArray(d) ? d : d?.content || d?.items || []);
 const fmtDate = (v) => (v ? new Date(v).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '—');
 const nextStage = (s) => STAGES[STAGES.indexOf(s) + 1] || s;
 
-// Local user overrides (role/active/deleted) so even demo accounts can be
-// managed offline; registered users are also written back to storage.
+// Local user overrides (role/active/deleted) so built-in accounts can be
+// managed without a server; registered users are also written back to storage.
 function applyUserOverrides(list) {
   const ov = loadLocal('sk_admin_user_overrides', {});
   return list
@@ -57,7 +57,7 @@ export default function Admin() {
     setRemote({ users, payments, delivery, inventory, lowStock, reviews, orders: ordersApi });
     setLoading(false);
     if (notify) {
-      toast(users || payments || ordersApi ? 'Admin data refreshed from server' : 'Server unreachable — showing offline demo data', 'info');
+      toast(users || payments || ordersApi ? 'Admin data refreshed from server' : 'Server unreachable — showing data stored on this device', 'info');
     }
   }, [toast]);
 
@@ -67,7 +67,7 @@ export default function Admin() {
   // a failed call only toasts — it never crashes the page.
   const apiCall = useCallback(async (fn, failMsg) => {
     try { return await fn(); } catch (e) {
-      toast(`${failMsg}: ${e?.response?.data?.message || e?.response?.data?.error || 'change saved locally (offline demo)'}`, 'error');
+      toast(`${failMsg}: ${e?.response?.data?.message || e?.response?.data?.error || 'change saved on this device'}`, 'error');
       return null;
     }
   }, [toast]);
@@ -184,11 +184,13 @@ export default function Admin() {
   [remote.payments, payments, mergedOrders]);
 
   if (!isAdmin) return (
-    <main className="page"><div className="empty"><div className="empty-icon">🛡️</div>
-      <h2>Admin access only</h2>
-      <p>Login as admin@shopkart.in / admin123 — or register as Admin with the secret code — to manage products, inventory, orders and users.</p>
-      <div className="row-center"><Link className="btn btn-primary" to="/login">Login as Admin</Link>
-      <Link className="btn btn-yellow" to="/register">Register as Admin</Link></div></div></main>
+    <main className="page">
+      <EmptyState icon="shield" title="Admin access only">
+        <p>Login with an admin account, or register as Admin with the secret code, to manage products, inventory, orders and users.</p>
+        <div className="row-center"><Link className="btn btn-primary" to="/login">Login as Admin</Link>
+        <Link className="btn btn-yellow" to="/register">Register as Admin</Link></div>
+      </EmptyState>
+    </main>
   );
 
   /* ---------------- actions ---------------- */
@@ -269,7 +271,7 @@ export default function Admin() {
     if (orders.some((x) => String(x.id) === String(sh.orderId))) advanceOrder(sh.orderId); // local + API mirror
     else {
       await apiCall(() => api.put(`/api/delivery/order/${sh.orderId}/advance`), 'Delivery advance failed on server');
-      toast(`Delivery updated: ${stageLabel(nextStage(sh.status))} 🚚`, 'info');
+      toast(`Delivery updated: ${stageLabel(nextStage(sh.status))}`, 'info');
     }
     setRemote((r) => (r.delivery ? {
       ...r,
@@ -343,9 +345,9 @@ export default function Admin() {
   return (
     <main className="page admin-page">
       <div className="admin-head">
-        <h1>🛡️ Admin Dashboard</h1>
-        <span className={`chip ${online ? '' : 'chip-warn'}`}>{online ? '● Connected to backend' : '● Offline demo data'}</span>
-        <button className="btn btn-small" onClick={() => fetchAll(true)} disabled={loading}>{loading ? 'Refreshing…' : '↻ Refresh data'}</button>
+        <h1><Icon name="chart" size={24} /> Admin Dashboard</h1>
+        <span className={`chip ${online ? '' : 'chip-warn'}`}><i className={online === null ? 'dot checking' : online ? 'dot on' : 'dot off'} />{online === null ? 'Connecting to server…' : online ? 'Connected to server' : 'Server unreachable — local data'}</span>
+        <button className="btn btn-small" onClick={() => fetchAll(true)} disabled={loading}>{loading ? 'Refreshing…' : <><Icon name="refresh" size={14} /> Refresh data</>}</button>
       </div>
 
       <nav className="admin-tabs" role="tablist">
@@ -359,14 +361,14 @@ export default function Admin() {
       {tab === 'Dashboard' && (
         <>
           <div className="stat-grid">
-            <div className="stat"><span>👥</span><b>{users.length}</b><small>Total Users</small></div>
-            <div className="stat"><span>📦</span><b>{products.length}</b><small>Total Products</small></div>
-            <div className="stat"><span>🧾</span><b>{mergedOrders.length}</b><small>Total Orders</small></div>
-            <div className="stat"><span>💰</span><b>{formatINR(revenue)}</b><small>Revenue</small></div>
-            <div className="stat warn"><span>⚠️</span><b>{lowStockRows.length}</b><small>Low Stock Alerts</small></div>
-            <div className="stat"><span>🗂️</span><b>{categoriesList.length}</b><small>Categories</small></div>
-            <div className="stat"><span>⭐</span><b>{reviews.length}</b><small>Reviews</small></div>
-            <div className="stat"><span>🚚</span><b>{shipments.filter((s) => s.status !== 'DELIVERED').length}</b><small>Active Deliveries</small></div>
+            <div className="stat"><span className="stat-icon"><Icon name="users" size={20} /></span><b>{users.length}</b><small>Total Users</small></div>
+            <div className="stat"><span className="stat-icon"><Icon name="box" size={20} /></span><b>{products.length}</b><small>Total Products</small></div>
+            <div className="stat"><span className="stat-icon"><Icon name="list" size={20} /></span><b>{mergedOrders.length}</b><small>Total Orders</small></div>
+            <div className="stat"><span className="stat-icon"><Icon name="cash" size={20} /></span><b>{formatINR(revenue)}</b><small>Revenue</small></div>
+            <div className="stat warn"><span className="stat-icon"><Icon name="alert" size={20} /></span><b>{lowStockRows.length}</b><small>Low Stock Alerts</small></div>
+            <div className="stat"><span className="stat-icon"><Icon name="layers" size={20} /></span><b>{categoriesList.length}</b><small>Categories</small></div>
+            <div className="stat"><span className="stat-icon"><Icon name="star" size={20} /></span><b>{reviews.length}</b><small>Reviews</small></div>
+            <div className="stat"><span className="stat-icon"><Icon name="truck" size={20} /></span><b>{shipments.filter((s) => s.status !== 'DELIVERED').length}</b><small>Active Deliveries</small></div>
           </div>
           <div className="two-col admin-cols">
             <section className="panel">
@@ -377,17 +379,17 @@ export default function Admin() {
                   <span>{formatINR(o.total)}</span>{statusBadge(o.status)}
                 </div>
               ))}
-              <button className="btn btn-small" onClick={() => setTab('Orders')}>Manage orders →</button>
+              <button type="button" className="btn btn-small" onClick={() => setTab('Orders')}>Manage orders</button>
             </section>
             <section className="panel">
-              <h2>⚠️ Low Stock Alerts</h2>
-              {!lowStockRows.length ? <p className="muted">All products are well stocked. 🎉</p> : lowStockRows.slice(0, 6).map((r) => (
+              <h2><Icon name="alert" size={19} /> Low Stock Alerts</h2>
+              {!lowStockRows.length ? <p className="muted">All products are well stocked.</p> : lowStockRows.slice(0, 6).map((r) => (
                 <div key={r.productId} className="admin-list-row">
                   <span>{r.product && <ProductImg p={r.product} className="thumb" />}<b>{r.name}</b></span>
                   <span className="low-tag">{r.stock} left</span>
                 </div>
               ))}
-              <button className="btn btn-small" onClick={() => setTab('Inventory')}>Manage inventory →</button>
+              <button type="button" className="btn btn-small" onClick={() => setTab('Inventory')}>Manage inventory</button>
             </section>
           </div>
           <section className="panel">
@@ -445,7 +447,7 @@ export default function Admin() {
                   <td><ProductImg p={p} className="thumb" /> <b>{p.name}</b><br /><small className="muted">{p.brand}</small></td>
                   <td>{p.category}</td><td>{formatINR(p.price)}<br /><s className="muted">{formatINR(p.mrp)}</s></td>
                   <td>{p.stock}{p.stock < 30 && <span className="low-tag">Low stock</span>}</td>
-                  <td>{Number(p.rating).toFixed(1)} ★</td>
+                  <td><RatingPill rating={p.rating} /></td>
                   <td><div className="row">
                     <Link className="btn btn-small" to={`/product/${p.id}`}>View</Link>
                     <button className="btn btn-small" onClick={() => editProduct(p)}>Edit</button>
@@ -462,7 +464,7 @@ export default function Admin() {
           <h2>Categories ({categoriesList.length})</h2>
           <form className="row" onSubmit={addCategory}>
             <input className="grow-input" value={newCategory} onChange={(e) => setNewCategory(e.target.value)} placeholder="New category name, e.g. Grocery" />
-            <button className="btn btn-primary" type="submit">+ Add Category</button>
+            <button className="btn btn-primary" type="submit"><Icon name="plus" size={15} /> Add Category</button>
           </form>
           <div className="table-wrap"><table className="table">
             <thead><tr><th>Category</th><th>Products</th><th>Rename</th><th>Actions</th></tr></thead>
@@ -486,14 +488,14 @@ export default function Admin() {
         <>
           {lowStockRows.length > 0 && (
             <section className="panel alert-panel">
-              <h2>⚠️ Low Stock Alerts ({lowStockRows.length})</h2>
+              <h2><Icon name="alert" size={19} /> Low Stock Alerts ({lowStockRows.length})</h2>
               <div className="row">{lowStockRows.map((r) => (
                 <span key={r.productId} className="chip chip-warn">{r.name}: {r.stock} left</span>
               ))}</div>
             </section>
           )}
           <section className="panel">
-            <h2>Inventory ({remote.inventory ? 'from server' : 'offline demo'})</h2>
+            <h2>Inventory ({remote.inventory ? 'from server' : 'local data'})</h2>
             <div className="table-wrap"><table className="table">
               <thead><tr><th>Product</th><th>Current Stock</th><th>Update Stock</th><th>Action</th></tr></thead>
               <tbody>{inventory.map((r) => (
@@ -536,7 +538,7 @@ export default function Admin() {
 
       {tab === 'Payments' && (
         <section className="panel">
-          <h2>Payments ({payments.length}) {remote.payments ? '' : '· derived from orders (offline demo)'}</h2>
+          <h2>Payments ({payments.length}) {remote.payments ? '' : '· derived from orders'}</h2>
           <p className="muted">Collected revenue: <b>{formatINR(revenue)}</b></p>
           {!payments.length ? <p className="muted">No transactions yet.</p> : (
             <div className="table-wrap"><table className="table">
@@ -568,8 +570,8 @@ export default function Admin() {
                   <td>{sh.location || '—'}</td>
                   <td>{fmtDate(sh.eta)}</td>
                   <td>{sh.status !== 'DELIVERED'
-                    ? <button className="btn btn-small btn-primary" onClick={() => advanceShipment(sh)}>Advance to {stageLabel(nextStage(sh.status))} →</button>
-                    : <span className="muted">Delivered ✔</span>}</td>
+                    ? <button className="btn btn-small btn-primary" onClick={() => advanceShipment(sh)}>Advance to {stageLabel(nextStage(sh.status))}</button>
+                    : <span className="verified-cell"><Icon name="checkCircle" size={15} /> Delivered</span>}</td>
                 </tr>))}</tbody>
             </table></div>
           )}
@@ -578,7 +580,7 @@ export default function Admin() {
 
       {tab === 'Users' && (
         <section className="panel">
-          <h2>Users ({users.length}) {remote.users ? '· from server' : '· offline demo (registered + demo accounts)'}</h2>
+          <h2>Users ({users.length}) {remote.users ? '· from server' : '· local accounts'}</h2>
           <input className="grow-input" value={userSearch} onChange={(e) => setUserSearch(e.target.value)}
             placeholder="Search by name, email or phone…" style={{ marginBottom: 12 }} />
           <div className="table-wrap"><table className="table">
@@ -587,13 +589,13 @@ export default function Admin() {
               .filter((u) => `${u.name} ${u.email} ${u.phone || ''}`.toLowerCase().includes(userSearch.toLowerCase()))
               .map((u) => (
                 <tr key={u.id ?? u.email} className={u.active === false ? 'inactive-row' : ''}>
-                  <td><b>{u.name}</b>{u.email === user.email && <small className="muted"> (you)</small>}{u.demo && <small className="muted"> · demo</small>}</td>
+                  <td><b>{u.name}</b>{u.email === user.email && <small className="muted"> (you)</small>}</td>
                   <td>{u.email}</td><td>{u.phone || '—'}</td>
                   <td><select className="status-select" value={u.role} disabled={u.email === user.email}
                     onChange={(e) => changeUserRole(u, e.target.value)}>
                     <option value="CUSTOMER">CUSTOMER</option><option value="ADMIN">ADMIN</option>
                   </select></td>
-                  <td>{(u.emailVerified || u.phoneVerified || u.verified) ? '✔ Verified' : '⏳ Pending OTP'}</td>
+                  <td>{(u.emailVerified || u.phoneVerified || u.verified) ? <span className="verified-cell"><Icon name="checkCircle" size={15} /> Verified</span> : <span className="pending-cell"><Icon name="clock" size={15} /> Pending OTP</span>}</td>
                   <td><button className={`toggle ${u.active !== false ? 'on' : ''}`} disabled={u.email === user.email}
                     onClick={() => toggleUserActive(u)} aria-label={`Toggle active for ${u.name}`}>
                     {u.active !== false ? 'Active' : 'Inactive'}</button></td>
@@ -606,7 +608,7 @@ export default function Admin() {
 
       {tab === 'Reviews' && (
         <section className="panel">
-          <h2>Reviews ({reviews.length}) {remote.reviews ? '· from server' : '· local catalog reviews (offline demo)'}</h2>
+          <h2>Reviews ({reviews.length}) {remote.reviews ? '· from server' : '· local reviews'}</h2>
           {!reviews.length ? <p className="muted">No reviews.</p> : (
             <div className="table-wrap"><table className="table">
               <thead><tr><th>Product</th><th>Author</th><th>Rating</th><th>Review</th><th>Date</th><th>Action</th></tr></thead>
@@ -614,7 +616,7 @@ export default function Admin() {
                 <tr key={r.key}>
                   <td>{r.productId != null ? <Link to={`/product/${r.productId}`}><b>{r.product}</b></Link> : <b>{r.product}</b>}</td>
                   <td>{r.author}</td>
-                  <td><span className="rating-pill">{r.rating} ★</span></td>
+                  <td><RatingPill rating={r.rating} /></td>
                   <td>{r.text}</td>
                   <td>{fmtDate(r.date)}</td>
                   <td><button className="btn btn-small btn-danger" onClick={() => deleteReview(r)}>Delete</button></td>

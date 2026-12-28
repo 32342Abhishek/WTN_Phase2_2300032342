@@ -1,65 +1,59 @@
 // Bundled catalog of real-brand products (ids 1-24) — used when the backend
 // API is unreachable (Offline demo mode) and to de-stale old seeded rows.
 // When GET /api/products succeeds, API products replace this list.
-// Real product photographs (Pexels CDN; credits in documentation/image-credits.md).
+// Real matching brand product photographs on bright white/light backgrounds
+// (manufacturer/retailer CDNs; credits in documentation/image-credits.md).
+// Every URL verified 2026-12-29: curl -fsSLI with browser UA + cross-origin
+// Referer returned HTTP 200 image/*, and key photos were visually checked.
 // Local /products/p<id>.svg files remain only as an <img> onError fallback.
 export const productImages = {
-  1: 'https://images.pexels.com/photos/6753219/pexels-photo-6753219.jpeg?auto=compress&cs=tinysrgb&w=800',
-  2: 'https://images.pexels.com/photos/6372819/pexels-photo-6372819.jpeg?auto=compress&cs=tinysrgb&w=800',
-  3: 'https://images.pexels.com/photos/3585795/pexels-photo-3585795.jpeg?auto=compress&cs=tinysrgb&w=800',
-  4: 'https://images.pexels.com/photos/7031884/pexels-photo-7031884.jpeg?auto=compress&cs=tinysrgb&w=800',
-  5: 'https://images.pexels.com/photos/11700618/pexels-photo-11700618.jpeg?auto=compress&cs=tinysrgb&w=800',
-  6: 'https://images.pexels.com/photos/8015312/pexels-photo-8015312.jpeg?auto=compress&cs=tinysrgb&w=800',
-  7: 'https://images.pexels.com/photos/1456737/pexels-photo-1456737.jpeg?auto=compress&cs=tinysrgb&w=800',
-  8: 'https://images.pexels.com/photos/7588851/pexels-photo-7588851.jpeg?auto=compress&cs=tinysrgb&w=800',
-  9: 'https://images.pexels.com/photos/915917/pexels-photo-915917.jpeg?auto=compress&cs=tinysrgb&w=800',
-  10: 'https://images.pexels.com/photos/4509047/pexels-photo-4509047.jpeg?auto=compress&cs=tinysrgb&w=800',
-  11: 'https://bydash.com/cdn/shop/products/DMAF360RD_Hero_2.jpg?v=1673370296&width=1946',
-  12: 'https://images.pexels.com/photos/8251914/pexels-photo-8251914.jpeg?auto=compress&cs=tinysrgb&w=800',
-  13: 'https://images.pexels.com/photos/5824550/pexels-photo-5824550.jpeg?auto=compress&cs=tinysrgb&w=800',
-  14: 'https://images.pexels.com/photos/7321710/pexels-photo-7321710.jpeg?auto=compress&cs=tinysrgb&w=800',
-  15: 'https://images.pexels.com/photos/7810564/pexels-photo-7810564.jpeg?auto=compress&cs=tinysrgb&w=800',
-  16: 'https://images.pexels.com/photos/7755521/pexels-photo-7755521.jpeg?auto=compress&cs=tinysrgb&w=800',
-  17: 'https://images.pexels.com/photos/8437015/pexels-photo-8437015.jpeg?auto=compress&cs=tinysrgb&w=800',
-  18: 'https://images.pexels.com/photos/1587202/pexels-photo-1587202.jpeg?auto=compress&cs=tinysrgb&w=800',
-  19: 'https://images.pexels.com/photos/4747326/pexels-photo-4747326.jpeg?auto=compress&cs=tinysrgb&w=800',
-  20: 'https://images.pexels.com/photos/23833967/pexels-photo-23833967.jpeg?auto=compress&cs=tinysrgb&w=800',
-  21: 'https://images.pexels.com/photos/5632401/pexels-photo-5632401.jpeg?auto=compress&cs=tinysrgb&w=800',
-  22: 'https://images.pexels.com/photos/34241799/pexels-photo-34241799/free-photo-of-portable-bluetooth-speaker-against-yellow-background.jpeg?auto=compress&cs=tinysrgb&w=800',
-  23: 'https://images.pexels.com/photos/6802632/pexels-photo-6802632.jpeg?auto=compress&cs=tinysrgb&w=800',
-  24: 'https://images.pexels.com/photos/6770027/pexels-photo-6770027.jpeg?auto=compress&cs=tinysrgb&w=800',
+  1: 'https://online.citizencard.com/discount-images/offer/get-the-apple-iphone-15-for-gbp29-99-month-with-10gb-of-data.jpg',
+  2: 'https://www.red-dot.org/fileadmin/_processed_/1/a/csm_50-03611-2021-3_1eb91f6703.jpg',
+  3: 'https://images-na.ssl-images-amazon.com/images/I/71q7Fb5YPJL.jpg',
+  4: 'https://images.lifestyleasia.com/wp-content/uploads/sites/7/2023/07/12175603/1-14.jpg',
+  5: 'https://media.tatacroma.com/Croma%20Assets/Communication/Wearable%20Devices/Images/302654_3_nyyyxf.png',
+  6: 'https://images.bewakoof.com/original/men-s-half-sleeve-t-shirt-pack-of-3-black-blue-white-325725-1655930056-1.jpg',
+  7: 'https://static.nike.com/a/images/t_web_pdp_936_v2/f_auto,u_9ddf04c7-2a9a-4d76-add1-d15af8f0263d,c_scale,fl_relative,w_1.0,h_1.0,fl_layer_apply/cd6dd402-923f-4db1-8b88-54ca099531b1/NIKE+REVOLUTION+7.png',
+  8: 'https://assets.myntassets.com/h_200,w_200,c_fill,g_auto/h_1440,q_75,w_1080/v1/assets/images/2024/OCTOBER/14/z0H3F8Ak_b687d56eadc2478d867e0c8fd907d4f2.jpg',
+  9: 'https://m.media-amazon.com/images/I/912ZGIQ-36L.jpg',
+  10: 'https://www.homestoreandmore.ie/dw/image/v2/BCBN_PRD/on/demandware.static/-/Sites-master/default/images/Prestige-9x-Stronger-5-Piece-Cookware-Set-saucepan-sets-132218-hi-res-0.jpg',
+  11: 'https://rukmini1.flixcart.com/image/1200/1200/xif0q/air-fryer/v/p/d/green-4-2-1200-digital-air-fryer-4-2l-pegion-enriched-transparent-original-imah48fkassc6kw7.png?q=70',
+  12: 'https://assets.myntassets.com/assets/images/20395002/2022/10/14/e781a76c-bae7-460a-8716-12eaba2ca1111665733458299BOMBAYDYEINGBlueWhiteGeometric180TCKingBedsheetwith2PillowCo1.jpg',
+  13: 'https://m.media-amazon.com/images/I/81Jzxw-CVhL.jpg',
+  14: 'https://assets.myntassets.com/h_720,q_90,w_540/v1/assets/images/27955566/2024/3/1/529bd56b-76cd-41c6-b4ac-bcfafe85be5d1709272145042MinimalistVitaminC10FaceSerumforForBrighterGlowingHealthyLoo1.jpg',
+  15: 'https://www.dealhub.pk/storage/product-image/638_dealhub.pk_413768_id_192.jpg',
+  16: 'https://m.media-amazon.com/images/I/61PiNyzXQfL._AC_SL3840_.jpg',
+  17: 'https://m.media-amazon.com/images/I/617ETkZVl2L._SL1500_.jpg',
+  18: 'https://m.media-amazon.com/images/I/811ZHNca4EL._AC_SL3840_.jpg',
+  19: 'https://shop.teamsg.in/cdn/shop/files/01_fc48ba8d-09a8-404d-8327-004a9f275173.jpg?v=1786957453&width=1680',
+  20: 'https://m.media-amazon.com/images/I/61M6KzUbf7L._AC_UF1000,1000_QL80_.jpg',
+  21: 'https://www.midlandbookshop.com/s/607fe93d7eafcac1f2c73ea4/60b649f9c105016f922d4b08/81cpdacjjcl-640x640.jpg',
+  22: 'https://content.abt.com/image.php/c219db7905fb95f1bf5d2dfc4eb73588?image=/images/products/BDP_Images/JBL-Flip-6-Black-Portable-Waterproof-Speaker-JBLFLIP6BLKAM-Front-View.jpg&ck=2',
+  23: 'https://rukminim2.flixcart.com/image/1600/2130/xif0q/mixer-grinder-juicer/r/7/i/hl7756-03-philips-original-imaheqngksjezgyw.jpeg?q=80',
+  24: 'https://merci-merci.com/cdn/shop/files/Levis_A17430176_Veste_Seule_e687ae6b-eb80-474b-9090-f27ba1217984.jpg?v=1792414664&width=1080',
 };
 export const categoryImages = {
-  'Electronics': 'https://images.pexels.com/photos/16387546/pexels-photo-16387546/free-photo-of-camera-iphone-rellotge-de-polsera-auriculars.jpeg?auto=compress&cs=tinysrgb&w=800',
-  'Fashion': 'https://images.pexels.com/photos/11435536/pexels-photo-11435536.jpeg?auto=compress&cs=tinysrgb&w=800',
-  'Home & Kitchen': 'https://images.pexels.com/photos/6933769/pexels-photo-6933769.jpeg?auto=compress&cs=tinysrgb&w=800',
-  'Beauty': 'https://images.pexels.com/photos/4620873/pexels-photo-4620873.jpeg?auto=compress&cs=tinysrgb&w=800',
-  'Sports': 'https://images.pexels.com/photos/6739958/pexels-photo-6739958.jpeg?auto=compress&cs=tinysrgb&w=800',
-  'Books': 'https://images.pexels.com/photos/9325321/pexels-photo-9325321.jpeg?auto=compress&cs=tinysrgb&w=800',
+  'Electronics': 'https://images.pexels.com/photos/30909359/pexels-photo-30909359/free-photo-of-maqueta-de-pantalla-buida-del-telefon-intel-ligent-rellotge-d-auriculars-per-portar-cada-dia.jpeg?auto=compress&cs=tinysrgb&w=800',
+  'Fashion': 'https://cdn.shopify.com/s/files/1/0458/6117/5446/files/fashion-sneakers-on-yellow-turquoise-background-c-2023-11-27-05-34-18-utc.jpg?v=1729510486',
+  'Home & Kitchen': 'https://images.quince.com/2KCsCegjohDfaxgp9Go2DW/2a4fcfa8855e243c741a95b53f51d76d/Pan_Set_190682__2_.jpg?w=1600&q=90&h=2000&reqOrigin=website-ssr',
+  'Beauty': 'https://images.squarespace-cdn.com/content/v1/54379dc9e4b02667fff75285/1463451121420-64SYIO8E6NN9CDGO7VBF/lipstick-still-life-photography-big-close-up-cosmetics-make-up-photographer-london-3-pink.jpg?format=1500w',
+  'Sports': 'https://d3shuj1m0xtav1.cloudfront.net/blog/covers/ai/what-sports-goods-shops-should-list-first-in-an-online-store-9b59db25f6.jpg',
+  'Books': 'https://images.squarespace-cdn.com/content/v1/676dadaad6f4690c3dd96007/44d6b7f3-658f-4384-b3c2-80f8d8523f94/stacked-books-on-wooden-desk-front-view-2023-11-27-05-03-48-utc.jpg?format=1000w',
 };
 export const heroImages = [
-  'https://images.pexels.com/photos/8638308/pexels-photo-8638308.jpeg?auto=compress&cs=tinysrgb&w=1600',
-  'https://images.pexels.com/photos/6214387/pexels-photo-6214387.jpeg?auto=compress&cs=tinysrgb&w=1600',
+  'https://static.vecteezy.com/system/resources/previews/048/634/529/non_2x/mobile-device-mockup-with-screen-and-headphones-on-lemon-background-free-photo.jpg',
+  'https://img.myloview.se/affischer/ung-beautfiul-rodharig-tjej-med-pasar-700-114043124.jpg',
+  'https://next-media.elkjop.com/resource/blob/6243582/4b3f1e10754cdc497d881d977f6ac26c/sony-wh-ch520-superb-sound-data.jpg?w=3840&q=75',
+  'https://www.boundlessnetwork.com/hs-fs/hubfs/headphones%20BL%20moment.jpg?width=1920&name=headphones%20BL%20moment.jpg',
 ];
 
-// Extra real angle/detail photographs for the 360° viewer (verified
-// 2026-12-28: curl -fsSLI with browser UA + cross-origin Referer returned
-// HTTP 200 image/* for every URL below). Products without an entry reuse
-// their category photo as the detail view and CSS transforms of the main
-// photo for side/back, so every product (incl. admin-added) rotates.
+// Extra verified same-product angle photograph for the 360 viewer (JBL Flip 6,
+// second angle of the same black unit). All previous mismatched extra views
+// were removed: products without an entry use CSS transforms of the main
+// photo for side/back and their category photo for detail, so nothing fake
+// rotates into view.
 export const extraViews = {
-  1: { side: 'https://cdn.multitronic.fi/images/prod/7/4/A10400006-4.webp' },
-  5: { side: 'https://zerolifestyle.co/cdn/shop/files/black_3.webp?v=1737962299&width=800',
-       detail: 'https://shop.softbankselection.jp/client_info/SBCS/itemimage/4580731170839_c3.jpg' },
-  7: { side: 'https://cdn11.bigcommerce.com/s-8lwkyk05bo/images/stencil/2560w/products/45283/905969/media__95727.1767013825.jpg?c=2',
-       detail: 'https://www.steed-sports.com/products/915510671/assets/gallery_nologo/0601/plain/0601_plain_001.webp' },
-  9: { side: 'https://stitchpromotions.com/assets/images/gallery/leatherwallet/leatherwalletgallery7.webp' },
-  11: { side: 'https://nutricookworld.com/cdn/shop/files/1copy.jpg?v=1733495095&width=1680' },
-  13: { side: 'https://madisonliquidators.com/images/items/80/1150/26227-mid-back-task-chair-2.webp' },
-  14: { side: 'https://www.laurenbrookecosmetiques.com/cdn/shop/files/lauren-brooke-organic-facial-serum-samples-primary-v1.webp?v=1792122724&width=1024',
-        detail: 'https://www.perfumeandcare.com/assets/face-care-product-face-serum.webp' },
-  17: { detail: 'https://merchery.co/cdn-cgi/image/width=1200,quality=90,format=auto/cms/uploads/MERCHERY_Manduka_yoga_mat_black_details_1_6d98810eb8.jpg' },
-  22: { side: 'https://assets.dc-onesource.com/5/5/552d2c315963f24bd3cc785c07360d6b.jpg' },
+  22: { side: 'https://ar.huemenar.com/media/assets/jbl/flip-6/black/poster.png' },
 };
 
 // Build the 4-view gallery the 360° viewer rotates through. `flip` mirrors
@@ -86,12 +80,12 @@ const raw = [
   [8,'AND Women Floral Summer Dress','Fashion','AND',1299,2999,4.3,7640,140,'Floral print, Breathable summer fabric, Knee length, Regular fit'],
   [9,'WildHorn Leather Wallet RFID Protected','Fashion','WildHorn',599,1499,4.5,22100,400,'Genuine leather, RFID protection, 8 card slots, Slim bifold design'],
   [10,'Prestige Non-Stick Cookware Set (5 Piece)','Home & Kitchen','Prestige',2499,5999,4.4,9870,95,'5-piece set, Non-stick coating, Induction-friendly base, Easy to clean'],
-  [11,'Pigeon Air Fryer 5.5L Digital','Home & Kitchen','Pigeon',5999,11999,4.6,15420,60,'5.5L family-size basket, Digital touch panel, 8 preset menus, Up to 85% less oil'],
-  [12,'Bombay Dyeing Cotton Bedsheet King Size','Home & Kitchen','Bombay Dyeing',999,2499,4.2,13450,260,'King size, 100% cotton, 144 TC, 2 pillow covers included'],
+  [11,'Pigeon Healthifry 4.2L Digital Air Fryer','Home & Kitchen','Pigeon',5999,11999,4.6,15420,60,'4.2L basket, Digital touch panel, 360 degree air circulation, Up to 85% less oil'],
+  [12,'Bombay Dyeing Cotton Bedsheet King Size','Home & Kitchen','Bombay Dyeing',999,2499,4.2,13450,260,'King size, 100% cotton, 180 TC, 2 pillow covers included'],
   [13,'Green Soul Ergonomic Office Chair','Home & Kitchen','Green Soul',8999,18999,4.5,4320,35,'Ergonomic lumbar support, Adjustable armrests, Breathable mesh back, Height adjustable'],
   [14,'Minimalist Vitamin C Face Serum 30ml','Beauty','Minimalist',499,999,4.3,31200,600,'10% Vitamin C, Brightening face serum, 30ml, Dermatologist tested'],
   [15,'Lakmé Matte Lipstick Set of 6','Beauty','Lakmé',699,1499,4.1,8760,350,'Set of 6 shades, Matte finish, Long-lasting colour, Smudge resistant'],
-  [16,'Philips ThermoProtect Hair Dryer 1800W','Beauty','Philips',1499,3499,4.4,6540,120,'1800W drying power, ThermoProtect temperature setting, Cool shot button, 3 heat and speed settings'],
+  [16,'Philips ThermoProtect Hair Dryer 2100W','Beauty','Philips',1499,3499,4.4,6540,120,'2100W drying power, ThermoProtect temperature setting, Cool shot button, 3 heat and speed settings'],
   [17,'Boldfit Yoga Mat 6mm Anti-Skid','Sports','Boldfit',699,1799,4.3,17890,300,'6mm extra thickness, Anti-skid surface, Carry strap included, Sweat resistant'],
   [18,'Kore Adjustable Dumbbell Set 20kg','Sports','Kore',2999,5999,4.6,5430,70,'20kg adjustable set, Cast iron plates, Chrome handles, Home workout ready'],
   [19,'SG English Willow Cricket Bat','Sports','SG',4499,8999,4.7,3210,40,'English willow, Power-hitting profile, Knocked-in and ready to play, Premium cane handle'],
@@ -126,7 +120,6 @@ export const catalog = raw.map(([id, name, category, brand, price, mrp, rating, 
 }));
 
 export const categories = ['Electronics', 'Fashion', 'Home & Kitchen', 'Beauty', 'Sports', 'Books'];
-export const categoryEmoji = { Electronics: '📱', Fashion: '👕', 'Home & Kitchen': '🍳', Beauty: '🧴', Sports: '🏏', Books: '📚' };
 
 export const formatINR = (n) => '₹' + Number(n || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 });
 export const discountPct = (p) => (p.mrp > p.price ? Math.round(((p.mrp - p.price) / p.mrp) * 100) : 0);
