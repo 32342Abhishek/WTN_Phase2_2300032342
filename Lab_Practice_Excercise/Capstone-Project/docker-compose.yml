@@ -1,0 +1,126 @@
+# Infrastructure by default (MySQL + Kafka). Add the application services with:
+#   docker compose --profile app up --build
+# Set JWT_SECRET / DB_PASSWORD in your shell or a local .env file first
+# (never commit a real .env). Local defaults below are for demo use only.
+services:
+  mysql:
+    image: mysql:8.4
+    container_name: sms-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:-rootpassword}
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./database/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - ./database/seed-data.sql:/docker-entrypoint-initdb.d/02-seed-data.sql:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  kafka:
+    image: apache/kafka:3.8.0
+    container_name: sms-kafka
+    ports:
+      - "9092:9092"
+    environment:
+      # Single-node KRaft (no Zookeeper needed)
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENERS: PLAINTEXT://:29092,PLAINTEXT_HOST://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:29092,PLAINTEXT_HOST://localhost:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+      CLUSTER_ID: MkU3OEVBNTcwNTJENDM2Qk
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list || exit 1"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+
+  # ---- Application services (optional: start with --profile app) ----
+  eureka-server:
+    profiles: ["app"]
+    build: ./eureka-server
+    container_name: sms-eureka
+    ports: ["8761:8761"]
+    environment:
+      EUREKA_HOSTNAME: eureka-server
+
+  student-service:
+    profiles: ["app"]
+    build: ./student-service
+    container_name: sms-student-service
+    ports: ["8081:8081"]
+    environment:
+      DB_URL: jdbc:mysql://mysql:3306/studentdb?createDatabaseIfNotExist=true&useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true
+      DB_USERNAME: root
+      DB_PASSWORD: ${DB_PASSWORD:-rootpassword}
+      EUREKA_URL: http://eureka-server:8761/eureka/
+      KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      JWT_SECRET: ${JWT_SECRET:-local-dev-only-change-me-please-use-a-long-random-secret-0123456789}
+    depends_on:
+      mysql: { condition: service_healthy }
+      kafka: { condition: service_healthy }
+      eureka-server: { condition: service_started }
+
+  course-service:
+    profiles: ["app"]
+    build: ./course-service
+    container_name: sms-course-service
+    ports: ["8082:8082"]
+    environment:
+      DB_URL: jdbc:mysql://mysql:3306/coursedb?createDatabaseIfNotExist=true&useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true
+      DB_USERNAME: root
+      DB_PASSWORD: ${DB_PASSWORD:-rootpassword}
+      EUREKA_URL: http://eureka-server:8761/eureka/
+      JWT_SECRET: ${JWT_SECRET:-local-dev-only-change-me-please-use-a-long-random-secret-0123456789}
+    depends_on:
+      mysql: { condition: service_healthy }
+      eureka-server: { condition: service_started }
+
+  marks-service:
+    profiles: ["app"]
+    build: ./marks-service
+    container_name: sms-marks-service
+    ports: ["8083:8083"]
+    environment:
+      DB_URL: jdbc:mysql://mysql:3306/marksdb?createDatabaseIfNotExist=true&useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true
+      DB_USERNAME: root
+      DB_PASSWORD: ${DB_PASSWORD:-rootpassword}
+      EUREKA_URL: http://eureka-server:8761/eureka/
+      KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      JWT_SECRET: ${JWT_SECRET:-local-dev-only-change-me-please-use-a-long-random-secret-0123456789}
+    depends_on:
+      mysql: { condition: service_healthy }
+      kafka: { condition: service_healthy }
+      eureka-server: { condition: service_started }
+
+  api-gateway:
+    profiles: ["app"]
+    build: ./api-gateway
+    container_name: sms-api-gateway
+    ports: ["8080:8080"]
+    environment:
+      EUREKA_URL: http://eureka-server:8761/eureka/
+    depends_on:
+      - eureka-server
+
+  frontend:
+    profiles: ["app"]
+    build: ./frontend
+    container_name: sms-frontend
+    ports: ["5173:80"]
+    depends_on:
+      - api-gateway
+
+volumes:
+  mysql-data:

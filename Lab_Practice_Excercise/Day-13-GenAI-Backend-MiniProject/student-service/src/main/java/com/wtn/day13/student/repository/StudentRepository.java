@@ -1,0 +1,13 @@
+package com.wtn.day13.student.repository;
+
+import com.wtn.day13.student.model.Student;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.stereotype.Repository;
+
+@Repository
+public interface StudentRepository extends JpaRepository<Student, Long> {
+
+    boolean existsByEmail(String email);
+
+    boolean existsByEmailAndStudentIdNot(String email, Long studentId);
+}

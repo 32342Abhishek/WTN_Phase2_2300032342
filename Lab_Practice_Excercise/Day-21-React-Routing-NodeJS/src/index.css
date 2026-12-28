@@ -1,0 +1,28 @@
+* { box-sizing: border-box; }
+body { margin:0; font-family: Arial, Helvetica, sans-serif; background:#f4f6fb; color:#1c2434; }
+a { color:#2456c8; text-decoration:none; } a:hover { text-decoration:underline; }
+.container { max-width:1020px; margin:0 auto; padding:24px 18px 48px; }
+header.site, footer.site { background:#16294d; color:#fff; padding:16px 22px; }
+header.site nav { display:flex; gap:16px; flex-wrap:wrap; margin-top:8px; }
+header.site a { color:#cfe0ff; } header.site a.active { color:#fff; font-weight:bold; text-decoration:underline; }
+.card { background:#fff; border:1px solid #dbe2f0; border-radius:10px; padding:18px; margin:16px 0; box-shadow:0 1px 4px rgba(20,40,90,.06); }
+.grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); gap:14px; }
+.grid .card { margin:0; }
+button { background:#2456c8; color:#fff; border:0; border-radius:6px; padding:9px 16px; cursor:pointer; font-size:15px; }
+button:hover { background:#1b439e; } button.secondary { background:#5b6b8c; } button.danger { background:#b3261e; }
+button:disabled { opacity:.55; cursor:not-allowed; }
+input, select, textarea { width:100%; padding:9px; margin:4px 0 12px; border:1px solid #b9c4da; border-radius:6px; font-size:15px; background:#fff; }
+label { font-weight:bold; font-size:14px; }
+table { width:100%; border-collapse:collapse; background:#fff; }
+th, td { border:1px solid #dbe2f0; padding:9px; text-align:left; }
+th { background:#e8eefb; }
+.error { color:#b3261e; font-size:14px; margin:-6px 0 10px; }
+.banner { border-radius:8px; padding:13px 16px; margin:14px 0; }
+.banner.error-banner { background:#fdecea; border:1px solid #f2b8b5; color:#7a1712; margin-top:14px; }
+.banner.success { background:#e6f4ea; border:1px solid #a8dab5; color:#14532d; }
+.banner.info { background:#e8eefb; border:1px solid #b9cdf5; }
+.row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+.muted { color:#5b6b8c; } .pass { color:#137333; font-weight:bold; } .fail { color:#b3261e; font-weight:bold; }
+code { background:#eef1f8; padding:1px 5px; border-radius:4px; }
+pre { background:#16294d; color:#e6edff; padding:14px; border-radius:8px; overflow-x:auto; }
+ul.log { font-family:Consolas, monospace; font-size:14px; }

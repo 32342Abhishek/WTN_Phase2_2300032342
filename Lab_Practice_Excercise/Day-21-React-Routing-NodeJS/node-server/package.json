@@ -1,0 +1,12 @@
+{
+  "name": "day-21-node-server",
+  "private": true,
+  "version": "1.0.0",
+  "scripts": {
+    "start": "node server.js",
+    "modules": "node examples/modules.js",
+    "buffers": "node examples/buffers.js",
+    "streams": "node examples/streams.js",
+    "fs": "node examples/fs-example.js"
+  }
+}

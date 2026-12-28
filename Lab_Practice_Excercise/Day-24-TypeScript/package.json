@@ -1,0 +1,17 @@
+{
+  "name": "day-24-typescript",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "build": "tsc",
+    "start": "tsc && node dist/index.js",
+    "ex1": "tsc && node dist/01-basics.js",
+    "ex2": "tsc && node dist/02-student-class.js",
+    "ex3": "tsc && node dist/03-inheritance-interfaces.js",
+    "ex4": "tsc && node dist/04-student-array.js"
+  },
+  "devDependencies": {
+    "typescript": "~5.5.4",
+    "@types/node": "^20.14.0"
+  }
+}
