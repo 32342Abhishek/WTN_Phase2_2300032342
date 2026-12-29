@@ -3,6 +3,26 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { loadLocal, reviewKey, useStore } from '../context/StoreContext.jsx';
 import { Assured, EmptyState, Icon, Price, ProductCard, RatingPill, ScrollRail, SkeletonGrid, Stars } from '../components/ui.jsx';
 import ProductGallery from '../components/ProductGallery.jsx';
+import { CompareButton } from '../components/Compare.jsx';
+
+// Interactive No-Cost EMI calculator (frontend maths on the live price).
+function EmiCalculator({ price }) {
+  const [months, setMonths] = useState(12);
+  const monthly = Math.ceil(price / months);
+  return (
+    <div className="emi-calc">
+      <h3><Icon name="card" size={17} /> No-Cost EMI Calculator</h3>
+      <div className="emi-months" role="tablist" aria-label="EMI duration">
+        {[3, 6, 9, 12].map((m) => (
+          <button key={m} type="button" role="tab" aria-selected={months === m}
+            className={months === m ? 'on' : ''} onClick={() => setMonths(m)}>{m} months</button>
+        ))}
+      </div>
+      <p>Pay <b>{formatINR(monthly)}/month</b> for {months} months · Total {formatINR(monthly * months)}
+        <small> No-cost EMI on major bank cards at checkout. Final plan is confirmed by your bank.</small></p>
+    </div>
+  );
+}
 import { specsForProduct } from '../data/specs.js';
 import api from '../api.js';
 import { catalogById, deliveryDate, discountPct, emiPerMonth, formatINR, matchesQuery } from '../data/catalog.js';
@@ -404,6 +424,21 @@ export function ProductDetail() {
           </div>
           <p className="muted">M.R.P.: <s>{formatINR(p.mrp)}</s> · Inclusive of all taxes</p>
           <p className="emi-line">EMI starts at <b>{formatINR(emiPerMonth(p.price))}/month</b> · No-Cost EMI on major cards</p>
+          <EmiCalculator price={p.price} />
+          <div className="detail-tools">
+            <CompareButton p={p} className="detail-compare" />
+            <button type="button" className="compare-btn" onClick={async () => {
+              const url = window.location.href;
+              try {
+                if (navigator.share) { await navigator.share({ title: p.name, text: `${p.name} on ShopKart`, url }); return; }
+                throw new Error('no share');
+              } catch {
+                try { await navigator.clipboard.writeText(url); toast('Product link copied — share it anywhere'); }
+                catch { toast('Copy this page address from your browser to share', 'info'); }
+              }
+            }}><Icon name="copy" size={15} /> Share</button>
+            <Link className="compare-btn" to="/deals"><Icon name="percent" size={15} /> More deals</Link>
+          </div>
           <div className={p.stock <= 0 ? 'stock out' : p.stock < 30 ? 'stock low' : 'stock'}>
             {p.stock <= 0 ? 'Out of stock' : p.stock < 30 ? `Hurry, only ${p.stock} left in stock!` : 'In stock, ready to ship'}
           </div>

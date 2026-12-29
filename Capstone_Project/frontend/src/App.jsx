@@ -10,6 +10,23 @@ import { Listing, ProductDetail } from './pages/Shop.jsx';
 import { Cart, Checkout, Dashboard, Login, OrderDetail, OrderSuccess, Orders, Register, Wishlist } from './pages/Account.jsx';
 import Admin from './pages/Admin.jsx';
 import { About, Contact } from './pages/Info.jsx';
+import { Brands, CategoryPage, ComparePage, Deals, Help, NotFound } from './pages/Discover.jsx';
+import { CompareTray } from './components/Compare.jsx';
+
+// Every navigation opens the new page at the top (product clicks open a
+// separate page, they never just scroll the current one). In-page hash
+// anchors (e.g. #specifications) keep their anchor behaviour.
+function ScrollToTop() {
+  const { pathname, search, hash } = useLocation();
+  useEffect(() => {
+    if (hash) {
+      const el = document.getElementById(hash.slice(1));
+      if (el) { el.scrollIntoView({ behavior: 'smooth' }); return; }
+    }
+    window.scrollTo(0, 0);
+  }, [pathname, search, hash]);
+  return null;
+}
 
 function Shell() {
   const location = useLocation();
@@ -34,6 +51,7 @@ function Shell() {
   }, [location.pathname]);
   return (
     <>
+      <ScrollToTop />
       <Header />
       {/* key by path: each page fades/slides in on navigation */}
       <div key={location.pathname} className="page-transition">
@@ -63,13 +81,22 @@ function Shell() {
           <Route path="/admin" element={<Admin />} />
           <Route path="/about" element={<About />} />
           <Route path="/contact" element={<Contact />} />
-          <Route path="*" element={<Navigate to="/" replace />} />
+          <Route path="/deals" element={<Deals />} />
+          <Route path="/offers" element={<Navigate to="/deals" replace />} />
+          <Route path="/brands" element={<Brands />} />
+          <Route path="/category/:slug" element={<CategoryPage />} />
+          <Route path="/appliances" element={<Navigate to="/category/appliances" replace />} />
+          <Route path="/help" element={<Help />} />
+          <Route path="/faq" element={<Navigate to="/help" replace />} />
+          <Route path="/compare" element={<ComparePage />} />
+          <Route path="*" element={<NotFound />} />
         </Routes>
       </div>
       <Footer />
       <BottomNav />
       <Toasts />
       <BackToTop />
+      <CompareTray />
     </>
   );
 }

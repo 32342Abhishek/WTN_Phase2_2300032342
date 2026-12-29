@@ -1067,7 +1067,7 @@ export function Register() {
       )}
       <label className="terms-check">
         <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} />
-        <span>I agree to ShopKart's <a href="#" onClick={(e) => e.preventDefault()}>Terms of Use</a> and <a href="#" onClick={(e) => e.preventDefault()}>Privacy Policy</a></span>
+        <span>I agree to ShopKart's <Link to="/help">Terms of Use</Link> and <Link to="/about">Privacy Policy</Link></span>
       </label>
       {error && <p className="error-box"><Icon name="alert" size={17} /><span>{error}</span></p>}
       <button className="btn btn-buy big full" disabled={busy}>

@@ -189,6 +189,56 @@ export function Price({ p, big }) {
   );
 }
 
+// Quick view: preview without leaving the listing; full details still
+// open on the product's own page.
+export function QuickView({ p, onClose }) {
+  const { addToCart, toggleWishlist, inWishlist } = useStore();
+  const navigate = useNavigate();
+  useEffect(() => {
+    const onKey = (e) => { if (e.key === 'Escape') onClose(); };
+    document.addEventListener('keydown', onKey);
+    document.body.style.overflow = 'hidden';
+    return () => { document.removeEventListener('keydown', onKey); document.body.style.overflow = ''; };
+  }, [onClose]);
+  if (!p) return null;
+  const wished = inWishlist(p.id);
+  return (
+    <div className="quickview-backdrop" role="dialog" aria-modal="true" aria-label={`Quick view: ${p.name}`}
+      onClick={onClose}>
+      <div className="quickview" onClick={(e) => e.stopPropagation()}>
+        <button type="button" className="quickview-close" aria-label="Close quick view" onClick={onClose}>
+          <Icon name="x" size={18} />
+        </button>
+        <Link to={`/product/${p.id}`} className="quickview-img" onClick={onClose}><ProductImg p={p} /></Link>
+        <div className="quickview-body">
+          <small className="quickview-brand">{p.brand} · {p.category}</small>
+          <Link to={`/product/${p.id}`} className="quickview-name" onClick={onClose}>{p.name}</Link>
+          <div className="card-rating"><RatingPill rating={p.rating} /><Stars rating={p.rating} size={15} />
+            <span className="muted">({Number(p.ratingCount).toLocaleString('en-IN')})</span>
+            {p.assured && <Assured compact />}</div>
+          <Price p={p} big />
+          <p className="muted small">EMI from {formatINR(Math.max(99, Math.round(p.price / 12)))}/month · {p.price >= 499 ? 'Free delivery' : 'Delivery ₹49'} · COD available</p>
+          <ul className="quickview-points">
+            {(p.highlights || []).slice(0, 4).map((h) => <li key={h}><Icon name="check" size={14} strokeWidth={3} /> {h}</li>)}
+          </ul>
+          <div className="quickview-actions">
+            <button type="button" className="btn btn-cart" disabled={p.stock <= 0}
+              onClick={() => addToCart(p.id)}><Icon name="cart" size={16} /> Add to Cart</button>
+            <button type="button" className="btn btn-buy" disabled={p.stock <= 0}
+              onClick={() => { onClose(); addToCart(p.id, 1, true); navigate('/checkout'); }}>
+              <Icon name="bolt" size={15} filled /> Buy Now</button>
+            <button type="button" className="btn" onClick={() => toggleWishlist(p.id)}>
+              <Icon name="heart" size={15} filled={wished} /> {wished ? 'Saved' : 'Wishlist'}</button>
+          </div>
+          <Link to={`/product/${p.id}`} className="quickview-full" onClick={onClose}>
+            View full details, 360° view &amp; specifications <Icon name="chevronRight" size={14} />
+          </Link>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function ProductCard({ p, showClaimed = false }) {
   const { toggleWishlist, inWishlist } = useStore();
   const wished = inWishlist(p.id);
@@ -196,6 +246,7 @@ export function ProductCard({ p, showClaimed = false }) {
   const claimed = claimedPct(p);
   const claimedRef = useRef(null);
   const [claimedInView, setClaimedInView] = useState(false);
+  const [quick, setQuick] = useState(false);
   useEffect(() => {
     if (!showClaimed || !claimedRef.current) return undefined;
     const el = claimedRef.current;
@@ -230,6 +281,12 @@ export function ProductCard({ p, showClaimed = false }) {
         {p.stock <= 0
           ? <div className="stock out">Out of stock</div>
           : p.stock < 30 && <div className="stock low">Only {p.stock} left</div>}
+        <div className="card-actions">
+          <button type="button" className="card-action-btn" onClick={() => setQuick(true)}>
+            <Icon name="eye" size={15} /> Quick View
+          </button>
+          <CompareSlot p={p} />
+        </div>
         {showClaimed && (
           <div className="claimed" ref={claimedRef}>
             <div className="claimed-bar"><i style={{ width: claimedInView ? `${claimed}%` : '0%' }} /></div>
@@ -237,8 +294,19 @@ export function ProductCard({ p, showClaimed = false }) {
           </div>
         )}
       </div>
+      {quick && <QuickView p={p} onClose={() => setQuick(false)} />}
     </article>
   );
+}
+
+// Compare button is injected by Compare.jsx registration to avoid an
+// import cycle (Compare imports Icon/ProductImg from this file).
+let CompareSlotImpl = null;
+export function registerCompareButton(fn) { CompareSlotImpl = fn; }
+function CompareSlot({ p }) {
+  const [, force] = useState(0);
+  useEffect(() => { if (!CompareSlotImpl) { const t = setTimeout(() => force(1), 0); return () => clearTimeout(t); } return undefined; }, []);
+  return CompareSlotImpl ? <CompareSlotImpl p={p} /> : null;
 }
 
 // Compact horizontal-rail tile used on Home section cards:
@@ -292,19 +360,18 @@ export function EmptyState({ icon = 'box', title, children }) {
 
 const STRIP = [
   { label: 'For You', icon: 'sparkles', to: '/' },
-  { label: 'Fashion', icon: 'shirt', to: '/products?cat=Fashion', cat: 'Fashion' },
-  { label: 'Mobiles', icon: 'smartphone', to: '/products?cat=Electronics', cat: 'Electronics' },
-  { label: 'Electronics', icon: 'bolt', to: '/products?cat=Electronics', cat: 'Electronics' },
-  { label: 'Beauty', icon: 'gift', to: '/products?cat=Beauty', cat: 'Beauty' },
-  { label: 'Home', icon: 'home', to: '/products?cat=Home%20%26%20Kitchen', cat: 'Home & Kitchen' },
-  { label: 'Appliances', icon: 'refresh', to: '/products?cat=Home%20%26%20Kitchen', cat: 'Home & Kitchen' },
-  { label: 'Toys', icon: 'play', to: '/products?q=toys', q: 'toys' },
-  { label: 'Food', icon: 'tag', to: '/products?q=food', q: 'food' },
-  { label: 'Auto', icon: 'truck', to: '/products?q=auto', q: 'auto' },
-  { label: 'Sports', icon: 'activity', to: '/products?cat=Sports', cat: 'Sports' },
-  { label: 'Furniture', icon: 'layers', to: '/products?cat=Home%20%26%20Kitchen', cat: 'Home & Kitchen' },
-  { label: 'Books', icon: 'book', to: '/products?cat=Books', cat: 'Books' },
-  { label: '2 Wheelers', icon: 'activity', to: '/products?q=bike', q: 'bike' },
+  { label: 'Fashion', icon: 'shirt', to: '/category/fashion', slug: 'fashion' },
+  { label: 'Mobiles', icon: 'smartphone', to: '/category/electronics', slug: 'electronics' },
+  { label: 'Electronics', icon: 'bolt', to: '/category/electronics', slug: 'electronics' },
+  { label: 'Beauty', icon: 'gift', to: '/category/beauty', slug: 'beauty' },
+  { label: 'Home', icon: 'home', to: '/category/home-kitchen', slug: 'home-kitchen' },
+  { label: 'Appliances', icon: 'refresh', to: '/category/appliances', slug: 'appliances' },
+  { label: 'Deals', icon: 'percent', to: '/deals', slug: 'deals' },
+  { label: 'Brands', icon: 'store', to: '/brands', slug: 'brands' },
+  { label: 'Sports', icon: 'activity', to: '/category/sports', slug: 'sports' },
+  { label: 'Books', icon: 'book', to: '/category/books', slug: 'books' },
+  { label: 'Compare', icon: 'layers', to: '/compare', slug: 'compare' },
+  { label: 'Help', icon: 'info', to: '/help', slug: 'help' },
 ];
 
 export function Header() {
@@ -576,7 +643,11 @@ export function Header() {
                 <Link to="/services/loans" onClick={() => setMoreOpen(false)}><Icon name="wallet" size={15} /> Loans &amp; Pay Later</Link>
                 <Link to="/services/value" onClick={() => setMoreOpen(false)}><Icon name="percent" size={15} /> Value Deals</Link>
                 <Link to="/orders" onClick={() => setMoreOpen(false)}><Icon name="truck" size={15} /> Track Order</Link>
-                <Link to="/products?sort=discount" onClick={() => setMoreOpen(false)}><Icon name="percent" size={15} /> Deals</Link>
+                <Link to="/deals" onClick={() => setMoreOpen(false)}><Icon name="percent" size={15} /> Deals of the Day</Link>
+                <Link to="/brands" onClick={() => setMoreOpen(false)}><Icon name="store" size={15} /> Shop by Brand</Link>
+                <Link to="/category/appliances" onClick={() => setMoreOpen(false)}><Icon name="refresh" size={15} /> Appliances</Link>
+                <Link to="/compare" onClick={() => setMoreOpen(false)}><Icon name="layers" size={15} /> Compare Products</Link>
+                <Link to="/help" onClick={() => setMoreOpen(false)}><Icon name="info" size={15} /> Help Centre</Link>
               </div>
             )}
           </div>
@@ -589,7 +660,7 @@ export function Header() {
 
       <nav className="cat-strip14" aria-label="Shop by category">
         {STRIP.map((c) => {
-          const active = c.to === '/' ? pathname === '/' : (onProducts && (catParam === c.cat || (!c.cat && new URLSearchParams(locSearch).get('q') === c.q)));
+          const active = c.to === '/' ? pathname === '/' : pathname === c.to;
           return (
             <Link key={c.label} to={c.to} className={`strip-item${active ? ' on' : ''}`} aria-current={active ? 'page' : undefined}>
               <span className="strip-icon"><Icon name={c.icon} size={25} strokeWidth={1.6} /></span>
@@ -676,7 +747,9 @@ export function Footer() {
           <Link to="/account/orders">Your Orders</Link>
           <Link to="/orders">Track Order</Link>
           <Link to="/register">Become a Seller</Link>
-          <Link to="/products?sort=discount">Today's Offers</Link>
+          <Link to="/deals">Today's Offers</Link>
+          <Link to="/brands">Shop by Brand</Link>
+          <Link to="/compare">Compare Products</Link>
           <Link to="/cart">Your Cart</Link>
         </nav>
         <nav className="footer-col" aria-label="Our brands and categories">
@@ -687,14 +760,17 @@ export function Footer() {
         </nav>
         <div className="footer-col">
           <h4>Help</h4>
-          <span>Payments</span><span>Shipping</span><span>Cancellation &amp; Returns</span>
-          <Link to="/contact">FAQ</Link><Link to="/contact">Contact Support</Link><span>Report Infringement</span>
+          <Link to="/help">Payments &amp; EMI</Link><Link to="/help">Shipping &amp; Delivery</Link>
+          <Link to="/help">Cancellation &amp; Returns</Link>
+          <Link to="/help">FAQ</Link><Link to="/contact">Contact Support</Link>
+          <Link to="/orders">Track Your Order</Link>
           <span>UPI, Cards, Netbanking, COD</span>
         </div>
         <div className="footer-col">
           <h4>Consumer Policy</h4>
-          <span>Cancellation &amp; Returns</span><span>Terms Of Use</span><span>Security</span>
-          <span>Privacy</span><span>Sitemap</span><span>Grievance Redressal</span>
+          <Link to="/help">Cancellation &amp; Returns</Link><Link to="/help">Terms Of Use</Link>
+          <Link to="/help">Security &amp; OTP</Link><Link to="/about">Privacy &amp; About Us</Link>
+          <Link to="/categories">Sitemap — All Categories</Link><Link to="/contact">Grievance Redressal</Link>
         </div>
         <div className="footer-col footer-contact">
           <h4>Mail Us</h4>
@@ -708,19 +784,19 @@ export function Footer() {
           <p>ShopKart<br />Bengaluru, India<br />Email: <a href="mailto:abhishek842634@gmail.com">abhishek842634@gmail.com</a><br />Phone: <a href="tel:+919142552982">+91 9142552982</a></p>
           <span className="footer-social" aria-label="ShopKart on social media">
             {SOCIALS.map((x) => (
-              <a key={x.name} href="#" aria-label={`ShopKart on ${x.name}`} title={x.name}
-                onClick={(e) => { e.preventDefault(); toast(`Follow ShopKart on ${x.name} — @shopkart`, 'info'); }}>
+              <button key={x.name} type="button" className="footer-social-btn" aria-label={`ShopKart on ${x.name}`} title={x.name}
+                onClick={() => toast(`Follow ShopKart on ${x.name} — @shopkart`, 'info')}>
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d={x.path} /></svg>
-              </a>
+              </button>
             ))}
           </span>
         </div>
       </div>
       <div className="footer-bar">
-        <span><Icon name="store" size={13} /> Become a Seller</span>
-        <span><Icon name="star" size={13} /> Advertise</span>
-        <span><Icon name="gift" size={13} /> Gift Cards</span>
-        <Link to="/contact" style={{ color: 'inherit', display: 'inline-flex', alignItems: 'center', gap: 5 }}><Icon name="phone" size={13} /> Help Centre</Link>
+        <Link to="/register" style={{ color: 'inherit', display: 'inline-flex', alignItems: 'center', gap: 5 }}><Icon name="store" size={13} /> Become a Seller</Link>
+        <Link to="/deals" style={{ color: 'inherit', display: 'inline-flex', alignItems: 'center', gap: 5 }}><Icon name="percent" size={13} /> Deals</Link>
+        <Link to="/services/value" style={{ color: 'inherit', display: 'inline-flex', alignItems: 'center', gap: 5 }}><Icon name="gift" size={13} /> Gift Cards</Link>
+        <Link to="/help" style={{ color: 'inherit', display: 'inline-flex', alignItems: 'center', gap: 5 }}><Icon name="phone" size={13} /> Help Centre</Link>
         <span className="pay-badges" aria-label="Accepted payments"><b>UPI</b><b>VISA</b><b>Mastercard</b><b>RuPay</b><b>COD</b></span>
         <span className="footer-copy">© 2026 ShopKart · Shop smart, live better</span>
         <span className="footer-status" title="Backend connection status">

@@ -398,9 +398,9 @@ export default function Home() {
             <div className="everybody-panel">
               {[
                 ['Comfy Feels', 'From ₹199', '/products?cat=Fashion'],
-                ['Top 10 Brands', 'Min. 50% Off', '/products?sort=discount'],
+                ['Top 10 Brands', 'Min. 50% Off', '/brands'],
                 ['Top Collection', 'Special offer', '/products?sort=rating'],
-                ['Best Deal', 'Under ₹499', '/products?sort=discount'],
+                ['Best Deal', 'Under ₹499', '/deals'],
               ].map(([label, offer, to], i) => {
                 const cover = [stillLooking, deals, topRated, suggested][i]?.[0] || products[i];
                 return (
@@ -416,7 +416,7 @@ export default function Home() {
 
           {/* Brands in spotlight */}
           <section className="section">
-            <SectionHead title="Brands in Spotlight" sub="Official stores, genuine products" to="/products" />
+            <SectionHead title="Brands in Spotlight" sub="Official stores, genuine products" to="/brands" />
             <div className="spotlight-grid">
               {brands.slice(0, 4).map((b) => (
                 <Link key={b.name} to={`/products?brand=${encodeURIComponent(b.name)}`} className="spotlight-tile"
@@ -437,9 +437,9 @@ export default function Home() {
               ['wallet', 'Loans', '/services/loans'],
               ['plane', 'Flights', '/services/travel'],
               ['gift', 'Gift Cards', '/services/value'],
-              ['activity', '2 Wheelers', '/products?q=bike'],
+              ['percent', 'Deals', '/deals'],
               ['store', 'Sell on ShopKart', '/register'],
-              ['grid', 'Software', '/products?cat=Electronics'],
+              ['layers', 'Compare', '/compare'],
             ].map(([icon, label, to]) => (
               <Link key={label} to={to} className="service-icon-item">
                 <span className="service-icon-badge"><Icon name={icon} size={24} strokeWidth={1.6} /></span>
@@ -472,7 +472,7 @@ export default function Home() {
 
           {/* Deals countdown rail */}
           <section className="section">
-            <SectionHead title="Deals of the Day" sub="Best discounts, refreshed daily" to="/products?sort=discount">
+            <SectionHead title="Deals of the Day" sub="Best discounts, refreshed daily" to="/deals">
               <span className="countdown">
                 <Icon name="clock" size={17} /> Ends in
                 <span className="count-boxes" aria-label={`Ends in ${countdown.join(':')}`}>
@@ -499,15 +499,18 @@ export default function Home() {
             labels={['Foundation', 'Concealer', 'Kajal', 'Eye Shadow', 'Lipstick', 'Serum']}
             items={products.filter((p) => p.category === 'Beauty').concat(products.filter((p) => p.category === 'Fashion')).slice(0, 8)} />
 
-          <ColorRail title="Appliances for your home" className="rail-appliances" to="/products?cat=Home%20%26%20Kitchen"
+          <ColorRail title="Appliances for your home" className="rail-appliances" to="/category/appliances"
             labels={['Air Fryer', 'Mixer Grinder', 'Cookware', 'Office Chair', 'Bedsheet', 'Kitchen']}
             items={products.filter((p) => p.category === 'Home & Kitchen').slice(0, 8)} />
           <div className="mint-tiles" aria-label="Appliance categories">
-            {['Televisions', 'Laundry', 'Fridges', 'Kitchen', 'Home', 'Power Backup', 'Stabilizers', 'Geysers', 'Heating', 'ACs', 'Microwaves', 'Fans'].map((t) => (
-              <Link key={t} to="/products?cat=Home%20%26%20Kitchen" className="mint-tile"><Icon name="bolt" size={18} /><span>{t}</span></Link>
+            {[['Air Fryers', 'air fryer'], ['Mixer Grinders', 'mixer'], ['Cookware Sets', 'cookware'],
+              ['Office Chairs', 'chair'], ['Bedsheets', 'bedsheet'], ['Hair Dryers', 'hair dryer'],
+              ['All Appliances', ''], ['Home & Kitchen', '']].map(([t, q]) => (
+              <Link key={t} to={q ? `/products?q=${encodeURIComponent(q)}` : '/category/appliances'}
+                className="mint-tile"><Icon name="bolt" size={18} /><span>{t}</span></Link>
             ))}
           </div>
-          <ColorRail title="Exchange offers" className="rail-exchange" to="/products?sort=discount"
+          <ColorRail title="Exchange offers" className="rail-exchange" to="/deals"
             items={deals.slice(0, 8)} />
 
           {/* Recently viewed stores */}
@@ -561,7 +564,7 @@ export default function Home() {
             </div>
           </section>
 
-          <Link to="/products?sort=discount" className="great-prices">
+          <Link to="/deals" className="great-prices">
             <span><b>Great prices, greater savings</b><small>Bank offers, exchange bonus and Value Deals on top brands</small></span>
             <span className="great-prices-cta">Shop now <Icon name="chevronRight" size={15} /></span>
           </Link>
