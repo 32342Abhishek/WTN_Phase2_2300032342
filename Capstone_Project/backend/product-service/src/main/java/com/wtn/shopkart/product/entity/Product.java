@@ -37,7 +37,10 @@ public class Product {
     // Full specifications as JSON ({about, keyFeatures, groups}); nullable so
     // rows created before this column existed keep working (the frontend
     // merges bundled specs for seeded products when this is null).
-    @Column(length = 20000)
+    // TEXT, not VARCHAR: MySQL caps VARCHAR at 16383 chars (utf8mb4 row
+    // limit), so length=20000 made Hibernate's ALTER TABLE fail and the
+    // service crashed on startup against an existing table.
+    @Column(columnDefinition = "TEXT")
     private String specifications;
 
     public Product() {
