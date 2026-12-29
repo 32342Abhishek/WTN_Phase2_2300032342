@@ -26,6 +26,8 @@ function EmiCalculator({ price }) {
 import { specsForProduct } from '../data/specs.js';
 import api from '../api.js';
 import { catalogById, deliveryDate, discountPct, emiPerMonth, formatINR, matchesQuery } from '../data/catalog.js';
+import { FreshnessMeter } from './Express.jsx';
+import { FREE_EXPRESS_ABOVE } from '../data/express.js';
 
 // Keep stock/prices fresh without a reload: refresh on mount, when the
 // tab regains focus/visibility, and on a light 30s interval while visible.
@@ -322,7 +324,7 @@ export function ProductDetail() {
   useEffect(() => {
     setQtyLocal(1); setPinMsg(''); setApiReviews(null);
     try { setExtraReviews(JSON.parse(localStorage.getItem(`sk_reviews_${id}`) || '[]')); } catch { setExtraReviews([]); }
-    window.scrollTo(0, 0);
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
     // Real reviews from the backend when it is up.
     if (online && /^\d+$/.test(String(id))) {
       api.get(`/api/products/${id}/reviews`).then(({ data }) => {
@@ -377,7 +379,9 @@ export function ProductDetail() {
 
   return (
     <main className="page">
-      <p className="breadcrumb"><Link to="/">Home</Link> › <Link to="/products">Shop</Link> › <Link to={`/products?cat=${encodeURIComponent(p.category)}`}>{p.category}</Link> › <Link to={`/products?brand=${encodeURIComponent(p.brand)}`}>{p.brand}</Link> › <span>{p.name}</span></p>
+      {p.express
+        ? <p className="breadcrumb"><Link to="/">Home</Link> › <Link to="/express">ShopKart Express</Link> › <Link to={`/express/${p.expressSlug}`}>{p.category}</Link> › <span>{p.name}</span></p>
+        : <p className="breadcrumb"><Link to="/">Home</Link> › <Link to="/products">Shop</Link> › <Link to={`/products?cat=${encodeURIComponent(p.category)}`}>{p.category}</Link> › <Link to={`/products?brand=${encodeURIComponent(p.brand)}`}>{p.brand}</Link> › <span>{p.name}</span></p>}
       <section className="detail">
         <div className="gallery">
           <ProductGallery product={p} specs={specs}>
@@ -422,9 +426,17 @@ export function ProductDetail() {
             <span className="price-off big-off">−{discountPct(p)}%</span>
             <Price p={p} big />
           </div>
-          <p className="muted">M.R.P.: <s>{formatINR(p.mrp)}</s> · Inclusive of all taxes</p>
-          <p className="emi-line">EMI starts at <b>{formatINR(emiPerMonth(p.price))}/month</b> · No-Cost EMI on major cards</p>
-          <EmiCalculator price={p.price} />
+          <p className="muted">M.R.P.: <s>{formatINR(p.mrp)}</s> · Inclusive of all taxes{p.express ? ` · Pack size ${p.unit}` : ''}</p>
+          {p.express ? (
+            <div className="express-detail-box">
+              <FreshnessMeter p={p} />
+              <span><Icon name="bolt" size={15} filled /> Express delivery in minutes · Free above {formatINR(FREE_EXPRESS_ABOVE)}</span>
+              <span><Icon name="lock" size={15} /> Price-lock available on staples in ShopKart Express</span>
+            </div>
+          ) : (<>
+            <p className="emi-line">EMI starts at <b>{formatINR(emiPerMonth(p.price))}/month</b> · No-Cost EMI on major cards</p>
+            <EmiCalculator price={p.price} />
+          </>)}
           <div className="detail-tools">
             <CompareButton p={p} className="detail-compare" />
             <button type="button" className="compare-btn" onClick={async () => {

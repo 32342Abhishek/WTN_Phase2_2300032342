@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useLayoutEffect } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { StoreProvider } from './context/StoreContext.jsx';
 import { BackToTop, BottomNav, Footer, Header, Toasts } from './components/ui.jsx';
@@ -11,6 +11,7 @@ import { Cart, Checkout, Dashboard, Login, OrderDetail, OrderSuccess, Orders, Re
 import Admin from './pages/Admin.jsx';
 import { About, Contact } from './pages/Info.jsx';
 import { Brands, CategoryPage, ComparePage, Deals, Help, NotFound } from './pages/Discover.jsx';
+import { ExpressCategory, ExpressHome } from './pages/Express.jsx';
 import { CompareTray } from './components/Compare.jsx';
 
 // Every navigation opens the new page at the top (product clicks open a
@@ -18,12 +19,19 @@ import { CompareTray } from './components/Compare.jsx';
 // anchors (e.g. #specifications) keep their anchor behaviour.
 function ScrollToTop() {
   const { pathname, search, hash } = useLocation();
-  useEffect(() => {
+  // Instant jump BEFORE paint: a product click must open the new page at the
+  // top immediately, never visibly scroll there. (Root cause of the old
+  // behaviour: global CSS scroll-behavior:smooth animated window.scrollTo.)
+  useLayoutEffect(() => {
     if (hash) {
       const el = document.getElementById(hash.slice(1));
-      if (el) { el.scrollIntoView({ behavior: 'smooth' }); return; }
+      if (el) { el.scrollIntoView({ behavior: 'auto', block: 'start' }); return; }
     }
-    window.scrollTo(0, 0);
+    const html = document.documentElement;
+    const prev = html.style.scrollBehavior;
+    html.style.scrollBehavior = 'auto';
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+    html.style.scrollBehavior = prev;
   }, [pathname, search, hash]);
   return null;
 }
@@ -89,6 +97,9 @@ function Shell() {
           <Route path="/help" element={<Help />} />
           <Route path="/faq" element={<Navigate to="/help" replace />} />
           <Route path="/compare" element={<ComparePage />} />
+          <Route path="/express" element={<ExpressHome />} />
+          <Route path="/express/:slug" element={<ExpressCategory />} />
+          <Route path="/grocery" element={<Navigate to="/express" replace />} />
           <Route path="*" element={<NotFound />} />
         </Routes>
       </div>

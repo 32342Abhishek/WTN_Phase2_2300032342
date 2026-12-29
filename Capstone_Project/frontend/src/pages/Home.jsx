@@ -4,6 +4,7 @@ import api from '../api.js';
 import { useStore } from '../context/StoreContext.jsx';
 import { Assured, Icon, imgFallback, Price, ProductCard, ProductImg, ProductTile, RatingPill, ScrollRail, SkeletonGrid } from '../components/ui.jsx';
 import { categoryImages, coupons, discountPct, formatINR, heroImages } from '../data/catalog.js';
+import { ExpressStrip } from './Express.jsx';
 
 const SLIDE_MS = 4500;
 const slides = [
@@ -249,7 +250,8 @@ function RatingsReviews({ items }) {
 }
 
 export default function Home() {
-  const { products, loadingProducts, recent, wishlist, productById, user, categoriesList, myOrders } = useStore();
+  const { products: allProducts, loadingProducts, recent, wishlist, productById, user, categoriesList, myOrders } = useStore();
+  const products = useMemo(() => allProducts.filter((p) => !p.express), [allProducts]);
   const [slide, setSlide] = useState(0);
   const [paused, setPaused] = useState(false);
   const [feedTab, setFeedTab] = useState('For You');
@@ -414,6 +416,8 @@ export default function Home() {
               })}
             </div>
           </section>
+
+          <ExpressStrip />
 
           {/* Brands in spotlight */}
           <section className="section">

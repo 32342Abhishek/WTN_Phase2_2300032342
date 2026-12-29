@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useStore } from '../context/StoreContext.jsx';
 import { catalogById, claimedPct, deliveryDateShort, discountPct, formatINR, matchesQuery } from '../data/catalog.js';
+import { expressById } from '../data/express.js';
 
 /* ------------------------------------------------------------------ */
 /* Inline SVG icon set (stroke style, currentColor). No emoji icons.  */
@@ -171,7 +172,7 @@ export function imgFallback(retrySrc) {
 export function ProductImg({ p, src, id, alt = '', className, style, loading }) {
   // Old cart/order rows may carry a legacy cartoon URL: recover the real
   // catalog photo for that product id before giving up to the placeholder.
-  const catalogPhoto = catalogById[String(id ?? p?.id)]?.image;
+  const catalogPhoto = catalogById[String(id ?? p?.id)]?.image || expressById[String(id ?? p?.id)]?.image;
   const chosen = isUsableImage(src) ? src
     : isUsableImage(p?.image) ? p.image
     : isUsableImage(catalogPhoto) ? catalogPhoto : PLACEHOLDER_IMG;
@@ -277,7 +278,9 @@ export function ProductCard({ p, showClaimed = false }) {
           {p.assured && <Assured compact />}
         </div>
         <Price p={p} />
-        <div className="card-bank">{formatINR(Math.round(p.price * 0.9))} with Bank offer</div>
+        {p.express
+          ? <div className="card-bank express-card-note"><Icon name="bolt" size={13} filled /> {p.unit} · {p.freshness}% fresh · Express delivery</div>
+          : <div className="card-bank">{formatINR(Math.round(p.price * 0.9))} with Bank offer</div>}
         {p.stock <= 0
           ? <div className="stock out">Out of stock</div>
           : p.stock < 30 && <div className="stock low">Only {p.stock} left</div>}
@@ -360,6 +363,7 @@ export function EmptyState({ icon = 'box', title, children }) {
 
 const STRIP = [
   { label: 'For You', icon: 'sparkles', to: '/' },
+  { label: 'Express Grocery', icon: 'bolt', to: '/express', slug: 'express' },
   { label: 'Fashion', icon: 'shirt', to: '/category/fashion', slug: 'fashion' },
   { label: 'Mobiles', icon: 'smartphone', to: '/category/electronics', slug: 'electronics' },
   { label: 'Electronics', icon: 'bolt', to: '/category/electronics', slug: 'electronics' },
@@ -508,9 +512,13 @@ export function Header() {
     <header className={`header hdr-${pathname.split('/')[1] || 'home'} ${scrolled ? 'header-scrolled' : ''}`}>
       <nav className="svc-tabs" aria-label="ShopKart services">
         <div className="svc-tabs-inner">
-          <Link to="/" className={`svc-tab svc-tab-home${pathname.startsWith('/services') ? '' : ' on'}`}
+          <Link to="/" className={`svc-tab svc-tab-home${pathname.startsWith('/services') || pathname.startsWith('/express') ? '' : ' on'}`}
             aria-current={pathname.startsWith('/services') ? undefined : 'page'}>
             <LogoMark size={24} /><span>ShopKart</span>
+          </Link>
+          <Link to="/express" className={`svc-tab svc-tab-express${pathname.startsWith('/express') ? ' on' : ''}`}>
+            <span className="svc-tab-icon"><Icon name="bolt" size={17} filled /></span>
+            <span>Express<small>Grocery in minutes</small></span>
           </Link>
           <Link to="/services/loans" className={`svc-tab svc-tab-extra${pathname === '/services/loans' ? ' on' : ''}`}>
             <span className="svc-tab-icon"><Icon name="wallet" size={17} /></span>
@@ -750,6 +758,7 @@ export function Footer() {
           <Link to="/deals">Today's Offers</Link>
           <Link to="/brands">Shop by Brand</Link>
           <Link to="/compare">Compare Products</Link>
+          <Link to="/express">ShopKart Express Grocery</Link>
           <Link to="/cart">Your Cart</Link>
         </nav>
         <nav className="footer-col" aria-label="Our brands and categories">
@@ -844,7 +853,7 @@ export function BottomNav() {
   const { pathname } = useLocation();
   const items = [
     { to: '/', label: 'Home', icon: 'home', active: pathname === '/' },
-    { to: '/play', label: 'Play', icon: 'play', active: pathname.startsWith('/play') },
+    { to: '/express', label: 'Express', icon: 'bolt', active: pathname.startsWith('/express') },
     { to: '/categories', label: 'Categories', icon: 'grid', active: pathname.startsWith('/categories') || pathname.startsWith('/products') || pathname.startsWith('/product/') },
     { to: '/account', label: 'Account', icon: 'user', active: ['/account', '/profile', '/orders', '/login', '/register', '/wishlist'].some((p) => pathname.startsWith(p)) },
     { to: '/cart', label: 'Cart', icon: 'cart', active: pathname === '/cart' || pathname === '/checkout', badge: cartCount },

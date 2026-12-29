@@ -2,6 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 import api, { probeBackend } from '../api.js';
 import { buildViews, catalog, categories as staticCategories, demoTrioIds, OLD_FAKE_BRANDS, OLD_FAKE_NAMES } from '../data/catalog.js';
 import { parseSpecifications } from '../data/specs.js';
+import { expressById, expressCatalog } from '../data/express.js';
 
 const StoreCtx = createContext(null);
 
@@ -237,8 +238,16 @@ const productSignature = (list) => list.map((x) =>
 const orderSignature = (list) => list.map((x) =>
   [x.id, x.status, x.total, x.paymentStatus || '', (x.items || []).length].join(':')).join('|');
 
+// ShopKart Express items always ride along with the main catalogue so cart,
+// wishlist, search and product pages work for grocery exactly like the rest,
+// whether or not the backend product API is reachable.
+const withExpress = (list) => {
+  const ids = new Set(list.map((x) => String(x.id)));
+  return [...list, ...expressCatalog.filter((x) => !ids.has(String(x.id)))];
+};
+
 export function StoreProvider({ children }) {
-  const [products, setProducts] = useState(catalog);
+  const [products, setProducts] = useState(() => withExpress(catalog));
   const [online, setOnline] = useState(null); // null=checking, true, false
   const [loadingProducts, setLoadingProducts] = useState(true);
   const [user, setUser] = useState(() => load('sk_user', null));
@@ -293,7 +302,7 @@ export function StoreProvider({ children }) {
       if (up) {
         applyOnline(true);
         const list = Array.isArray(data) ? data : (data?.products || data?.content || []);
-        if (list.length) setProducts(list.map(normalizeProduct));
+        if (list.length) setProducts(withExpress(list.map(normalizeProduct)));
         setLoadingProducts(false);
         try {
           const { data: catData } = await api.get('/api/categories');
@@ -315,7 +324,7 @@ export function StoreProvider({ children }) {
     return () => { cancelled = true; clearTimeout(timer); window.removeEventListener('focus', onFocus); };
   }, []);
 
-  const productById = useCallback((id) => products.find((p) => String(p.id) === String(id)), [products]);
+  const productById = useCallback((id) => products.find((p) => String(p.id) === String(id)) || expressById[String(id)], [products]);
 
   // API mirror: local state updates instantly; when the backend is up and
   // the user is a real backend account (numeric id) the same change is
@@ -386,7 +395,8 @@ export function StoreProvider({ children }) {
         .map(normalizeProduct);
       if (!list.length) return false;
       onlineRef.current = true; setOnline(true);
-      if (productSignature(list) !== productSignature(productsRef.current)) setProducts(list);
+      const merged = withExpress(list);
+      if (productSignature(merged) !== productSignature(productsRef.current)) setProducts(merged);
       return true;
     } catch (e) {
       if (isNetworkError(e)) { onlineRef.current = false; setOnline(false); }
@@ -446,7 +456,7 @@ export function StoreProvider({ children }) {
   }, [toast]);
 
   const productPayload = useCallback((id) => {
-    const prod = products.find((x) => String(x.id) === String(id)) || {};
+    const prod = products.find((x) => String(x.id) === String(id)) || expressById[String(id)] || {};
     return { productName: prod.name || 'Product', price: Number(prod.price || 0),
       mrp: Number(prod.mrp || prod.price || 0), imageUrl: prod.image || '' };
   }, [products]);

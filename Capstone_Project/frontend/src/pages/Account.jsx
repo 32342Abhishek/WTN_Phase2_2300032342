@@ -6,6 +6,8 @@ import api from '../api.js';
 import OtpScreen from '../components/Otp.jsx';
 import PaymentOtp from '../components/PaymentOtp.jsx';
 import { coupons, deliveryDate, emiPerMonth, formatINR, heroImages } from '../data/catalog.js';
+import { expressSlots, FREE_EXPRESS_ABOVE } from '../data/express.js';
+import { FreshnessMeter, SlotPicker } from './Express.jsx';
 
 export const PROTECTION_PER_ITEM = 99;
 
@@ -140,10 +142,12 @@ function CartContent({ embedded = false }) {
   };
 
   const Heading = embedded ? 'h2' : 'h1';
+  const expressItems = cartDetailed.filter((i) => i.product.express);
+  const expressCount = expressItems.reduce((n, i) => n + i.qty, 0);
+  const expressTotal = expressItems.reduce((sum, i) => sum + i.product.price * i.qty, 0);
   const tabs = [
     ['shopkart', `ShopKart (${itemCount})`],
-    ['essentials', 'Grocery'],
-    ['express', 'Minutes'],
+    ['express', `Express Grocery (${expressCount})`],
   ];
 
   return (
@@ -157,16 +161,47 @@ function CartContent({ embedded = false }) {
       </div>
 
       {tab !== 'shopkart' ? (
-        <EmptyState icon={tab === 'express' ? 'bolt' : 'store'}
-          title={tab === 'express' ? 'Your Express cart is empty' : 'No Daily Essentials yet'}>
-          <p>{tab === 'express'
-            ? 'Express-eligible items for same-day delivery will appear here. Everything in your ShopKart cart is delivered by ' + deliveryDate(3) + '.'
-            : 'Groceries and daily essentials you add will appear here. Your regular items are safe in the ShopKart tab.'}</p>
-          <div className="row-center">
-            <button type="button" className="btn btn-primary" onClick={() => setTab('shopkart')}>View ShopKart Cart ({itemCount})</button>
-            <Link className="btn" to="/products">Browse Products</Link>
-          </div>
-        </EmptyState>
+        expressItems.length ? (
+          <section className="panel express-cart-panel">
+            <div className="express-freebar">
+              <span><Icon name="truck" size={17} /> {expressTotal >= FREE_EXPRESS_ABOVE
+                ? 'FREE Express delivery unlocked'
+                : `Add ${formatINR(FREE_EXPRESS_ABOVE - expressTotal)} more for FREE Express delivery`}</span>
+              <span className="express-freebar-track"><i style={{ width: `${Math.min(100, Math.round((expressTotal / FREE_EXPRESS_ABOVE) * 100))}%` }} /></span>
+            </div>
+            {expressItems.map(({ product: p, qty }) => (
+              <article key={p.id} className="express-cart-row">
+                <Link to={`/product/${p.id}`} className="express-cart-thumb"><ProductImg p={p} /></Link>
+                <span className="express-cart-info">
+                  <Link to={`/product/${p.id}`}><b>{p.name}</b></Link>
+                  <small>{p.unit} · {p.category}</small>
+                  <FreshnessMeter p={p} compact />
+                </span>
+                <span className="express-stepper">
+                  <button type="button" aria-label="Decrease" onClick={() => setQty(p.id, qty - 1)}><Icon name="minus" size={14} /></button>
+                  <b>{qty}</b>
+                  <button type="button" aria-label="Increase" onClick={() => setQty(p.id, Math.min(10, qty + 1))}><Icon name="plus" size={14} /></button>
+                </span>
+                <b>{formatINR(p.price * qty)}</b>
+              </article>
+            ))}
+            <div className="express-cart-foot">
+              <span>Express total <b>{formatINR(expressTotal)}</b> · one checkout for everything</span>
+              <span className="row-center">
+                <Link className="btn" to="/express">Add more grocery</Link>
+                <button type="button" className="btn btn-primary" onClick={() => navigate('/checkout')}>Proceed to checkout</button>
+              </span>
+            </div>
+          </section>
+        ) : (
+          <EmptyState icon="bolt" title="Your Express cart is empty">
+            <p>Add vegetables, fruits, dairy and daily essentials for delivery in minutes. Free Express delivery above {formatINR(FREE_EXPRESS_ABOVE)}.</p>
+            <div className="row-center">
+              <Link className="btn btn-primary" to="/express">Open ShopKart Express</Link>
+              <button type="button" className="btn" onClick={() => setTab('shopkart')}>View ShopKart Cart ({itemCount})</button>
+            </div>
+          </EmptyState>
+        )
       ) : !cartDetailed.length ? (
         <div className="empty missing-cart">
           <div className="missing-cart-art" aria-hidden="true"><Icon name="cart" size={64} strokeWidth={1.1} /><span className="missing-cart-dot" /></div>
@@ -305,6 +340,9 @@ export function Checkout() {
   const saved = useMemo(() => { try { return JSON.parse(localStorage.getItem('sk_addresses') || '[]'); } catch { return []; } }, []);
   const [address, setAddress] = useState(saved[0] || { ...emptyAddress, name: user?.name || '', phone: user?.phone || '', pincode: location?.pincode || '', city: location?.city || '' });
   const [pay, setPay] = useState('UPI');
+  const [slot, setSlot] = useState(() => { try { return JSON.parse(localStorage.getItem('sk_express_slot')) || 'slot-1h'; } catch { return 'slot-1h'; } });
+  const hasExpress = cartDetailed.some((i) => i.product.express);
+  const chooseSlot = (id) => { setSlot(id); localStorage.setItem('sk_express_slot', JSON.stringify(id)); };
   const [upi, setUpi] = useState('');
   const [card, setCard] = useState({ number: '', expiry: '', cvv: '', name: '' });
   const [error, setError] = useState('');
@@ -654,7 +692,13 @@ export function Checkout() {
             {field('State', 'state', { placeholder: 'Karnataka' })}
             {field('Address (house, street, area)', 'line', { placeholder: '12, MG Road' })}
           </div>
-          <h2>2. Payment Method</h2>
+{hasExpress && (<>
+            <h2>2. Express Delivery Slot</h2>
+            <p className="muted small">Your cart has ShopKart Express items. Pick when they should arrive — the Green Slot batches nearby orders into one trip.</p>
+            <SlotPicker value={slot} onChange={chooseSlot} />
+            <p className="muted small">Selected: <b>{expressSlots.find((x) => x.id === slot)?.label}</b></p>
+          </>)}
+          <h2>{hasExpress ? '3' : '2'}. Payment Method</h2>
           <div className="pay-options">
             {payOptions.map(([v, label, icon, sub]) => (
               <label key={v} className={pay === v ? 'pay on' : 'pay'}>
@@ -1019,7 +1063,7 @@ export function Register() {
   return (
     <AuthShell wide title="Looks like you're new here!"
       sub="Sign up with your email or mobile number to get started with great offers and fast delivery.">
-      <form onSubmit={submit}>
+      <form onSubmit={submit} className="register-form">
       <h1>Create your account</h1>
       <div className="role-cards">
         <button type="button" className={role === 'CUSTOMER' ? 'role-card on' : 'role-card'} onClick={() => setRole('CUSTOMER')}>
