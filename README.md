@@ -26,6 +26,13 @@ own original logo and deep-green/amber design identity.
   microservices + API Gateway (8080) + Eureka (8761), all backed by one
   MySQL database named `Ecommerce` with 12 service-prefixed tables.
 
+**Live UI:** https://32342abhishek.github.io/WTN_Phase2_2300032342/
+(GitHub Pages — the public site shows the ShopKart storefront UI with its
+bundled fallback catalog; the real backend, MySQL, OTP and payment flows
+run with the Spring Boot services on a laptop or a cloud backend.)
+
+**Contact:** Email: [abhishek842634@gmail.com](mailto:abhishek842634@gmail.com) · Phone: [+91 9142552982](tel:+919142552982)
+
 See [`Capstone_Project/README.md`](Capstone_Project/README.md) for the
 full feature list, architecture, exact Windows run steps, demo accounts,
 real OTP setup, MySQL verification queries, the case-study demo script

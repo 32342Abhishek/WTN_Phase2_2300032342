@@ -9,6 +9,7 @@ import Services from './pages/Services.jsx';
 import { Listing, ProductDetail } from './pages/Shop.jsx';
 import { Cart, Checkout, Dashboard, Login, OrderDetail, OrderSuccess, Orders, Register, Wishlist } from './pages/Account.jsx';
 import Admin from './pages/Admin.jsx';
+import { About, Contact } from './pages/Info.jsx';
 
 function Shell() {
   const location = useLocation();
@@ -60,6 +61,8 @@ function Shell() {
           <Route path="/account/settings" element={<Dashboard view="settings" />} />
           <Route path="/profile" element={<Navigate to="/account/settings" replace />} />
           <Route path="/admin" element={<Admin />} />
+          <Route path="/about" element={<About />} />
+          <Route path="/contact" element={<Contact />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </div>
@@ -74,7 +77,7 @@ function Shell() {
 export default function App() {
   return (
     <StoreProvider>
-      <BrowserRouter>
+      <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, '') || undefined}>
         <Shell />
       </BrowserRouter>
     </StoreProvider>

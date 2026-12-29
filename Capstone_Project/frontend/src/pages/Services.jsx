@@ -203,8 +203,8 @@ function Travel() {
         ))}
       </div>
       <div className="travel-support">
-        <span><b>Need support? Reach out to us</b><small>Call us: 1800 419 0000 · Email us: support@shopkart.in</small></span>
-        <a className="btn" href="tel:18004190000"><Icon name="phone" size={15} /> Call Expert</a>
+        <span><b>Need support? Reach out to us</b><small>Call us: +91 9142552982 · Email us: abhishek842634@gmail.com</small></span>
+        <a className="btn" href="tel:+919142552982"><Icon name="phone" size={15} /> Call Expert</a>
       </div>
 
       <section className="section">

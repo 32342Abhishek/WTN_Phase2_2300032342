@@ -15,6 +15,17 @@ Admins get a 9-tab control panel for the whole store.
 > Microservices: Auth, Product, Cart, Order, Payment, Inventory, Delivery
 > (+ API Gateway, Eureka).
 
+## Live UI & contact
+
+- **Live UI:** https://32342abhishek.github.io/WTN_Phase2_2300032342/
+  (deployed to GitHub Pages by GitHub Actions on every push to `main` that
+  touches `frontend/`). The public Pages site is the storefront UI running
+  on its bundled fallback catalog so anyone can browse it; the real
+  backend, MySQL database, OTP verification and payment flows run with the
+  Spring Boot services on a laptop (steps below) or a cloud backend.
+- **Contact:** Email: [abhishek842634@gmail.com](mailto:abhishek842634@gmail.com) ·
+  Phone: [+91 9142552982](tel:+919142552982) · Bengaluru, India
+
 ## ShopKart's own identity
 
 ShopKart has its **own original brand identity** — it is not a copy of any

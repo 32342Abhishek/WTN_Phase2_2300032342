@@ -527,7 +527,7 @@ export function Header() {
                     <b>{user.name}</b><small>{user.email}</small>
                     <small className="conn-line">
                       <i className={online === null ? 'dot checking' : online ? 'dot on' : 'dot off'} />
-                      {online === null ? 'Connecting to server…' : online ? 'Connected to server' : 'Server unreachable'}
+                      {online === null ? 'Connecting to server…' : online ? 'Connected to server' : 'Shopping catalog'}
                     </small>
                   </div>
                   <Link to="/account" onClick={() => setMenu(false)}><Icon name="user" size={16} /> My Account</Link>
@@ -558,7 +558,7 @@ export function Header() {
                   <Link to="/services/value" onClick={() => setMenu(false)}><Icon name="star" size={15} /> Rewards</Link>
                   <Link to="/services/value" onClick={() => setMenu(false)}><Icon name="gift" size={15} /> Gift Cards</Link>
                   <button type="button" onClick={() => { setMenu(false); toast('No new notifications. Offers will appear here.', 'info'); }}><Icon name="info" size={15} /> Notifications</button>
-                  <button type="button" onClick={() => { setMenu(false); toast('24x7 Customer Care: 1800 419 0000 (toll-free)', 'info'); }}><Icon name="phone" size={15} /> 24x7 Customer Care</button>
+                  <button type="button" onClick={() => { setMenu(false); toast('24x7 Customer Care: +91 9142552982 · abhishek842634@gmail.com', 'info'); }}><Icon name="phone" size={15} /> 24x7 Customer Care</button>
                 </div>
               )}
             </div>
@@ -571,8 +571,8 @@ export function Header() {
               <div className="dropdown more-dropdown">
                 <Link to={isAdmin ? '/admin' : '/register'} onClick={() => setMoreOpen(false)}><Icon name="store" size={15} /> {isAdmin ? 'Admin Dashboard' : 'Become a Seller'}</Link>
                 <button type="button" onClick={() => { setMoreOpen(false); toast('Notification settings saved for this device.', 'info'); }}><Icon name="info" size={15} /> Notification Settings</button>
-                <button type="button" onClick={() => { setMoreOpen(false); toast('24x7 Customer Care: 1800 419 0000 (toll-free)', 'info'); }}><Icon name="phone" size={15} /> 24x7 Customer Care</button>
-                <button type="button" onClick={() => { setMoreOpen(false); toast('Advertise on ShopKart — write to support@shopkart.in', 'info'); }}><Icon name="chart" size={15} /> Advertise</button>
+                <button type="button" onClick={() => { setMoreOpen(false); toast('24x7 Customer Care: +91 9142552982 · abhishek842634@gmail.com', 'info'); }}><Icon name="phone" size={15} /> 24x7 Customer Care</button>
+                <button type="button" onClick={() => { setMoreOpen(false); toast('Advertise on ShopKart — write to abhishek842634@gmail.com', 'info'); }}><Icon name="chart" size={15} /> Advertise</button>
                 <Link to="/services/loans" onClick={() => setMoreOpen(false)}><Icon name="wallet" size={15} /> Loans &amp; Pay Later</Link>
                 <Link to="/services/value" onClick={() => setMoreOpen(false)}><Icon name="percent" size={15} /> Value Deals</Link>
                 <Link to="/orders" onClick={() => setMoreOpen(false)}><Icon name="truck" size={15} /> Track Order</Link>
@@ -671,8 +671,8 @@ export function Footer() {
       <div className="footer-grid">
         <nav className="footer-col" aria-label="About ShopKart">
           <h4>About</h4>
-          <Link to="/products">Contact Us</Link>
-          <Link to="/account">About Us</Link>
+          <Link to="/contact">Contact Us</Link>
+          <Link to="/about">About Us</Link>
           <Link to="/account/orders">Your Orders</Link>
           <Link to="/orders">Track Order</Link>
           <Link to="/register">Become a Seller</Link>
@@ -688,7 +688,7 @@ export function Footer() {
         <div className="footer-col">
           <h4>Help</h4>
           <span>Payments</span><span>Shipping</span><span>Cancellation &amp; Returns</span>
-          <span>FAQ</span><span>Report Infringement</span>
+          <Link to="/contact">FAQ</Link><Link to="/contact">Contact Support</Link><span>Report Infringement</span>
           <span>UPI, Cards, Netbanking, COD</span>
         </div>
         <div className="footer-col">
@@ -698,13 +698,14 @@ export function Footer() {
         </div>
         <div className="footer-col footer-contact">
           <h4>Mail Us</h4>
-          <p>ShopKart Internet Pvt. Ltd.<br />Outer Ring Road, Bengaluru,<br />Karnataka 560103, India</p>
-          <p className="footer-contact-line"><Icon name="mail" size={12} /> support@shopkart.in</p>
+          <p>ShopKart<br />Bengaluru, India</p>
+          <p className="footer-contact-line"><Icon name="mail" size={12} /> <a href="mailto:abhishek842634@gmail.com">abhishek842634@gmail.com</a></p>
+          <p className="footer-contact-line"><Icon name="phone" size={12} /> <a href="tel:+919142552982">+91 9142552982</a></p>
           <Newsletter />
         </div>
         <div className="footer-col footer-contact">
           <h4>Registered Office Address</h4>
-          <p>ShopKart Internet Pvt. Ltd.<br />Outer Ring Road, Bengaluru,<br />Karnataka 560103, India<br />CIN: U52100KA2026PTC000001<br />Telephone: 1800 419 0000</p>
+          <p>ShopKart<br />Bengaluru, India<br />Email: <a href="mailto:abhishek842634@gmail.com">abhishek842634@gmail.com</a><br />Phone: <a href="tel:+919142552982">+91 9142552982</a></p>
           <span className="footer-social" aria-label="ShopKart on social media">
             {SOCIALS.map((x) => (
               <a key={x.name} href="#" aria-label={`ShopKart on ${x.name}`} title={x.name}
@@ -719,12 +720,12 @@ export function Footer() {
         <span><Icon name="store" size={13} /> Become a Seller</span>
         <span><Icon name="star" size={13} /> Advertise</span>
         <span><Icon name="gift" size={13} /> Gift Cards</span>
-        <span><Icon name="phone" size={13} /> Help Centre</span>
+        <Link to="/contact" style={{ color: 'inherit', display: 'inline-flex', alignItems: 'center', gap: 5 }}><Icon name="phone" size={13} /> Help Centre</Link>
         <span className="pay-badges" aria-label="Accepted payments"><b>UPI</b><b>VISA</b><b>Mastercard</b><b>RuPay</b><b>COD</b></span>
         <span className="footer-copy">© 2026 ShopKart · Shop smart, live better</span>
         <span className="footer-status" title="Backend connection status">
           <i className={online === null ? 'dot checking' : online ? 'dot on' : 'dot off'} />
-          {online === null ? 'Connecting…' : online ? 'Server connected' : 'Server unreachable'}
+          {online === null ? 'Connecting…' : online ? 'Server connected' : 'Shopping catalog'}
         </span>
       </div>
     </footer>

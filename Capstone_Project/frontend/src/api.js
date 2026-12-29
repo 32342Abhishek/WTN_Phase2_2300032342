@@ -22,6 +22,11 @@ api.interceptors.request.use((config) => {
 // endpoint: gateway up but product-service still starting still counts as
 // connected, and the caller keeps re-checking for product data.
 export async function probeBackend() {
+  // On the public GitHub Pages site there is no local backend to probe:
+  // skip the localhost calls entirely and render the bundled catalog.
+  const apiIsLocal = /localhost|127\.0\.0\.1/.test(api.defaults.baseURL || '');
+  const pageIsLocal = /^(localhost|127\.0\.0\.1)$/.test(window.location.hostname);
+  if (apiIsLocal && !pageIsLocal) return { online: false, products: null };
   try {
     const { data } = await api.get('/api/products', { timeout: 6000 });
     return { online: true, products: data };

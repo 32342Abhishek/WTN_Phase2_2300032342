@@ -1155,6 +1155,7 @@ const FAQ_ITEMS = [
   ['What payment methods can I use?', 'UPI, Credit / Debit Card (both verified with a payment OTP), Razorpay when enabled, and Cash on Delivery.'],
   ['How do returns work?', 'Most items can be returned within 7 days of delivery from My Orders. Refunds go back to your original payment method in 3–5 days.'],
   ['How do I change my delivery address?', 'Go to Saved Addresses in your account, or pick a saved address at checkout. The default address is used first.'],
+  ['How do I contact ShopKart support?', 'Email us at abhishek842634@gmail.com or call us on +91 9142552982. We usually reply within one business day.'],
 ];
 
 function FaqModal({ open, onClose }) {
@@ -1170,6 +1171,9 @@ function FaqModal({ open, onClose }) {
         {FAQ_ITEMS.map(([q, a]) => (
           <details key={q} className="vlb-faq"><summary>{q}</summary><p>{a}</p></details>
         ))}
+        <p className="muted small" style={{ marginTop: 12 }}>
+          Still need help? Email <a href="mailto:abhishek842634@gmail.com">abhishek842634@gmail.com</a> or call <a href="tel:+919142552982">+91 9142552982</a>.
+        </p>
         <h3 className="vlb-modal-sub">Terms of Use &amp; Privacy</h3>
         <p className="muted small">
           By using ShopKart you agree to our Terms of Use and Privacy Policy. Prices include all taxes.
@@ -1618,7 +1622,7 @@ function DashSettings({ user, myOrders, wishlist, addresses }) {
             <Link to="/login" state={{ from: '/account/settings' }}><Icon name="lock" size={16} /> Sign-in &amp; OTP verification<Icon name="chevronRight" size={15} /></Link>
             <Link to="/register"><Icon name="user" size={16} /> Create another account<Icon name="chevronRight" size={15} /></Link>
           </div>
-          <p className="muted small">To update your name, email or phone, sign in again with OTP verification, or contact ShopKart support from the footer.</p>
+          <p className="muted small">To update your name, email or phone, sign in again with OTP verification, or contact ShopKart support at abhishek842634@gmail.com or +91 9142552982.</p>
         </section>
       </div>
     </>
