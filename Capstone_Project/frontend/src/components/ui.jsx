@@ -55,6 +55,17 @@ const PATHS = {
   list: <><line x1="8" y1="6" x2="21" y2="6" /><line x1="8" y1="12" x2="21" y2="12" /><line x1="8" y1="18" x2="21" y2="18" /><line x1="3" y1="6" x2="3.01" y2="6" /><line x1="3" y1="12" x2="3.01" y2="12" /><line x1="3" y1="18" x2="3.01" y2="18" /></>,
   info: <><circle cx="12" cy="12" r="10" /><line x1="12" y1="16" x2="12" y2="12" /><line x1="12" y1="8" x2="12.01" y2="8" /></>,
   store: <><path d="M3 9l1.5-5h15L21 9" /><path d="M3 9a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0" /><path d="M5 12v9h14v-9" /><path d="M9.5 21v-5h5v5" /></>,
+  mic: <><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z" /><path d="M19 10v2a7 7 0 0 1-14 0v-2" /><line x1="12" y1="19" x2="12" y2="23" /><line x1="8" y1="23" x2="16" y2="23" /></>,
+  scan: <><path d="M3 7V5a2 2 0 0 1 2-2h2" /><path d="M17 3h2a2 2 0 0 1 2 2v2" /><path d="M21 17v2a2 2 0 0 1-2 2h-2" /><path d="M7 21H5a2 2 0 0 1-2-2v-2" /><line x1="7" y1="12" x2="17" y2="12" /></>,
+  plane: <path d="M17.8 19.2L16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z" />,
+  wallet: <><path d="M21 12V7H5a2 2 0 0 1 0-4h14v4" /><path d="M3 5v14a2 2 0 0 0 2 2h16v-5" /><path d="M18 12a2 2 0 0 0 0 4h4v-4z" /></>,
+  shirt: <path d="M20.38 3.46L16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23z" />,
+  smartphone: <><rect x="5" y="2" width="14" height="20" rx="2" /><line x1="12" y1="18" x2="12.01" y2="18" /></>,
+  sparkles: <><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z" /><path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15z" /></>,
+  activity: <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" />,
+  book: <><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" /><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" /></>,
+  gift: <><polyline points="20 12 20 22 4 22 4 12" /><rect x="2" y="7" width="20" height="5" /><line x1="12" y1="22" x2="12" y2="7" /><path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z" /><path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z" /></>,
+  receipt: <><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1-2-1z" /><line x1="8" y1="7" x2="16" y2="7" /><line x1="8" y1="11" x2="16" y2="11" /><line x1="8" y1="15" x2="13" y2="15" /></>,
 };
 
 export function Icon({ name, size = 18, filled = false, className = '', strokeWidth = 2 }) {
@@ -279,7 +290,7 @@ export function EmptyState({ icon = 'box', title, children }) {
 }
 
 export function Header() {
-  const { cartCount, wishlist, user, logout, online, products, categoriesList, location, setLocation, myOrders } = useStore();
+  const { cartCount, wishlist, user, logout, online, products, categoriesList, location, setLocation, myOrders, toast } = useStore();
   const [q, setQ] = useState('');
   const [showSug, setShowSug] = useState(false);
   const [menu, setMenu] = useState(false);
@@ -288,6 +299,9 @@ export function Header() {
   const [pin, setPin] = useState('');
   const [city, setCity] = useState('');
   const [scrolled, setScrolled] = useState(false);
+  const [scanOpen, setScanOpen] = useState(false);
+  const [listening, setListening] = useState(false);
+  const scanVideoRef = useRef(null);
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 8);
     onScroll();
@@ -336,7 +350,7 @@ export function Header() {
 
   // Close every popover whenever the route changes.
   useEffect(() => {
-    setShowSug(false); setMenu(false); setLocOpen(false); setCatOpen(false);
+    setShowSug(false); setMenu(false); setLocOpen(false); setCatOpen(false); setScanOpen(false);
   }, [pathname, locSearch]);
 
   const search = (e) => {
@@ -344,14 +358,90 @@ export function Header() {
     navigate(`/products${q.trim() ? `?q=${encodeURIComponent(q.trim())}` : ''}`);
   };
   const saveLocation = () => {
-    if (/^\d{6}$/.test(pin)) { setLocation({ city: city.trim(), pincode: pin }); setLocOpen(false); }
+    if (/^\d{6}$/.test(pin)) { setLocation({ city: city.trim(), pincode: pin }); setLocOpen(false); toast(`Delivering to ${city.trim() ? `${city.trim()} ` : ''}${pin}`); }
   };
+  const toggleLocation = () => {
+    if (!locOpen) { setPin(location?.pincode || ''); setCity(location?.city || ''); }
+    setLocOpen((v) => !v);
+  };
+
+  // Voice search: real Web Speech API where the browser supports it.
+  const startVoiceSearch = () => {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) { toast('Voice search not supported in this browser', 'info'); return; }
+    try {
+      const rec = new SR();
+      rec.lang = 'en-IN';
+      rec.interimResults = false;
+      rec.maxAlternatives = 1;
+      setListening(true);
+      rec.onresult = (e) => {
+        const text = e.results?.[0]?.[0]?.transcript?.trim();
+        setListening(false);
+        if (text) { setQ(text); setShowSug(false); navigate(`/products?q=${encodeURIComponent(text)}`); }
+      };
+      rec.onerror = () => { setListening(false); toast('Voice search could not hear you. Please try again.', 'error'); };
+      rec.onend = () => setListening(false);
+      rec.start();
+    } catch {
+      setListening(false);
+      toast('Voice search not supported in this browser', 'info');
+    }
+  };
+
+  // Scan search: live camera preview via getUserMedia where available.
+  useEffect(() => {
+    if (!scanOpen) return undefined;
+    let stream = null;
+    let cancelled = false;
+    if (!navigator.mediaDevices?.getUserMedia) {
+      toast('Camera scan is not supported in this browser', 'info');
+      setScanOpen(false);
+      return undefined;
+    }
+    navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false })
+      .then((s) => {
+        if (cancelled) { s.getTracks().forEach((t) => t.stop()); return; }
+        stream = s;
+        if (scanVideoRef.current) {
+          scanVideoRef.current.srcObject = s;
+          scanVideoRef.current.play?.().catch(() => {});
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          toast('Camera permission was not granted. Allow camera access to scan.', 'error');
+          setScanOpen(false);
+        }
+      });
+    return () => { cancelled = true; stream?.getTracks().forEach((t) => t.stop()); };
+  }, [scanOpen, toast]);
 
   const onProducts = pathname === '/products';
   const navLink = (active) => `main-nav-link${active ? ' active' : ''}`;
 
   return (
     <header className={`header ${scrolled ? 'header-scrolled' : ''}`}>
+      <nav className="svc-tabs" aria-label="ShopKart services">
+        <div className="svc-tabs-inner">
+          <Link to="/" className={`svc-tab svc-tab-home${pathname.startsWith('/services') ? '' : ' on'}`}
+            aria-current={pathname.startsWith('/services') ? undefined : 'page'}>
+            <LogoMark size={24} /><span>ShopKart</span>
+          </Link>
+          <Link to="/services/loans" className={`svc-tab${pathname === '/services/loans' ? ' on' : ''}`}>
+            <span className="svc-tab-icon"><Icon name="wallet" size={17} /></span>
+            <span>Loans<small>EMI &amp; Pay Later</small></span>
+          </Link>
+          <Link to="/services/travel" className={`svc-tab${pathname === '/services/travel' ? ' on' : ''}`}>
+            <span className="svc-tab-icon"><Icon name="plane" size={17} /></span>
+            <span>Travel<small>Trips &amp; stays</small></span>
+          </Link>
+          <Link to="/services/value" className={`svc-tab${pathname === '/services/value' ? ' on' : ''}`}>
+            <span className="svc-tab-icon"><Icon name="percent" size={17} /></span>
+            <span>Value Deals<small>Coupons &amp; offers</small></span>
+          </Link>
+        </div>
+      </nav>
       <div className="header-inner" ref={boxRef}>
         <Link to="/" className="logo" aria-label="ShopKart home">
           <Logo />
@@ -360,7 +450,15 @@ export function Header() {
         <form className="search" onSubmit={search} role="search">
           <input value={q} onChange={(e) => { setQ(e.target.value); setShowSug(true); }} onFocus={() => setShowSug(true)}
             placeholder="Search for Products, Brands and More" aria-label="Search products" />
-          <button type="submit" aria-label="Search"><Icon name="search" size={18} /><span className="hide-md">Search</span></button>
+          <button type="button" className={`search-icon-btn${listening ? ' listening' : ''}`}
+            onClick={startVoiceSearch} aria-label="Search by voice" title="Search by voice">
+            <Icon name="mic" size={18} />
+          </button>
+          <button type="button" className="search-icon-btn" onClick={() => setScanOpen(true)}
+            aria-label="Scan a product barcode" title="Scan barcode">
+            <Icon name="scan" size={18} />
+          </button>
+          <button type="submit" className="search-submit" aria-label="Search"><Icon name="search" size={18} /><span className="hide-md">Search</span></button>
           {showSug && suggestions.length > 0 && (
             <div className="suggestions">
               {q.trim().length < 2 && <div className="sug-head">Trending on ShopKart</div>}
@@ -421,6 +519,37 @@ export function Header() {
         </nav>
       </div>
 
+      <div className="loc-bar">
+        <div className="loc-bar-inner">
+          <span className="loc-wrap" ref={locRef}>
+            <button type="button" className="loc-btn" onClick={toggleLocation} aria-expanded={locOpen} aria-haspopup="true">
+              <Icon name="location" size={16} />
+              <span><b>HOME</b> · {hasLocation
+                ? <>{location.city ? `${location.city} ` : ''}{location.pincode}</>
+                : 'Enter pincode'}</span>
+              <Icon name="chevronDown" size={13} />
+            </button>
+            {locOpen && (
+              <div className="dropdown loc-pop">
+                <b>Choose delivery location</b>
+                <p className="muted small">Enter a pincode to see delivery dates for your area.</p>
+                <label className="field">City (optional)
+                  <input value={city} onChange={(e) => setCity(e.target.value)} placeholder="Your city" /></label>
+                <label className="field">Pincode (6 digits)
+                  <input value={pin} maxLength={6} inputMode="numeric" placeholder="Enter pincode"
+                    onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))} /></label>
+                <button type="button" className="btn btn-primary full" onClick={saveLocation} disabled={!/^\d{6}$/.test(pin)}>Deliver here</button>
+              </div>
+            )}
+          </span>
+          <span className="loc-note hide-sm">
+            <Icon name="truck" size={14} /> Free delivery above {formatINR(499)}
+            <span className="loc-dot" aria-hidden="true" />
+            <Icon name="refresh" size={14} /> Easy 7-day returns
+          </span>
+        </div>
+      </div>
+
       <nav className="main-nav" aria-label="Main">
         <div className="main-nav-inner">
           <Link to="/" className={navLink(pathname === '/')}>Home</Link>
@@ -462,31 +591,28 @@ export function Header() {
             <Link className="main-nav-link main-nav-seller" to={isAdmin ? '/admin' : '/register'}>
               <Icon name="store" size={15} /> {isAdmin ? 'Admin' : 'Become a Seller'}
             </Link>
-            <span className="deliver-to main-nav-deliver" ref={locRef}>
-              <button type="button" className="deliver-btn" onClick={() => setLocOpen((v) => !v)} aria-expanded={locOpen} aria-haspopup="true">
-                <Icon name="location" size={14} />
-                <span>{hasLocation
-                  ? <>Deliver to <b>{location.city ? `${location.city} ` : ''}{location.pincode}</b></>
-                  : <>Deliver to <b>India</b> · Enter pincode</>}
-                </span>
-                <Icon name="chevronDown" size={12} />
-              </button>
-              {locOpen && (
-                <div className="dropdown loc-pop">
-                  <b>Choose delivery location</b>
-                  <p className="muted small">Enter a pincode to see delivery dates for your area.</p>
-                  <label className="field">City (optional)
-                    <input value={city} onChange={(e) => setCity(e.target.value)} placeholder="Your city" /></label>
-                  <label className="field">Pincode (6 digits)
-                    <input value={pin} maxLength={6} inputMode="numeric" placeholder="Enter pincode"
-                      onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))} /></label>
-                  <button type="button" className="btn btn-primary full" onClick={saveLocation} disabled={!/^\d{6}$/.test(pin)}>Deliver here</button>
-                </div>
-              )}
-            </span>
           </div>
         </div>
       </nav>
+      {scanOpen && (
+        <div className="scan-backdrop" role="dialog" aria-modal="true" aria-label="Scan a product barcode"
+          onClick={() => setScanOpen(false)}>
+          <div className="scan-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="scan-head">
+              <b><Icon name="scan" size={18} /> Scan barcode</b>
+              <button type="button" className="scan-close" aria-label="Close scanner" onClick={() => setScanOpen(false)}>
+                <Icon name="x" size={18} />
+              </button>
+            </div>
+            <div className="scan-view">
+              <video ref={scanVideoRef} playsInline muted aria-label="Camera preview" />
+              <span className="scan-frame" aria-hidden="true"><i /></span>
+            </div>
+            <p className="muted small">Point your camera at a product barcode. You can also type the product name in search.</p>
+            <button type="button" className="btn btn-primary full" onClick={() => setScanOpen(false)}>Done</button>
+          </div>
+        </div>
+      )}
     </header>
   );
 }
@@ -656,14 +782,14 @@ export function BackToTop() {
 }
 
 export function BottomNav() {
-  const { cartCount, wishlist } = useStore();
+  const { cartCount } = useStore();
   const { pathname } = useLocation();
   const items = [
     { to: '/', label: 'Home', icon: 'home', active: pathname === '/' },
-    { to: '/products', label: 'Shop', icon: 'grid', active: pathname.startsWith('/products') || pathname.startsWith('/product/') },
-    { to: '/wishlist', label: 'Wishlist', icon: 'heart', active: pathname === '/wishlist' || pathname.startsWith('/account/wishlist'), badge: wishlist.length },
+    { to: '/play', label: 'Play', icon: 'play', active: pathname.startsWith('/play') },
+    { to: '/categories', label: 'Categories', icon: 'grid', active: pathname.startsWith('/categories') || pathname.startsWith('/products') || pathname.startsWith('/product/') },
+    { to: '/account', label: 'Account', icon: 'user', active: ['/account', '/profile', '/orders', '/login', '/register', '/wishlist'].some((p) => pathname.startsWith(p)) },
     { to: '/cart', label: 'Cart', icon: 'cart', active: pathname === '/cart' || pathname === '/checkout', badge: cartCount },
-    { to: '/account', label: 'Account', icon: 'user', active: ['/account', '/profile', '/orders', '/login', '/register'].some((p) => pathname.startsWith(p)) && !pathname.startsWith('/account/wishlist') },
   ];
   return (
     <nav className="bottom-nav" aria-label="Primary">

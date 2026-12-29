@@ -3,6 +3,9 @@ import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-route
 import { StoreProvider } from './context/StoreContext.jsx';
 import { BackToTop, BottomNav, Footer, Header, Toasts } from './components/ui.jsx';
 import Home from './pages/Home.jsx';
+import Play from './pages/Play.jsx';
+import Categories from './pages/Categories.jsx';
+import Services from './pages/Services.jsx';
 import { Listing, ProductDetail } from './pages/Shop.jsx';
 import { Cart, Checkout, Dashboard, Login, OrderDetail, OrderSuccess, Orders, Register, Wishlist } from './pages/Account.jsx';
 import Admin from './pages/Admin.jsx';
@@ -35,6 +38,9 @@ function Shell() {
       <div key={location.pathname} className="page-transition">
         <Routes location={location}>
           <Route path="/" element={<Home />} />
+          <Route path="/play" element={<Play />} />
+          <Route path="/categories" element={<Categories />} />
+          <Route path="/services/:kind" element={<Services />} />
           <Route path="/products" element={<Listing />} />
           <Route path="/product/:id" element={<ProductDetail />} />
           <Route path="/cart" element={<Cart />} />

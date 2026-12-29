@@ -1,33 +1,42 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { normalizePhone, STAGES, stageLabel, useStore } from '../context/StoreContext.jsx';
-import { EmptyState, Icon, Logo, ProductCard, ProductImg } from '../components/ui.jsx';
+import { EmptyState, Icon, Logo, ProductCard, ProductImg, RatingPill } from '../components/ui.jsx';
+import api from '../api.js';
 import OtpScreen from '../components/Otp.jsx';
 import PaymentOtp from '../components/PaymentOtp.jsx';
 import { coupons, deliveryDate, emiPerMonth, formatINR, heroImages } from '../data/catalog.js';
 
-export function priceSummary(cartDetailed, couponCode) {
-  const mrpTotal = cartDetailed.reduce((s, i) => s + i.product.mrp * i.qty, 0);
-  const subtotal = cartDetailed.reduce((s, i) => s + i.product.price * i.qty, 0);
+export const PROTECTION_PER_ITEM = 99;
+
+export function priceSummary(cartDetailed, couponCode, protection = 0) {
+  const mrpTotal = cartDetailed.reduce((sum, i) => sum + i.product.mrp * i.qty, 0);
+  const subtotal = cartDetailed.reduce((sum, i) => sum + i.product.price * i.qty, 0);
   const coupon = couponCode ? coupons[couponCode] : null;
   const couponValid = coupon && subtotal >= coupon.min;
   const couponDiscount = couponValid ? coupon.apply(subtotal) : 0;
   let delivery = subtotal === 0 || subtotal >= 499 ? 0 : 49;
   if (couponValid && coupon.freeShip) delivery = 0;
-  const total = subtotal - couponDiscount + delivery;
-  return { mrpTotal, subtotal, discount: mrpTotal - subtotal, delivery, couponDiscount, couponValid, total, savings: mrpTotal - total };
+  const total = subtotal - couponDiscount + delivery + protection;
+  return { mrpTotal, subtotal, discount: mrpTotal - subtotal, delivery, couponDiscount, couponValid, protection, total, savings: mrpTotal - total };
 }
 
-function SummaryBox({ s, couponCode }) {
+function SummaryBox({ s, couponCode, bankOffer = false }) {
   return (
-    <div className="summary">
+    <div className="summary vlb-summary">
       <h3>Price Details</h3>
       <div><span>Price (MRP total)</span><b>{formatINR(s.mrpTotal)}</b></div>
       <div><span>Discount</span><b className="green">− {formatINR(s.discount)}</b></div>
       {couponCode && <div><span>Coupon ({couponCode})</span><b className="green">{s.couponValid ? `− ${formatINR(s.couponDiscount)}` : 'not applied'}</b></div>}
       <div><span>Delivery charges</span><b className={s.delivery === 0 ? 'green' : ''}>{s.delivery === 0 ? 'FREE' : formatINR(s.delivery)}</b></div>
+      {s.protection > 0 && <div><span>ShopKart Protection Plan</span><b>{formatINR(s.protection)}</b></div>}
+      {bankOffer && (
+        <div className="vlb-bank-offer"><span><Icon name="bank" size={15} /> Bank offer</span>
+          <b className="green">Up to ₹750 off</b>
+          <small>Instant discount on select partner bank cards, applied at payment. T&amp;C apply.</small></div>
+      )}
       <div className="summary-total"><span>Total Amount</span><b>{formatINR(s.total)}</b></div>
-      <p className="green">You will save {formatINR(s.savings)} on this order</p>
+      <p className="green vlb-you-save">You will save {formatINR(s.savings)} on this order</p>
       <div><span>Estimated delivery</span><b>{deliveryDate(3)}</b></div>
       {s.total >= 3000 && <div><span>No-Cost EMI</span><b>{formatINR(emiPerMonth(s.total))}/month × 12</b></div>}
       {s.subtotal > 0 && s.subtotal < 499 && <p className="muted">Add {formatINR(499 - s.subtotal)} more for FREE delivery</p>}
@@ -104,11 +113,18 @@ function LiveUpdates({ active, updatedAt }) {
 }
 
 function CartContent({ embedded = false }) {
-  const { cartDetailed, setQty, removeFromCart, toggleWishlist, toast } = useStore();
+  const { cartDetailed, setQty, removeFromCart, toggleWishlist, inWishlist, toast, location, user } = useStore();
   const [couponInput, setCouponInput] = useState('');
   const [couponCode, setCouponCode] = useState(() => localStorage.getItem('sk_coupon') || '');
-  const s = priceSummary(cartDetailed, couponCode);
+  const [tab, setTab] = useState('shopkart'); // shopkart | essentials | express
+  const [protection, setProtection] = useState(() => localStorage.getItem('sk_protection') === '1');
   const navigate = useNavigate();
+  const itemCount = cartDetailed.reduce((n, i) => n + i.qty, 0);
+  const protectionAmt = protection ? PROTECTION_PER_ITEM * itemCount : 0;
+  const s = priceSummary(cartDetailed, couponCode, protectionAmt);
+  const savedAddress = readAddresses()[0];
+
+  useEffect(() => { localStorage.setItem('sk_protection', protection ? '1' : '0'); }, [protection]);
 
   const applyCoupon = () => {
     const code = couponInput.trim().toUpperCase();
@@ -117,48 +133,134 @@ function CartContent({ embedded = false }) {
     setCouponCode(code); localStorage.setItem('sk_coupon', code); toast(`Coupon ${code} applied`);
   };
 
+  const moveToWishlist = (id) => {
+    if (!inWishlist(id)) toggleWishlist(id);
+    removeFromCart(id);
+    toast('Moved to your wishlist', 'info');
+  };
+
   const Heading = embedded ? 'h2' : 'h1';
-  if (!cartDetailed.length) return (
-    <EmptyState icon="cart" title="Your cart is empty">
-      <p>Add items to it now.</p>
-      <Link className="btn btn-primary" to="/products">Shop Now</Link>
-    </EmptyState>
-  );
+  const tabs = [
+    ['shopkart', `ShopKart (${itemCount})`],
+    ['essentials', 'Daily Essentials'],
+    ['express', 'Express'],
+  ];
 
   return (
-    <>
-      <Heading>My Cart ({cartDetailed.reduce((n, i) => n + i.qty, 0)} items)</Heading>
-      <div className="two-col">
-        <section className="panel">
-          {cartDetailed.map(({ product: p, qty }) => (
-            <article key={p.id} className="cart-item">
-              <Link to={`/product/${p.id}`}><ProductImg p={p} /></Link>
-              <div className="cart-item-info">
-                <Link to={`/product/${p.id}`}><b>{p.name}</b></Link>
-                <span className="muted">{p.brand} · {p.category} · Sold by {p.seller || 'ShopKart Retail'}</span>
-                <span className="green small">Delivery by {deliveryDate(3)}{p.price >= 499 ? ' · FREE' : ''}</span>
-                <div><b>{formatINR(p.price * qty)}</b> <s className="muted">{formatINR(p.mrp * qty)}</s> <span className="green">{Math.round((1 - p.price / p.mrp) * 100)}% off</span></div>
-                <div className="cart-actions">
-                  <div className="stepper"><button type="button" aria-label="Decrease quantity" onClick={() => setQty(p.id, qty - 1)}><Icon name="minus" size={15} /></button><b>{qty}</b><button type="button" aria-label="Increase quantity" onClick={() => setQty(p.id, Math.min(10, qty + 1))}><Icon name="plus" size={15} /></button></div>
-                  <button type="button" className="link" onClick={() => { toggleWishlist(p.id); removeFromCart(p.id); }}>Save for later</button>
-                  <button type="button" className="link danger" onClick={() => removeFromCart(p.id)}>Remove</button>
-                </div>
-              </div>
-            </article>
-          ))}
-          <div className="coupon-row">
-            <input value={couponInput} onChange={(e) => setCouponInput(e.target.value)} placeholder="Coupon code (try FIRST10)" />
-            <button className="btn btn-small" onClick={applyCoupon}>Apply</button>
-            {couponCode && <span className="chip"><Icon name="check" size={13} /> {couponCode} <button type="button" aria-label="Remove coupon" onClick={() => { setCouponCode(''); localStorage.removeItem('sk_coupon'); }}><Icon name="x" size={13} /></button></span>}
-          </div>
-          <p className="muted small">Coupons: FIRST10 (10% up to ₹500, min ₹999) · FESTIVE20 (20% up to ₹2,000, min ₹2,999) · FREESHIP</p>
-        </section>
-        <aside>
-          <SummaryBox s={s} couponCode={couponCode} />
-          <button className="btn btn-buy big full" onClick={() => navigate('/checkout')}>Place Order →</button>
-        </aside>
+    <div className="vlb-cart">
+      <Heading>My Cart</Heading>
+      <div className="vlb-cart-tabs" role="tablist" aria-label="Cart sections">
+        {tabs.map(([key, label]) => (
+          <button key={key} type="button" role="tab" aria-selected={tab === key}
+            className={tab === key ? 'on' : ''} onClick={() => setTab(key)}>{label}</button>
+        ))}
       </div>
-    </>
+
+      {tab !== 'shopkart' ? (
+        <EmptyState icon={tab === 'express' ? 'bolt' : 'store'}
+          title={tab === 'express' ? 'Your Express cart is empty' : 'No Daily Essentials yet'}>
+          <p>{tab === 'express'
+            ? 'Express-eligible items for same-day delivery will appear here. Everything in your ShopKart cart is delivered by ' + deliveryDate(3) + '.'
+            : 'Groceries and daily essentials you add will appear here. Your regular items are safe in the ShopKart tab.'}</p>
+          <div className="row-center">
+            <button type="button" className="btn btn-primary" onClick={() => setTab('shopkart')}>View ShopKart Cart ({itemCount})</button>
+            <Link className="btn" to="/products">Browse Products</Link>
+          </div>
+        </EmptyState>
+      ) : !cartDetailed.length ? (
+        <EmptyState icon="cart" title="Your cart is empty">
+          <p>Add items to it now and they will show up here with delivery dates and offers.</p>
+          <Link className="btn btn-primary" to="/products">Shop Now</Link>
+        </EmptyState>
+      ) : (
+        <>
+          <div className="vlb-deliver-bar">
+            <span className="vlb-deliver-text">
+              <Icon name="location" size={18} />
+              <span>
+                Deliver to: <b>{savedAddress
+                  ? `${savedAddress.name}, ${savedAddress.city} — ${savedAddress.pincode}`
+                  : location?.pincode
+                    ? `${location.city || 'India'} — ${location.pincode}`
+                    : user?.name || 'your address'}</b>
+                <small>{savedAddress?.line || `Estimated delivery by ${deliveryDate(3)}`}</small>
+              </span>
+            </span>
+            <Link className="btn btn-small" to="/account/addresses">Change</Link>
+          </div>
+
+          <div className="two-col vlb-cart-cols">
+            <section className="vlb-cart-items">
+              {cartDetailed.map(({ product: p, qty }) => (
+                <article key={p.id} className="vlb-cart-card">
+                  <div className="vlb-cart-main">
+                    <Link to={`/product/${p.id}`} className="vlb-cart-thumb"><ProductImg p={p} /></Link>
+                    <div className="vlb-cart-info">
+                      <Link to={`/product/${p.id}`}><b>{p.name}</b></Link>
+                      <span className="muted small">{p.brand} · {p.category} · Sold by {p.seller || 'ShopKart Retail'}</span>
+                      <span className="vlb-cart-rating"><RatingPill rating={p.rating} />
+                        <small className="muted">{Number(p.ratingCount || 0).toLocaleString('en-IN')} ratings</small></span>
+                      <div className="vlb-cart-price">
+                        <b>{formatINR(p.price * qty)}</b>
+                        <s className="muted">{formatINR(p.mrp * qty)}</s>
+                        <span className="green">{Math.round((1 - p.price / p.mrp) * 100)}% off</span>
+                      </div>
+                      <span className="small">Delivery by <b>{deliveryDate(3)}</b>
+                        {p.price >= 499 ? <span className="green"> · FREE</span> : <span className="muted"> · ₹49 delivery</span>}</span>
+                      <div className="stepper vlb-stepper">
+                        <button type="button" aria-label="Decrease quantity" onClick={() => setQty(p.id, qty - 1)}><Icon name="minus" size={15} /></button>
+                        <b>{qty}</b>
+                        <button type="button" aria-label="Increase quantity" onClick={() => setQty(p.id, Math.min(10, qty + 1))}><Icon name="plus" size={15} /></button>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="vlb-cart-actions">
+                    <button type="button" onClick={() => removeFromCart(p.id)}><Icon name="trash" size={15} /> Remove</button>
+                    <button type="button" onClick={() => moveToWishlist(p.id)}><Icon name="heart" size={15} /> Move to Wishlist</button>
+                    <button type="button" className="vlb-buy-now" onClick={() => navigate('/checkout')}><Icon name="bolt" size={15} /> Buy Now</button>
+                  </div>
+                </article>
+              ))}
+
+              <label className={`vlb-protection${protection ? ' on' : ''}`}>
+                <input type="checkbox" checked={protection} onChange={(e) => setProtection(e.target.checked)} />
+                <span className="vlb-protection-icon"><Icon name="shield" size={22} /></span>
+                <span className="vlb-protection-text">
+                  <b>ShopKart Protection Plan</b>
+                  <small>1-year accidental damage &amp; extended warranty cover for every item in this order.</small>
+                </span>
+                <b>{formatINR(PROTECTION_PER_ITEM)}/item</b>
+              </label>
+
+              <section className="panel vlb-coupon-panel">
+                <div className="coupon-row">
+                  <input value={couponInput} onChange={(e) => setCouponInput(e.target.value)} placeholder="Coupon code (try FIRST10)" />
+                  <button type="button" className="btn btn-small" onClick={applyCoupon}>Apply</button>
+                  {couponCode && <span className="chip"><Icon name="check" size={13} /> {couponCode} <button type="button" aria-label="Remove coupon" onClick={() => { setCouponCode(''); localStorage.removeItem('sk_coupon'); localStorage.removeItem('sk_protection'); }}><Icon name="x" size={13} /></button></span>}
+                </div>
+                <p className="muted small">Coupons: FIRST10 (10% up to ₹500, min ₹999) · FESTIVE20 (20% up to ₹2,000, min ₹2,999) · FREESHIP</p>
+              </section>
+            </section>
+
+            <aside className="vlb-cart-aside">
+              <SummaryBox s={s} couponCode={couponCode} bankOffer />
+              <p className="muted small vlb-secure-note"><Icon name="shield" size={14} /> Safe and secure payments · Easy 7-day returns</p>
+            </aside>
+          </div>
+
+          <div className="vlb-sticky-buy">
+            <span className="vlb-sticky-total">
+              <s className="muted">{formatINR(s.mrpTotal + protectionAmt)}</s>
+              <b>{formatINR(s.total)}</b>
+              <small className="green">You save {formatINR(s.savings)}</small>
+            </span>
+            <button type="button" className="vlb-proceed" onClick={() => navigate('/checkout')}>
+              Proceed to buy <Icon name="chevronRight" size={17} />
+            </button>
+          </div>
+        </>
+      )}
+    </div>
   );
 }
 
@@ -210,7 +312,9 @@ export function Checkout() {
   // without paying again): { draft, amount, response, orderId, message }
   const [pendingVerify, setPendingVerify] = useState(null);
   const couponCode = localStorage.getItem('sk_coupon') || '';
-  const s = priceSummary(cartDetailed, couponCode);
+  const protection = localStorage.getItem('sk_protection') === '1'
+    ? PROTECTION_PER_ITEM * cartDetailed.reduce((n, i) => n + i.qty, 0) : 0;
+  const s = priceSummary(cartDetailed, couponCode, protection);
 
   // Razorpay is offered only when the server says it is configured.
   useEffect(() => {
@@ -257,7 +361,7 @@ export function Checkout() {
     upiId: pay === 'UPI' ? upi.trim() : undefined,
     cardNumber: pay === 'CARD' ? card.number.replace(/\s/g, '') : undefined,
     customerEmail: user?.email || undefined,
-    subtotal: s.subtotal, delivery: s.delivery,
+    subtotal: s.subtotal, delivery: s.delivery, protection: s.protection,
     couponDiscount: s.couponDiscount, couponCode: s.couponValid ? couponCode : '',
     total: s.total,
     ...extra,
@@ -270,7 +374,7 @@ export function Checkout() {
 
   const finishOrder = async (draft) => {
     const order = await placeOrder(draft);
-    localStorage.removeItem('sk_coupon');
+    localStorage.removeItem('sk_coupon'); localStorage.removeItem('sk_protection');
     toast('Order placed successfully');
     navigate(`/order-success/${order.id}`);
     return order;
@@ -402,7 +506,7 @@ export function Checkout() {
       });
       if (!verified.ok) throw new Error(verified.error || 'Payment verification failed.');
       updateOrderPayment(orderId, verified.payment);
-      localStorage.removeItem('sk_coupon');
+      localStorage.removeItem('sk_coupon'); localStorage.removeItem('sk_protection');
       setPendingVerify(null);
       setPlacing(false); setPlacingLabel('');
       toast('Payment successful. Order placed successfully');
@@ -685,6 +789,7 @@ export function OrderDetail() {
             <div><span>Subtotal</span><b>{formatINR(o.subtotal)}</b></div>
             {o.couponDiscount > 0 && <div><span>Coupon {o.couponCode}</span><b className="green">− {formatINR(o.couponDiscount)}</b></div>}
             <div><span>Delivery</span><b className={o.delivery === 0 ? 'green' : ''}>{o.delivery === 0 ? 'FREE' : formatINR(o.delivery)}</b></div>
+            {o.protection > 0 && <div><span>ShopKart Protection Plan</span><b>{formatINR(o.protection)}</b></div>}
             <div className="summary-total"><span>Total {o.payment?.includes('Cash') ? 'to pay' : 'paid'}</span><b>{formatINR(o.total)}</b></div>
             <p className="muted small">Payment: {o.payment}{o.transactionId ? ` · Txn ${o.transactionId}` : ''}</p>
             {o.paymentStatus && <p className="muted small">Payment status: <b>{String(o.paymentStatus).toUpperCase() === 'PAID' || String(o.paymentStatus).toUpperCase() === 'SUCCESS' ? 'Paid' : 'Pending'}</b></p>}
@@ -1003,98 +1108,385 @@ function paymentState(o) {
   return raw ? ['Payment pending', 'pending'] : ['Paid', 'paid'];
 }
 
+/* ---- Video-layout account overview helpers (Worker B) ---- */
+
+function VlbGroup({ title, children, wide = false }) {
+  return (
+    <section className={`vlb-group${wide ? ' vlb-group-wide' : ''}`}>
+      {title && <h2 className="vlb-group-title">{title}</h2>}
+      <div className="vlb-card">{children}</div>
+    </section>
+  );
+}
+
+// One tappable row: icon chip + label/sub + chevron (or custom right side).
+function VlbRow({ icon, label, sub, to, onClick, right, danger = false }) {
+  const inner = (
+    <>
+      <span className="vlb-row-icon"><Icon name={icon} size={19} /></span>
+      <span className="vlb-row-text"><b>{label}</b>{sub && <small>{sub}</small>}</span>
+      {right ?? <Icon name="chevronRight" size={17} className="vlb-row-chev" />}
+    </>
+  );
+  const cls = `vlb-row${danger ? ' vlb-row-danger' : ''}`;
+  if (to) return <Link className={cls} to={to}>{inner}</Link>;
+  return <button type="button" className={cls} onClick={onClick}>{inner}</button>;
+}
+
+function VlbToggle({ on, onChange, label }) {
+  return (
+    <button type="button" role="switch" aria-checked={on} aria-label={label}
+      className={`vlb-switch${on ? ' on' : ''}`}
+      onClick={(e) => { e.preventDefault(); e.stopPropagation(); onChange(!on); }}>
+      <i />
+    </button>
+  );
+}
+
+const FAQ_ITEMS = [
+  ['How do I track my order?', 'Open My Orders and tap Track / Details. You will see each stage — Order Placed, Confirmed, Shipped, Out for Delivery and Delivered — with live updates.'],
+  ['How do ShopKart Coins work?', 'You earn 1 coin for every ₹100 spent, plus 100 welcome coins. 1 coin = ₹1, redeemable on your next order at checkout.'],
+  ['What payment methods can I use?', 'UPI, Credit / Debit Card (both verified with a payment OTP), Razorpay when enabled, and Cash on Delivery.'],
+  ['How do returns work?', 'Most items can be returned within 7 days of delivery from My Orders. Refunds go back to your original payment method in 3–5 days.'],
+  ['How do I change my delivery address?', 'Go to Saved Addresses in your account, or pick a saved address at checkout. The default address is used first.'],
+];
+
+function FaqModal({ open, onClose }) {
+  if (!open) return null;
+  return (
+    <div className="vlb-modal-backdrop" role="dialog" aria-modal="true" aria-label="Help, FAQ and Terms"
+      onClick={onClose}>
+      <div className="vlb-modal" onClick={(e) => e.stopPropagation()}>
+        <div className="vlb-modal-head">
+          <h2><Icon name="info" size={20} /> Help &amp; FAQ</h2>
+          <button type="button" aria-label="Close help" onClick={onClose}><Icon name="x" size={19} /></button>
+        </div>
+        {FAQ_ITEMS.map(([q, a]) => (
+          <details key={q} className="vlb-faq"><summary>{q}</summary><p>{a}</p></details>
+        ))}
+        <h3 className="vlb-modal-sub">Terms of Use &amp; Privacy</h3>
+        <p className="muted small">
+          By using ShopKart you agree to our Terms of Use and Privacy Policy. Prices include all taxes.
+          Delivery estimates are shown at checkout. Your personal data is used only to process orders,
+          payments and delivery, and card details are never stored on ShopKart.
+        </p>
+        <button type="button" className="btn btn-primary full" onClick={onClose}>Got it</button>
+      </div>
+    </div>
+  );
+}
+
+const SOCIALS = [
+  ['Instagram', 'M7 2h10a5 5 0 0 1 5 5v10a5 5 0 0 1-5 5H7a5 5 0 0 1-5-5V7a5 5 0 0 1 5-5zM12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM17.5 6.5h.01'],
+  ['Facebook', 'M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z'],
+  ['YouTube', 'M22.54 6.42a2.78 2.78 0 0 0-1.94-2C18.88 4 12 4 12 4s-6.88 0-8.6.46a2.78 2.78 0 0 0-1.94 2A29 29 0 0 0 1 11.75a29 29 0 0 0 .46 5.33A2.78 2.78 0 0 0 3.4 19c1.72.46 8.6.46 8.6.46s6.88 0 8.6-.46a2.78 2.78 0 0 0 1.94-2 29 29 0 0 0 .46-5.25 29 29 0 0 0-.46-5.33zM9.75 15.02V8.48l5.75 3.27z'],
+  ['X', 'M4 4l16 16M20 4L4 20'],
+];
+
 function DashOverview({ user, myOrders, wishlist, cartCount }) {
+  const { recent, productById, products, toast, logout, online } = useStore();
+  const navigate = useNavigate();
+  const [helpOpen, setHelpOpen] = useState(false);
+  const [ratings, setRatings] = useState({}); // productId -> stars chosen
+  const [reviewed, setReviewed] = useState(() => {
+    try { return JSON.parse(localStorage.getItem('sk_my_reviews') || '[]'); } catch { return []; }
+  });
+  const [notif, setNotif] = useState(() => localStorage.getItem('sk_notif') !== '0');
+  const [plus, setPlus] = useState(() => localStorage.getItem('sk_plus') === '1');
+  const [language, setLanguage] = useState(() => localStorage.getItem('sk_language') || 'English');
+
   const active = myOrders.filter((o) => !['DELIVERED', 'CANCELLED'].includes(o.status));
   const spent = myOrders.filter((o) => o.status !== 'CANCELLED')
     .reduce((sum, o) => sum + (Number(o.total) || 0), 0);
   const saved = myOrders.filter((o) => o.status !== 'CANCELLED').reduce((sum, o) => sum
     + (o.items || []).reduce((n, i) => n + Math.max(0, (i.mrp || i.price || 0) - (i.price || 0)) * (i.qty || 1), 0)
     + (o.couponDiscount || 0), 0);
-  const recent = [...myOrders]
+  const coins = 100 + Math.floor(spent / 100);
+  const recentOrders = [...myOrders]
     .sort((a, b) => new Date(b.placedAt || 0) - new Date(a.placedAt || 0)).slice(0, 3);
-  const hour = new Date().getHours();
-  const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
   const firstName = (user.name || 'there').trim().split(/\s+/)[0];
-  const stats = [
-    ['box', myOrders.length, 'Total orders', '/account/orders'],
-    ['truck', active.length, 'Active orders', '/account/orders'],
-    ['heart', wishlist.length, 'Wishlist items', '/account/wishlist'],
-    ['cart', cartCount, 'Cart items', '/account/cart'],
-    ['cash', formatINR(spent), 'Total spent', '/account/payments'],
-    ['percent', formatINR(saved), 'Total saved', '/account/orders'],
-  ];
-  const quick = [
-    ['store', 'Continue Shopping', 'Browse products and today’s offers', '/products'],
-    ['location', 'Track Order', active.length ? `${active.length} order${active.length > 1 ? 's' : ''} on the way` : 'See delivery status for your orders',
-      active.length ? `/orders/${active[0].id}` : '/account/orders'],
-    ['heart', 'My Wishlist', wishlist.length ? `${wishlist.length} saved item${wishlist.length > 1 ? 's' : ''}` : 'Items you save appear here', '/account/wishlist'],
-    ['tag', 'Coupons & Offers', 'FIRST10 · FESTIVE20 · FREESHIP', '/products'],
-  ];
+  const addresses = readAddresses();
+
+  // Recently viewed stores = brands of recently viewed products; fall back
+  // to popular brands so the rail is never empty for a new shopper.
+  const recentProducts = recent.map(productById).filter(Boolean);
+  const storeBrands = [];
+  [...recentProducts, ...[...products].sort((a, b) => (b.ratingCount || 0) - (a.ratingCount || 0))]
+    .forEach((prod) => {
+      if (prod.brand && !storeBrands.some((b) => b.brand === prod.brand)) {
+        storeBrands.push({ brand: prod.brand, category: prod.category, image: prod.image, id: prod.id });
+      }
+    });
+
+  // Rate products from delivered orders first, then any order, then views.
+  const ratePool = [];
+  const pushRate = (id, name, image) => {
+    if (id != null && !ratePool.some((r) => String(r.id) === String(id))) ratePool.push({ id, name, image });
+  };
+  myOrders.filter((o) => o.status === 'DELIVERED')
+    .forEach((o) => (o.items || []).forEach((i) => pushRate(i.id, i.name, i.image)));
+  recentOrders.forEach((o) => (o.items || []).forEach((i) => pushRate(i.id, i.name, i.image)));
+  recentProducts.forEach((prod) => pushRate(prod.id, prod.name, prod.image));
+  const toRate = ratePool.slice(0, 3);
+
+  const copyCoupon = async (code) => {
+    localStorage.setItem('sk_coupon', code);
+    try { await navigator.clipboard.writeText(code); } catch { /* clipboard may be unavailable */ }
+    toast(`Coupon ${code} copied — it will apply in your cart`);
+  };
+
+  const submitRating = async (item) => {
+    const stars = ratings[item.id] || 0;
+    if (!stars) { toast('Tap the stars to rate this product first', 'info'); return; }
+    const review = {
+      author: user.name || 'ShopKart Customer', rating: stars,
+      text: `Rated ${stars} out of 5 on ShopKart.`, date: new Date().toISOString().slice(0, 10),
+    };
+    let posted = false;
+    if (online && /^\d+$/.test(String(item.id))) {
+      try {
+        await api.post(`/api/products/${item.id}/reviews`,
+          { userName: review.author, rating: stars, comment: review.text, title: '' });
+        posted = true;
+      } catch { /* fall through to local save, same as product page */ }
+    }
+    if (!posted) {
+      try {
+        const key = `sk_reviews_${item.id}`;
+        const prev = JSON.parse(localStorage.getItem(key) || '[]');
+        localStorage.setItem(key, JSON.stringify([review, ...prev]));
+      } catch { /* storage unavailable */ }
+    }
+    const next = [...new Set([...reviewed, String(item.id)])];
+    setReviewed(next);
+    localStorage.setItem('sk_my_reviews', JSON.stringify(next));
+    toast(`Thanks! You rated ${item.name} ${stars} star${stars > 1 ? 's' : ''}`);
+  };
+
   return (
-    <>
-      <div className="dash-hero">
-        <div className="dash-hero-text">
-          <p className="dash-eyebrow">My Account</p>
-          <h1>{greeting}, {firstName}</h1>
-          <p>{active.length
-            ? `You have ${active.length} active order${active.length > 1 ? 's' : ''} being prepared or delivered.`
-            : 'Track orders, manage your wishlist, addresses and payments — all in one place.'}</p>
-          <div className="dash-hero-actions">
-            <Link className="btn btn-yellow" to="/products"><Icon name="store" size={16} /> Shop Now</Link>
-            <Link className="btn dash-hero-ghost" to="/account/orders"><Icon name="box" size={16} /> My Orders</Link>
-          </div>
-        </div>
-        <span className="dash-hero-badge"><Icon name="shield" size={18} /> {user.role === 'ADMIN' ? 'Admin account' : 'ShopKart member'}</span>
+    <div className="vlb-account">
+      {/* Header: Hey, <Name> + Help */}
+      <div className="vlb-acct-head">
+        <span className="avatar vlb-acct-avatar">{(user.name || 'S').charAt(0).toUpperCase()}</span>
+        <span className="vlb-acct-identity">
+          <h1>Hey, {firstName}</h1>
+          <small>{user.email}{user.role === 'ADMIN' ? ' · Admin account' : ''}</small>
+        </span>
+        <button type="button" className="vlb-help-btn" onClick={() => setHelpOpen(true)}>
+          <Icon name="info" size={17} /> Help
+        </button>
       </div>
 
-      <div className="dash-stats">
-        {stats.map(([icon, value, label, to]) => (
-          <Link key={label} to={to} className="dash-stat">
-            <span className="dash-stat-icon"><Icon name={icon} size={20} /></span>
-            <b>{value}</b><small>{label}</small>
-          </Link>
-        ))}
-      </div>
-
-      <section className="panel dash-panel">
-        <div className="dash-panel-head">
-          <h2>Recent Orders</h2>
-          <Link className="link" to="/account/orders">View all orders</Link>
+      {/* ShopKart Coins */}
+      <section className="vlb-coins">
+        <span className="vlb-coin-badge" aria-hidden="true">S</span>
+        <div className="vlb-coins-text">
+          <small>ShopKart Coins balance</small>
+          <b>{coins.toLocaleString('en-IN')} coins</b>
+          <span>100 welcome coins + 1 coin per ₹100 spent. 1 coin = ₹1 off your next order at checkout.</span>
         </div>
-        {!recent.length ? (
-          <div className="dash-empty">
-            <p>No orders yet. When you place an order, it will show up here with live delivery tracking.</p>
-            <Link className="btn btn-primary" to="/products">Start Shopping</Link>
-          </div>
-        ) : (
-          <div className="dash-recent">
-            {recent.map((o) => (
-              <article key={o.id} className="dash-recent-row">
-                <span className="dash-recent-thumbs">
-                  {(o.items || []).slice(0, 3).map((i) => <ProductImg key={i.id} src={i.image} id={i.id} />)}
-                </span>
-                <span className="dash-recent-info">
-                  <b>Order {o.id}</b>
-                  <small>{orderDate(o.placedAt)} · {(o.items || []).reduce((n, i) => n + (i.qty || 1), 0)} item(s) · {formatINR(o.total)}</small>
-                </span>
-                <span className={statusClass(o.status)}>{stageLabel(o.status)}</span>
-                <Link className="btn btn-small" to={`/orders/${o.id}`}>Track / Details</Link>
-              </article>
-            ))}
-          </div>
-        )}
+        <button type="button" className="vlb-coins-btn"
+          onClick={() => toast(`You have ${coins} coins worth ${formatINR(coins)} — redeem them at checkout`)}>
+          Redeem
+        </button>
       </section>
 
-      <div className="dash-quick">
-        {quick.map(([icon, title, sub, to]) => (
-          <Link key={title} to={to} className="dash-quick-card">
-            <span className="dash-quick-icon"><Icon name={icon} size={22} /></span>
-            <b>{title}</b><small>{sub}</small>
-            <span className="dash-quick-arrow"><Icon name="chevronRight" size={16} /></span>
-          </Link>
-        ))}
+      {/* My Orders / My Wishlist action cards */}
+      <div className="vlb-action-cards">
+        <Link to="/account/orders" className="vlb-action-card">
+          <span className="vlb-action-icon"><Icon name="box" size={22} /></span>
+          <b>My Orders</b>
+          <small>{myOrders.length} order{myOrders.length === 1 ? '' : 's'}{active.length ? ` · ${active.length} on the way` : ''}</small>
+        </Link>
+        <Link to="/account/wishlist" className="vlb-action-card">
+          <span className="vlb-action-icon"><Icon name="heart" size={22} /></span>
+          <b>My Wishlist</b>
+          <small>{wishlist.length} saved item{wishlist.length === 1 ? '' : 's'}</small>
+        </Link>
       </div>
-    </>
+
+      <div className="vlb-mini-stats">
+        <Link to="/account/cart"><Icon name="cart" size={17} /><b>{cartCount}</b><small>Cart items</small></Link>
+        <Link to="/account/payments"><Icon name="cash" size={17} /><b>{formatINR(spent)}</b><small>Total spent</small></Link>
+        <Link to="/account/orders"><Icon name="percent" size={17} /><b>{formatINR(saved)}</b><small>Total saved</small></Link>
+      </div>
+
+      <div className="vlb-acct-grid">
+        {/* Finance options */}
+        <VlbGroup title="Finance Options">
+          <VlbRow icon="card" label="No-Cost EMI" to="/account/payments"
+            sub={spent >= 3000 ? `From ${formatINR(emiPerMonth(Math.max(spent, 3000)))}/month × 12 on big orders` : 'Split big orders into easy monthly payments'} />
+          <VlbRow icon="clock" label="ShopKart Pay Later" to="/account/payments"
+            sub="Buy now, pay next month — check your limit" />
+          <VlbRow icon="percent" label="ShopKart Cashback Card" to="/account/payments"
+            sub="Earn up to 5% cashback on every order" />
+        </VlbGroup>
+
+        {/* Coupons & offers */}
+        <VlbGroup title="Coupons & Offers">
+          {Object.entries(coupons).map(([code, c]) => (
+            <div key={code} className="vlb-row vlb-coupon-row">
+              <span className="vlb-row-icon"><Icon name="tag" size={19} /></span>
+              <span className="vlb-row-text"><b>{code}</b><small>{c.label}</small></span>
+              <button type="button" className="vlb-copy-btn" onClick={() => copyCoupon(code)}>
+                <Icon name="copy" size={14} /> Copy
+              </button>
+            </div>
+          ))}
+        </VlbGroup>
+
+        {/* Recently viewed stores */}
+        <VlbGroup title="Recently Viewed Stores" wide>
+          <div className="vlb-store-rail">
+            {storeBrands.slice(0, 8).map((store) => (
+              <Link key={store.brand} className="vlb-store"
+                to={`/products?brand=${encodeURIComponent(store.brand)}`}>
+                <span className="vlb-store-img"><ProductImg src={store.image} id={store.id} /></span>
+                <b>{store.brand}</b><small>{store.category}</small>
+              </Link>
+            ))}
+          </div>
+          {!recentProducts.length && <p className="vlb-group-note">Stores you visit will appear here. Showing popular stores for now.</p>}
+        </VlbGroup>
+
+        {/* Ratings & reviews */}
+        <VlbGroup title="Ratings & Reviews" wide>
+          {!toRate.length ? (
+            <div className="vlb-row vlb-row-static">
+              <span className="vlb-row-icon"><Icon name="star" size={19} /></span>
+              <span className="vlb-row-text"><b>Nothing to rate yet</b>
+                <small>Products from your delivered orders will appear here for rating.</small></span>
+              <Link className="btn btn-small" to="/products">Shop Now</Link>
+            </div>
+          ) : toRate.map((item) => {
+            const done = reviewed.includes(String(item.id));
+            const chosen = ratings[item.id] || 0;
+            return (
+              <div key={item.id} className="vlb-rate-row">
+                <Link to={`/product/${item.id}`} className="vlb-rate-thumb"><ProductImg src={item.image} id={item.id} /></Link>
+                <span className="vlb-row-text">
+                  <Link to={`/product/${item.id}`}><b>{item.name}</b></Link>
+                  <small>{done ? 'Thanks for your review' : 'How was this product?'}</small>
+                </span>
+                {done ? (
+                  <span className="vlb-rated"><Icon name="checkCircle" size={17} /> Rated</span>
+                ) : (
+                  <span className="vlb-rate-actions">
+                    <span className="vlb-stars" role="radiogroup" aria-label={`Rate ${item.name}`}>
+                      {[1, 2, 3, 4, 5].map((n) => (
+                        <button key={n} type="button" role="radio" aria-checked={chosen === n}
+                          aria-label={`${n} star${n > 1 ? 's' : ''}`}
+                          className={n <= chosen ? 'on' : ''}
+                          onClick={() => setRatings((r) => ({ ...r, [item.id]: n }))}>
+                          <Icon name="star" size={20} filled={n <= chosen} />
+                        </button>
+                      ))}
+                    </span>
+                    <button type="button" className="btn btn-small btn-primary"
+                      disabled={!chosen} onClick={() => submitRating(item)}>Submit</button>
+                  </span>
+                )}
+              </div>
+            );
+          })}
+        </VlbGroup>
+
+        {/* Profile settings */}
+        <VlbGroup title="Profile Settings">
+          <VlbRow icon="user" label="Edit Profile" sub={`${user.name} · ${user.phone || 'Add your phone number'}`} to="/account/settings" />
+          <VlbRow icon="location" label="Saved Addresses"
+            sub={addresses.length ? `${addresses.length} saved · default: ${addresses[0].city} ${addresses[0].pincode}` : 'Add an address at checkout'}
+            to="/account/addresses" />
+          <div className="vlb-row vlb-row-static">
+            <span className="vlb-row-icon"><Icon name="globe" size={19} /></span>
+            <span className="vlb-row-text"><b>Language</b><small>App &amp; email language</small></span>
+            <select className="vlb-select" value={language} aria-label="Language"
+              onChange={(e) => { setLanguage(e.target.value); localStorage.setItem('sk_language', e.target.value); toast(`Language set to ${e.target.value}`); }}>
+              {['English', 'Hindi', 'Telugu', 'Tamil', 'Kannada', 'Malayalam', 'Bengali', 'Marathi'].map((l) => <option key={l}>{l}</option>)}
+            </select>
+          </div>
+          <div className="vlb-row vlb-row-static">
+            <span className="vlb-row-icon"><Icon name="bell" size={19} /></span>
+            <span className="vlb-row-text"><b>Notifications</b><small>Order updates, offers &amp; price drops</small></span>
+            <VlbToggle label="Notifications" on={notif}
+              onChange={(v) => { setNotif(v); localStorage.setItem('sk_notif', v ? '1' : '0'); toast(v ? 'Notifications on' : 'Notifications off', 'info'); }} />
+          </div>
+          <div className="vlb-row vlb-row-static">
+            <span className="vlb-row-icon"><Icon name="bolt" size={19} /></span>
+            <span className="vlb-row-text"><b>ShopKart Plus Subscription</b>
+              <small>{plus ? 'Active — free delivery & early access to sales' : 'Free delivery & early access to sales'}</small></span>
+            <VlbToggle label="ShopKart Plus subscription" on={plus}
+              onChange={(v) => { setPlus(v); localStorage.setItem('sk_plus', v ? '1' : '0'); toast(v ? 'Welcome to ShopKart Plus' : 'ShopKart Plus turned off', 'info'); }} />
+          </div>
+        </VlbGroup>
+
+        {/* Payments, privacy, earn, help */}
+        <VlbGroup title="Payments & More">
+          <VlbRow icon="wallet" label="Payments & Wallets" sub="UPI, cards, Razorpay & payment history" to="/account/payments" />
+          <VlbRow icon="shield" label="Privacy & Security" sub="Sign-in, OTP verification & your data"
+            onClick={() => setHelpOpen(true)} />
+          <VlbRow icon="store" label="Earn with ShopKart" sub="Sell on ShopKart and reach crores of shoppers"
+            onClick={() => {
+              if (user.role === 'ADMIN') navigate('/admin');
+              else { toast('Register as Admin / Seller to start selling on ShopKart', 'info'); navigate('/register'); }
+            }} />
+          <VlbRow icon="info" label="FAQ & Terms" sub="Help, returns, Terms of Use & Privacy Policy"
+            onClick={() => setHelpOpen(true)} />
+        </VlbGroup>
+
+        {/* My activity */}
+        <VlbGroup title="My Activity" wide>
+          {recentOrders.length ? recentOrders.map((o) => (
+            <Link key={o.id} className="vlb-row" to={`/orders/${o.id}`}>
+              <span className="vlb-activity-thumbs">
+                {(o.items || []).slice(0, 2).map((i) => <ProductImg key={i.id} src={i.image} id={i.id} />)}
+              </span>
+              <span className="vlb-row-text">
+                <b>Order {o.id}</b>
+                <small>{orderDate(o.placedAt)} · {(o.items || []).reduce((n, i) => n + (i.qty || 1), 0)} item(s) · {formatINR(o.total)}</small>
+              </span>
+              <span className={statusClass(o.status)}>{stageLabel(o.status)}</span>
+              <Icon name="chevronRight" size={17} className="vlb-row-chev" />
+            </Link>
+          )) : (
+            <div className="vlb-row vlb-row-static">
+              <span className="vlb-row-icon"><Icon name="box" size={19} /></span>
+              <span className="vlb-row-text"><b>No recent activity</b>
+                <small>Your orders and recently viewed products will show up here.</small></span>
+              <Link className="btn btn-small" to="/products">Start Shopping</Link>
+            </div>
+          )}
+          {recentProducts.length > 0 && (
+            <VlbRow icon="eye" label="Recently Viewed Products"
+              sub={`${recentProducts.length} product${recentProducts.length === 1 ? '' : 's'} you looked at`}
+              to="/products" />
+          )}
+        </VlbGroup>
+      </div>
+
+      {/* Follow us */}
+      <div className="vlb-follow">
+        <span>Follow Us</span>
+        <span className="vlb-socials">
+          {SOCIALS.map(([name, path]) => (
+            <button key={name} type="button" aria-label={`ShopKart on ${name}`}
+              onClick={() => toast(`Follow @ShopKart on ${name} for offers and new launches`, 'info')}>
+              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d={path} />
+              </svg>
+            </button>
+          ))}
+        </span>
+      </div>
+
+      <button type="button" className="vlb-logout" onClick={() => { logout(); navigate('/'); }}>
+        <Icon name="lock" size={17} /> Logout
+      </button>
+      <p className="vlb-made-in">Made for shoppers across India</p>
+
+      <FaqModal open={helpOpen} onClose={() => setHelpOpen(false)} />
+    </div>
   );
 }
 

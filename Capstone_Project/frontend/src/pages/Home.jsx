@@ -1,7 +1,8 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import api from '../api.js';
 import { useStore } from '../context/StoreContext.jsx';
-import { Icon, imgFallback, ProductCard, ProductImg, ProductTile, ScrollRail, SkeletonGrid } from '../components/ui.jsx';
+import { Assured, Icon, imgFallback, Price, ProductCard, ProductImg, ProductTile, RatingPill, ScrollRail, SkeletonGrid } from '../components/ui.jsx';
 import { categoryImages, coupons, discountPct, formatINR, heroImages } from '../data/catalog.js';
 
 const SLIDE_MS = 4500;
@@ -12,6 +13,19 @@ const slides = [
   { tag: 'Home Makeover', title: 'Up to 58% Off', sub: 'Prestige, Pigeon and Philips for your kitchen', price: 'Cookware and appliances from ₹999', cta: 'Shop Home & Kitchen', to: '/products?cat=Home%20%26%20Kitchen', cat: 'Home & Kitchen' },
 ];
 const slideBg = (i) => (i % 2 === 0 ? heroImages[i / 2] || heroImages[0] : categoryImages[slides[i].cat] || heroImages[1]);
+
+// Category feed tabs (icon + label, active underline) — ShopKart's own set.
+const FEED_TABS = [
+  { key: 'For You', label: 'For You', icon: 'sparkles' },
+  { key: 'Fashion', label: 'Fashion', icon: 'shirt' },
+  { key: 'Electronics', label: 'Electronics', icon: 'smartphone' },
+  { key: 'Beauty', label: 'Beauty', icon: 'gift' },
+  { key: 'Home & Kitchen', label: 'Home & Kitchen', icon: 'home' },
+  { key: 'Sports', label: 'Sports', icon: 'activity' },
+  { key: 'Books', label: 'Books', icon: 'book' },
+  { key: 'Top Rated', label: 'Top Rated', icon: 'star' },
+  { key: 'Deals', label: 'Deals', icon: 'percent' },
+];
 
 // Styled TEXT wordmarks only (no brand logos / trade dress copied).
 const brandStyles = {
@@ -67,6 +81,43 @@ function Rail({ title, sub, items, to }) {
   );
 }
 
+// Masonry feed card: varied image aspect by position, rating pill, 2-line
+// title, price block, bank-offer line, Assured badge, wishlist heart.
+const ASPECTS = ['1 / 1', '4 / 5', '1 / 1', '3 / 4', '4 / 3', '1 / 1', '3 / 4', '4 / 5'];
+export function MasonryCard({ p, index = 0 }) {
+  const { toggleWishlist, inWishlist } = useStore();
+  const wished = inWishlist(p.id);
+  const bankPrice = Math.round(p.price * 0.9);
+  return (
+    <article className="m-card">
+      <button type="button" className={`heart m-heart${wished ? ' active' : ''}`}
+        onClick={() => toggleWishlist(p.id)}
+        aria-label={wished ? 'Remove from wishlist' : 'Add to wishlist'}>
+        <Icon name="heart" size={17} filled={wished} />
+      </button>
+      {p.badge && <span className="badge-best m-badge">{p.badge}</span>}
+      <Link to={`/product/${p.id}`} className="m-img" style={{ aspectRatio: ASPECTS[index % ASPECTS.length] }}>
+        <ProductImg p={p} loading="lazy" />
+      </Link>
+      <div className="m-body">
+        <div className="m-rating">
+          <RatingPill rating={p.rating} />
+          <span className="muted">({Number(p.ratingCount).toLocaleString('en-IN')})</span>
+          {p.assured && <Assured compact />}
+        </div>
+        <Link to={`/product/${p.id}`} className="m-name" title={p.name}>{p.name}</Link>
+        <Price p={p} />
+        <div className="m-bank">{formatINR(bankPrice)} with Bank offer</div>
+        <div className="m-meta">
+          {p.price >= 499 ? <span className="green">Free delivery</span> : <span>Delivery {formatINR(49)}</span>}
+          {p.stock > 0 && p.stock < 30 && <span className="m-low">Only {p.stock} left</span>}
+          {p.stock <= 0 && <span className="m-low">Out of stock</span>}
+        </div>
+      </div>
+    </article>
+  );
+}
+
 function CouponCards() {
   const { toast } = useStore();
   const [copied, setCopied] = useState('');
@@ -102,10 +153,94 @@ function CouponCards() {
   );
 }
 
+// Rate products from your orders / recently viewed. Submits through the
+// same review API as the product page; falls back to the same local
+// storage the product page reads, so the review shows there too.
+function RatingsReviews({ items }) {
+  const { user, online, toast } = useStore();
+  const [state, setState] = useState({}); // id -> {rating, text, done, busy}
+  if (!items.length) return null;
+  const set = (id, patch) => setState((s) => ({ ...s, [id]: { rating: 0, text: '', ...(s[id] || {}), ...patch } }));
+  const submit = async (p) => {
+    const cur = state[p.id] || {};
+    if (!cur.rating) { toast('Tap the stars to rate this product', 'info'); return; }
+    set(p.id, { busy: true });
+    const r = {
+      author: user?.name || 'Guest Customer', rating: cur.rating,
+      text: (cur.text || '').trim() || 'Rated on ShopKart',
+      date: new Date().toISOString().slice(0, 10),
+    };
+    let saved = false;
+    if (online && /^\d+$/.test(String(p.id))) {
+      try {
+        await api.post(`/api/products/${p.id}/reviews`,
+          { userName: r.author, rating: r.rating, comment: r.text, title: '' });
+        saved = true;
+      } catch { /* fall through to local save */ }
+    }
+    if (!saved) {
+      try {
+        const key = `sk_reviews_${p.id}`;
+        const prev = JSON.parse(localStorage.getItem(key) || '[]');
+        localStorage.setItem(key, JSON.stringify([r, ...prev]));
+      } catch { /* storage unavailable */ }
+    }
+    set(p.id, { busy: false, done: true });
+    toast('Thanks! Your review is now live.');
+  };
+  return (
+    <section className="section">
+      <SectionHead title="Ratings & Reviews" sub="How was your purchase? Rate it in seconds" />
+      <div className="rr-grid">
+        {items.map((p) => {
+          const cur = state[p.id] || { rating: 0, text: '' };
+          return (
+            <article key={p.id} className="rr-card">
+              <Link to={`/product/${p.id}`} className="rr-thumb"><ProductImg p={p} loading="lazy" /></Link>
+              <div className="rr-body">
+                <Link to={`/product/${p.id}`} className="rr-name" title={p.name}>{p.name}</Link>
+                <span className="muted small">{p.brand} · {formatINR(p.price)}</span>
+                {cur.done ? (
+                  <p className="rr-done"><Icon name="checkCircle" size={16} /> You rated this {cur.rating} star{cur.rating > 1 ? 's' : ''}. Thank you!</p>
+                ) : (
+                  <>
+                    <div className="rr-stars" role="radiogroup" aria-label={`Rate ${p.name}`}>
+                      {[1, 2, 3, 4, 5].map((n) => (
+                        <button key={n} type="button" role="radio" aria-checked={cur.rating === n}
+                          aria-label={`${n} star${n > 1 ? 's' : ''}`}
+                          className={n <= cur.rating ? 'on' : ''}
+                          onClick={() => set(p.id, { rating: n })}>
+                          <Icon name="star" size={24} filled={n <= cur.rating} strokeWidth={1.4} />
+                        </button>
+                      ))}
+                      <span className="rr-label">{['', 'Very poor', 'Poor', 'Good', 'Very good', 'Excellent'][cur.rating] || 'Tap to rate'}</span>
+                    </div>
+                    <div className="rr-row">
+                      <input value={cur.text} placeholder="Write a short review (optional)"
+                        onChange={(e) => set(p.id, { text: e.target.value })}
+                        aria-label={`Review for ${p.name}`} />
+                      <button type="button" className="btn btn-primary btn-small"
+                        disabled={cur.busy} onClick={() => submit(p)}>
+                        {cur.busy ? 'Posting…' : 'Submit'}
+                      </button>
+                    </div>
+                  </>
+                )}
+              </div>
+            </article>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
 export default function Home() {
-  const { products, loadingProducts, recent, productById, user, categoriesList } = useStore();
+  const { products, loadingProducts, recent, wishlist, productById, user, categoriesList, myOrders } = useStore();
   const [slide, setSlide] = useState(0);
   const [paused, setPaused] = useState(false);
+  const [feedTab, setFeedTab] = useState('For You');
+  const feedRef = useRef(null);
   const countdown = useCountdown();
 
   useEffect(() => {
@@ -116,27 +251,110 @@ export default function Home() {
   }, [paused]);
 
   const deals = useMemo(() => [...products].sort((a, b) => discountPct(b) - discountPct(a)).slice(0, 10), [products]);
-  const electronics = useMemo(() => products.filter((p) => p.category === 'Electronics'), [products]);
-  const fashion = useMemo(() => products.filter((p) => p.category === 'Fashion'), [products]);
-  const homeKitchen = useMemo(() => products.filter((p) => p.category === 'Home & Kitchen'), [products]);
-  const topRated = useMemo(() => [...products].sort((a, b) => b.rating - a.rating).slice(0, 10), [products]);
+  const topRated = useMemo(() => [...products].sort((a, b) => b.rating - a.rating || b.ratingCount - a.ratingCount).slice(0, 10), [products]);
   const recentItems = useMemo(() => recent.map(productById).filter(Boolean).slice(0, 10), [recent, productById]);
+  const wishlistItems = useMemo(() => wishlist.map(productById).filter(Boolean).slice(0, 10), [wishlist, productById]);
+
+  // "For You" feed: products from categories/brands the shopper viewed or
+  // wishlisted first, then popular + well-rated picks. Category tabs
+  // filter the same feed in place; Top Rated / Deals re-sort it.
+  const feedItems = useMemo(() => {
+    if (feedTab === 'Top Rated') return [...products].sort((a, b) => b.rating - a.rating || b.ratingCount - a.ratingCount).slice(0, 12);
+    if (feedTab === 'Deals') return [...products].sort((a, b) => discountPct(b) - discountPct(a)).slice(0, 12);
+    if (feedTab !== 'For You') return products.filter((p) => p.category === feedTab).slice(0, 12);
+    const seen = [...recentItems, ...wishlistItems];
+    const cats = new Set(seen.map((p) => p.category));
+    const brands = new Set(seen.map((p) => p.brand));
+    const score = (p) => (cats.has(p.category) ? 2 : 0) + (brands.has(p.brand) ? 2 : 0)
+      + p.rating + Math.min(2, p.ratingCount / 20000);
+    return [...products].sort((a, b) => score(b) - score(a)).slice(0, 12);
+  }, [feedTab, products, recentItems, wishlistItems]);
+
+  const suggested = useMemo(() => {
+    const feedIds = new Set(feedItems.map((p) => String(p.id)));
+    const rest = [...products]
+      .sort((a, b) => b.ratingCount - a.ratingCount)
+      .filter((p) => !feedIds.has(String(p.id)));
+    return (rest.length >= 6 ? rest : [...products].sort((a, b) => b.ratingCount - a.ratingCount)).slice(0, 10);
+  }, [products, feedItems]);
+
+  const stillLooking = recentItems.length ? recentItems : wishlistItems.length ? wishlistItems : topRated.slice(0, 8);
+  const firstName = user?.name?.split(' ')[0];
+
   const brands = useMemo(() => {
     const counts = {};
     const maxOff = {};
+    const cover = {};
     products.forEach((p) => {
       if (!p.brand) return;
       counts[p.brand] = (counts[p.brand] || 0) + 1;
       maxOff[p.brand] = Math.max(maxOff[p.brand] || 0, discountPct(p));
+      if (!cover[p.brand] || p.ratingCount > cover[p.brand].ratingCount) cover[p.brand] = p;
     });
     return Object.keys(counts)
       .sort((a, b) => (brandOrder.indexOf(a) === -1 ? 99 : brandOrder.indexOf(a))
         - (brandOrder.indexOf(b) === -1 ? 99 : brandOrder.indexOf(b)) || a.localeCompare(b))
-      .map((name) => ({ name, count: counts[name], off: maxOff[name] }));
+      .map((name) => ({ name, count: counts[name], off: maxOff[name], cover: cover[name] }));
   }, [products]);
 
+  // Recently viewed stores: brands (then categories) from viewed/wishlisted
+  // products; falls back to spotlight brands for a first visit.
+  const stores = useMemo(() => {
+    const seen = new Map();
+    [...recentItems, ...wishlistItems].forEach((p) => {
+      if (p.brand && !seen.has(p.brand)) {
+        seen.set(p.brand, { name: p.brand, sub: `${p.category} store`, cover: p, to: `/products?brand=${encodeURIComponent(p.brand)}` });
+      }
+    });
+    if (seen.size < 4) {
+      brands.forEach((b) => {
+        if (!seen.has(b.name)) {
+          seen.set(b.name, { name: b.name, sub: b.off > 0 ? `Up to ${b.off}% off` : 'Official store', cover: b.cover, to: `/products?brand=${encodeURIComponent(b.name)}` });
+        }
+      });
+    }
+    return [...seen.values()].slice(0, 8);
+  }, [recentItems, wishlistItems, brands]);
+
+  // Products to rate: delivered orders first, then any order, then viewed.
+  const reviewItems = useMemo(() => {
+    const pick = (orders) => orders.flatMap((o) => (o.items || []).map((i) => productById(i.id)).filter(Boolean));
+    const delivered = pick(myOrders.filter((o) => o.status === 'DELIVERED'));
+    const ordered = pick(myOrders);
+    const pool = delivered.length ? delivered : ordered.length ? ordered : recentItems.length ? recentItems : topRated;
+    const seen = new Set();
+    return pool.filter((p) => (seen.has(String(p.id)) ? false : seen.add(String(p.id)))).slice(0, 3);
+  }, [myOrders, productById, recentItems, topRated]);
+
+  const feedTitle = feedTab === 'For You' ? 'Picked For You'
+    : feedTab === 'Top Rated' ? 'Top Rated by Customers'
+    : feedTab === 'Deals' ? 'Biggest Deals Right Now'
+    : `Best of ${feedTab}`;
+  const feedTo = feedTab === 'For You' ? '/products'
+    : feedTab === 'Top Rated' ? '/products?sort=rating'
+    : feedTab === 'Deals' ? '/products?sort=discount'
+    : `/products?cat=${encodeURIComponent(feedTab)}`;
+
+  const pickTab = (key) => {
+    setFeedTab(key);
+    feedRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
   return (
-    <main className="page">
+    <main className="page home-page">
+      {/* Category icon row */}
+      <nav className="feed-tabs" aria-label="Shop by category">
+        {FEED_TABS.map((t) => (
+          <button key={t.key} type="button" onClick={() => pickTab(t.key)}
+            className={`feed-tab${feedTab === t.key ? ' on' : ''}`}
+            aria-pressed={feedTab === t.key}>
+            <span className="feed-tab-icon"><Icon name={t.icon} size={21} /></span>
+            <span className="feed-tab-label">{t.label}</span>
+          </button>
+        ))}
+      </nav>
+
+      {/* Hero sale banner carousel */}
       <section className="hero"
         onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)}
         onFocus={() => setPaused(true)} onBlur={() => setPaused(false)}
@@ -173,66 +391,35 @@ export default function Home() {
         </div>
       </section>
 
-      <section className="section home-cats" aria-label="Shop by category">
-        <SectionHead title="Shop by Category" sub="Find exactly what you need" to="/products" />
-        <div className="home-cats-row">
-          <Link to="/products" className="home-cat">
-            <span className="home-cat-img home-cat-icon"><Icon name="grid" size={26} /></span>
-            <span className="home-cat-label">All Products</span>
-            <span className="home-cat-count">{products.length} products</span>
-          </Link>
-          {categoriesList.map((c) => {
-            const cover = products.find((p) => p.category === c.name);
-            const src = categoryImages[c.name] || cover?.image;
-            const count = products.filter((p) => p.category === c.name).length;
-            return (
-              <Link key={c.id} to={`/products?cat=${encodeURIComponent(c.name)}`} className="home-cat">
-                <span className="home-cat-img">
-                  {src
-                    ? <img src={src} alt="" loading="lazy" onError={imgFallback(cover?.image)} />
-                    : <Icon name="grid" size={26} />}
-                </span>
-                <span className="home-cat-label">{c.name}</span>
-                <span className="home-cat-count">{count} {count === 1 ? 'product' : 'products'}</span>
-              </Link>
-            );
-          })}
-          <Link to="/products?sort=discount" className="home-cat">
-            <span className="home-cat-img home-cat-icon home-cat-deals"><Icon name="percent" size={26} /></span>
-            <span className="home-cat-label">Deals</span>
-            <span className="home-cat-count">Biggest discounts</span>
-          </Link>
-          <Link to="/products?sort=rating" className="home-cat">
-            <span className="home-cat-img home-cat-icon home-cat-rated"><Icon name="star" size={26} /></span>
-            <span className="home-cat-label">Top Rated</span>
-            <span className="home-cat-count">Customer favourites</span>
-          </Link>
-        </div>
-      </section>
-
-      <div className="trust-strip" aria-label="Why shop on ShopKart">
-        {[
-          ['truck', 'Free Delivery', 'On all orders above ₹499'],
-          ['refresh', 'Easy 7-Day Returns', 'No-questions-asked returns'],
-          ['shield', 'Secure Payments', 'UPI, cards, netbanking & COD'],
-          ['checkCircle', '100% Genuine Products', 'From brand-authorised sellers'],
-        ].map(([icon, title, sub]) => (
-          <div className="trust-item" key={title}>
-            <span className="trust-icon"><Icon name={icon} size={21} /></span>
-            <span className="trust-text"><b>{title}</b><small>{sub}</small></span>
-          </div>
-        ))}
-      </div>
       <div className="offer-strip">
         <span><Icon name="tag" size={16} /><b>FIRST10</b> 10% off up to ₹500 on your first order</span>
         <span><Icon name="bank" size={16} />10% instant discount on HDFC Bank cards*</span>
         <span><Icon name="percent" size={16} /><b>FESTIVE20</b> 20% off up to ₹2,000</span>
+        <span><Icon name="truck" size={16} />Free delivery above {formatINR(499)}</span>
       </div>
 
       {loadingProducts ? (
         <section className="section"><SectionHead title="Loading products…" /><SkeletonGrid /></section>
       ) : (
         <>
+          {/* Masonry product feed */}
+          <section className="section feed-section" ref={feedRef}>
+            <SectionHead title={feedTitle}
+              sub={feedTab === 'For You' ? 'Based on what you viewed and loved' : 'Fresh picks, honest prices'}
+              to={feedTo} />
+            <div className="masonry">
+              {feedItems.map((p, i) => <MasonryCard key={p.id} p={p} index={i} />)}
+            </div>
+            {feedItems.length === 0 && <p className="muted">No products in this category yet.</p>}
+          </section>
+
+          {/* Still looking for these? */}
+          <Rail
+            title={firstName ? `${firstName}, still looking for these?` : 'Still looking for these?'}
+            sub="Pick up right where you left off"
+            items={stillLooking} to="/products" />
+
+          {/* Deals countdown rail */}
           <section className="section">
             <SectionHead title="Deals of the Day" sub="Best discounts, refreshed daily" to="/products?sort=discount">
               <span className="countdown">
@@ -249,75 +436,93 @@ export default function Home() {
             </ScrollRail>
           </section>
 
-          <Rail title="Best of Electronics" sub="Phones, TVs, audio and more" items={electronics} to="/products?cat=Electronics" />
-
-          <div className="promo-row">
-            {[['Beauty', 'Beauty Bonanza', 'From ₹499', 'Minimalist, Lakmé & Philips', '/products?cat=Beauty'],
-              ['Sports', 'Sports Store', 'Up to 61% off', 'Boldfit, Kore & SG gear', '/products?cat=Sports'],
-              ['Books', 'Bestselling Books', 'From ₹399', 'Atomic Habits & more', '/products?cat=Books']].map(([cat, title, price, sub, to]) => {
-              const cover = products.find((x) => x.category === cat);
-              return (
-                <Link key={cat} to={to} className="promo">
-                  <span className="promo-text"><b>{title}</b><span>{price}</span><small>{sub}</small></span>
-                  {cover && <ProductImg p={cover} className="promo-photo" />}
-                </Link>
-              );
-            })}
-          </div>
-
-          <Rail title="Fashion Picks" sub="Shoes, tees, dresses and more" items={fashion} to="/products?cat=Fashion" />
-
-          <Link to="/products?cat=Electronics" className="offer-banner">
-            <span className="banner-icon"><Icon name="card" size={24} /></span>
-            <span className="banner-text">
-              <b>No-Cost EMI Fest</b>
-              <small>iPhone 15, Sony BRAVIA &amp; HP Pavilion from {formatINR(4583)}/month*</small>
-              <small className="bank-names">HDFC Bank · SBI Card · ICICI Bank · Axis Bank</small>
-            </span>
-            <span className="banner-cta">Shop Now</span>
-          </Link>
-
-          <Rail title="Home & Kitchen Essentials" sub="Cookware, appliances and decor" items={homeKitchen} to="/products?cat=Home%20%26%20Kitchen" />
-
-          <section className="section">
-            <SectionHead title="Shop by Brand" to="/products" />
-            <ScrollRail className="rail-brands">
-              {brands.map((b) => (
-                <Link key={b.name} to={`/products?brand=${encodeURIComponent(b.name)}`} className="brand-card"
-                  aria-label={`Shop ${b.name} products`}>
-                  <span className="brand-wordmark" style={brandStyles[b.name] || {}}>{b.name}</span>
-                  <small>{b.off > 0 ? `Up to ${b.off}% off` : 'Shop now'} · {b.count} {b.count === 1 ? 'product' : 'products'}</small>
-                </Link>
-              ))}
-            </ScrollRail>
+          {/* Suggested for you */}
+          <section className="section feed-section">
+            <SectionHead title="Suggested For You" sub="Popular with shoppers like you" to="/products?sort=rating" />
+            <div className="masonry">
+              {suggested.map((p, i) => <MasonryCard key={p.id} p={p} index={i + 3} />)}
+            </div>
           </section>
 
-          <section className="section bank-offers">
-            <SectionHead title="Bank Offers & EMI" sub="Extra savings at checkout" to="/products?sort=discount" />
-            <div className="bank-offers-row">
-              {[
-                ['bank', 'HDFC Bank Cards', '10% instant discount up to ₹1,500*', '/products?sort=discount'],
-                ['card', 'No-Cost EMI', 'Easy monthly instalments on electronics*', '/products?cat=Electronics'],
-                ['percent', 'Exchange & Upgrade', 'Extra up to 15% off with exchange*', '/products?sort=discount'],
-                ['cash', 'Cash on Delivery', 'Pay at your doorstep, UPI and cards accepted', '/products'],
-              ].map(([icon, title, sub, to]) => (
-                <Link key={title} to={to} className="bank-offer-card">
-                  <span className="bank-offer-icon"><Icon name={icon} size={22} /></span>
-                  <span className="bank-offer-text"><b>{title}</b><small>{sub}</small></span>
-                  <Icon name="chevronRight" size={17} className="bank-offer-arrow" />
+          {/* Brands in spotlight */}
+          <section className="section">
+            <SectionHead title="Brands in Spotlight" sub="Official stores, genuine products" to="/products" />
+            <div className="spotlight-grid">
+              {brands.slice(0, 8).map((b) => (
+                <Link key={b.name} to={`/products?brand=${encodeURIComponent(b.name)}`} className="spotlight-tile"
+                  aria-label={`Shop ${b.name} products`}>
+                  <span className="spotlight-img">{b.cover && <ProductImg p={b.cover} loading="lazy" />}</span>
+                  <span className="spotlight-name" style={brandStyles[b.name] || {}}>{b.name}</span>
+                  <small>{b.off > 0 ? `Up to ${b.off}% off` : 'Shop now'} · {b.count} {b.count === 1 ? 'product' : 'products'}</small>
                 </Link>
               ))}
             </div>
           </section>
 
-          {recentItems.length > 0 && (
-            <Rail title={user ? `Recently viewed by ${user.name.split(' ')[0]}` : 'Recently viewed'}
-              items={recentItems} to="/products" />
-          )}
+          {/* Recently viewed stores */}
+          <section className="section">
+            <SectionHead title="Recently Viewed Stores" sub="Stores you browsed on ShopKart" to="/categories" />
+            <ScrollRail className="rail-stores">
+              {stores.map((s) => (
+                <Link key={s.name} to={s.to} className="store-tile" aria-label={`Visit the ${s.name} store`}>
+                  <span className="store-tile-img">{s.cover && <ProductImg p={s.cover} loading="lazy" />}</span>
+                  <span className="store-tile-name"><Icon name="store" size={14} /> {s.name}</span>
+                  <small>{s.sub}</small>
+                </Link>
+              ))}
+            </ScrollRail>
+          </section>
+
+          <RatingsReviews items={reviewItems} />
 
           <CouponCards />
 
-          <Rail title="Top Rated by Customers" sub="Highest rated products on ShopKart" items={topRated} to="/products?sort=rating" />
+          {/* Shop by category tiles */}
+          <section className="section home-cats" aria-label="Shop by category">
+            <SectionHead title="Shop by Category" sub="Find exactly what you need" to="/categories" />
+            <div className="home-cats-row">
+              <Link to="/products" className="home-cat">
+                <span className="home-cat-img home-cat-icon"><Icon name="grid" size={26} /></span>
+                <span className="home-cat-label">All Products</span>
+                <span className="home-cat-count">{products.length} products</span>
+              </Link>
+              {categoriesList.map((c) => {
+                const cover = products.find((p) => p.category === c.name);
+                const src = categoryImages[c.name] || cover?.image;
+                const count = products.filter((p) => p.category === c.name).length;
+                return (
+                  <Link key={c.id} to={`/products?cat=${encodeURIComponent(c.name)}`} className="home-cat">
+                    <span className="home-cat-img">
+                      {src
+                        ? <img src={src} alt="" loading="lazy" onError={imgFallback(cover?.image)} />
+                        : <Icon name="grid" size={26} />}
+                    </span>
+                    <span className="home-cat-label">{c.name}</span>
+                    <span className="home-cat-count">{count} {count === 1 ? 'product' : 'products'}</span>
+                  </Link>
+                );
+              })}
+              <Link to="/play" className="home-cat">
+                <span className="home-cat-img home-cat-icon home-cat-deals"><Icon name="play" size={26} /></span>
+                <span className="home-cat-label">ShopKart Play</span>
+                <span className="home-cat-count">Live deal shows</span>
+              </Link>
+            </div>
+          </section>
+
+          <div className="trust-strip" aria-label="Why shop on ShopKart">
+            {[
+              ['truck', 'Free Delivery', 'On all orders above ₹499'],
+              ['refresh', 'Easy 7-Day Returns', 'No-questions-asked returns'],
+              ['shield', 'Secure Payments', 'UPI, cards, netbanking & COD'],
+              ['checkCircle', '100% Genuine Products', 'From brand-authorised sellers'],
+            ].map(([icon, title, sub]) => (
+              <div className="trust-item" key={title}>
+                <span className="trust-icon"><Icon name={icon} size={21} /></span>
+                <span className="trust-text"><b>{title}</b><small>{sub}</small></span>
+              </div>
+            ))}
+          </div>
         </>
       )}
     </main>
