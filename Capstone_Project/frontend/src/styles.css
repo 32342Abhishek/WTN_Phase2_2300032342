@@ -3535,3 +3535,22 @@ html,body{overflow-anchor:none}
 @media(min-width:1024px){
   .svc-tabs,.header-inner,.search,.strip-icon{transition:none}
 }
+
+/* Auth pages centered like a dedicated login page (user screenshots
+   2026-12-29): card was left-aligned inside the centered content
+   column with empty space on the right. Auth now spans the full
+   viewport width and centers the card horizontally + vertically
+   (register is taller: it centers horizontally, top spacing fixed).
+   ShopKart identity/details unchanged. */
+.page.auth-page{width:100%;max-width:none;margin:0 auto;
+  display:grid;grid-template-columns:minmax(0,1fr);
+  justify-items:center;align-items:center;align-content:center;
+  min-height:calc(100dvh - 220px);padding:28px 20px 40px;box-sizing:border-box}
+.page.auth-page>.auth-split{width:min(780px,100%);max-width:780px;
+  margin-inline:auto;justify-self:center}
+.page.auth-page>.auth-split-wide{width:min(860px,100%);max-width:860px}
+@media(max-width:760px){
+  .page.auth-page{min-height:0;padding:16px 12px 32px;align-items:start}
+  .page.auth-page>.auth-split,.page.auth-page>.auth-split-wide{
+    width:100%;max-width:520px}
+}
