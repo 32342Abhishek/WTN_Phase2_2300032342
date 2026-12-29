@@ -397,6 +397,21 @@ const STRIP = [
   { label: 'Help', icon: 'info', to: '/help', slug: 'help' },
 ];
 
+const ADMIN_STRIP = [
+  { label: 'Dashboard', icon: 'chart', to: '/admin', tab: 'Dashboard' },
+  { label: 'Products', icon: 'box', to: '/admin?tab=Products', tab: 'Products' },
+  { label: 'Categories', icon: 'layers', to: '/admin?tab=Categories', tab: 'Categories' },
+  { label: 'Inventory', icon: 'list', to: '/admin?tab=Inventory', tab: 'Inventory' },
+  { label: 'Orders', icon: 'truck', to: '/admin?tab=Orders', tab: 'Orders' },
+  { label: 'Payments', icon: 'card', to: '/admin?tab=Payments', tab: 'Payments' },
+  { label: 'Delivery', icon: 'location', to: '/admin?tab=Delivery', tab: 'Delivery' },
+  { label: 'Users', icon: 'users', to: '/admin?tab=Users', tab: 'Users' },
+  { label: 'Reviews', icon: 'star', to: '/admin?tab=Reviews', tab: 'Reviews' },
+  { label: 'Catalogue', icon: 'store', to: '/products' },
+  { label: 'Profile', icon: 'user', to: '/account/settings' },
+  { label: 'Help', icon: 'info', to: '/help' },
+];
+
 export function Header() {
   const { cartCount, wishlist, user, logout, online, products, categoriesList, location, setLocation, myOrders, toast } = useStore();
   const [q, setQ] = useState('');
@@ -535,37 +550,14 @@ export function Header() {
 
   return (
     <header className={`header hdr-${pathname.split('/')[1] || 'home'} ${scrolled ? 'header-scrolled' : ''}`}>
-      <nav className="svc-tabs" aria-label={isAdmin ? 'ShopKart admin' : 'ShopKart services'}>
-        <div className="svc-tabs-inner">
-          {isAdmin ? (<>
-            <Link to="/admin" className={`svc-tab svc-tab-home${pathname === '/admin' ? ' on' : ''}`}>
-              <LogoMark size={24} /><span>ShopKart Admin</span>
-            </Link>
-          </>) : (<>
-          <Link to="/" className={`svc-tab svc-tab-home${pathname.startsWith('/services') || pathname.startsWith('/express') ? '' : ' on'}`}
-            aria-current={pathname.startsWith('/services') ? undefined : 'page'}>
-            <LogoMark size={24} /><span>ShopKart</span>
-          </Link>
-          <Link to="/express" className={`svc-tab svc-tab-express${pathname.startsWith('/express') ? ' on' : ''}`}>
-            <span className="svc-tab-icon"><Icon name="bolt" size={17} filled /></span>
-            <span>Express<small>Grocery in minutes</small></span>
-          </Link>
-          <Link to="/services/loans" className={`svc-tab svc-tab-extra${pathname === '/services/loans' ? ' on' : ''}`}>
-            <span className="svc-tab-icon"><Icon name="wallet" size={17} /></span>
-            <span>Loans<small>EMI &amp; Pay Later</small></span>
-          </Link>
-          <Link to="/services/travel" className={`svc-tab${pathname === '/services/travel' ? ' on' : ''}`}>
-            <span className="svc-tab-icon"><Icon name="plane" size={17} /></span>
-            <span>Travel<small>Trips &amp; stays</small></span>
-          </Link>
-          <Link to="/services/value" className={`svc-tab svc-tab-extra${pathname === '/services/value' ? ' on' : ''}`}>
-            <span className="svc-tab-icon"><Icon name="percent" size={17} /></span>
-            <span>Value Deals<small>Coupons &amp; offers</small></span>
-          </Link>
-          <span className="loc-wrap hdr-loc" ref={locRef}>
+      <div className="header-inner" ref={boxRef}>
+        <Link to={isAdmin ? '/admin' : '/'} className="hdr-logo" aria-label={isAdmin ? 'ShopKart admin dashboard' : 'ShopKart home'}>
+          <LogoMark size={20} /><span>{isAdmin ? <>ShopKart <em>Admin</em></> : 'ShopKart'}</span>
+        </Link>
+        {!isAdmin && <span className="loc-wrap hdr-loc" ref={locRef}>
             <button type="button" className="loc-btn" onClick={toggleLocation} aria-expanded={locOpen} aria-haspopup="true">
               <Icon name="location" size={14} />
-              <span className="loc-text">{hasLocation
+            <span className="loc-text">{hasLocation
                 ? <><b>HOME</b> {location.city ? `${location.city} ` : ''}{location.pincode}</>
                 : <>Location not set&nbsp;<b className="loc-select">Select delivery location</b></>}</span>
               <Icon name="chevronRight" size={13} />
@@ -582,11 +574,7 @@ export function Header() {
                 <button type="button" className="btn btn-primary full" onClick={saveLocation} disabled={!/^\d{6}$/.test(pin)}>Deliver here</button>
               </div>
             )}
-          </span>
-          </>)}
-        </div>
-      </nav>
-      <div className="header-inner" ref={boxRef}>
+          </span>}
         <form className="search" onSubmit={search} role="search">
           <span className="search-lead" aria-hidden="true"><Icon name="search" size={17} /></span>
           <input value={q} onChange={(e) => { setQ(e.target.value); setShowSug(true); }} onFocus={() => setShowSug(true)}
@@ -684,6 +672,8 @@ export function Header() {
                 <button type="button" onClick={() => { setMoreOpen(false); toast('Notification settings saved for this device.', 'info'); }}><Icon name="info" size={15} /> Notification Settings</button>
                 <button type="button" onClick={() => { setMoreOpen(false); toast('24x7 Customer Care: +91 9142552982 · abhishek842634@gmail.com', 'info'); }}><Icon name="phone" size={15} /> 24x7 Customer Care</button>
                 <button type="button" onClick={() => { setMoreOpen(false); toast('Advertise on ShopKart — write to abhishek842634@gmail.com', 'info'); }}><Icon name="chart" size={15} /> Advertise</button>
+                <Link to="/express" onClick={() => setMoreOpen(false)}><Icon name="bolt" size={15} /> Express Grocery</Link>
+                <Link to="/services/travel" onClick={() => setMoreOpen(false)}><Icon name="plane" size={15} /> Travel</Link>
                 <Link to="/services/loans" onClick={() => setMoreOpen(false)}><Icon name="wallet" size={15} /> Loans &amp; Pay Later</Link>
                 <Link to="/services/value" onClick={() => setMoreOpen(false)}><Icon name="percent" size={15} /> Value Deals</Link>
                 <Link to="/orders" onClick={() => setMoreOpen(false)}><Icon name="truck" size={15} /> Track Order</Link>
@@ -703,7 +693,20 @@ export function Header() {
         </nav>
       </div>
 
-      {!isAdmin && <nav className="cat-strip14" aria-label="Shop by category">
+      {isAdmin ? <nav className="cat-strip14 admin-strip" aria-label="Admin sections">
+        {ADMIN_STRIP.map((c) => {
+          const tabParam = new URLSearchParams(locSearch).get('tab');
+          const active = c.tab
+            ? pathname === '/admin' && (tabParam || 'Dashboard') === c.tab
+            : pathname === c.to;
+          return (
+            <Link key={c.label} to={c.to} className={`strip-item${active ? ' on' : ''}`} aria-current={active ? 'page' : undefined}>
+              <span className="strip-icon"><Icon name={c.icon} size={25} strokeWidth={1.6} /></span>
+              <span className="strip-label">{c.label}</span>
+            </Link>
+          );
+        })}
+      </nav> : <nav className="cat-strip14" aria-label="Shop by category">
         {STRIP.map((c) => {
           const active = c.to === '/' ? pathname === '/' : (pathname + locSearch) === c.to || pathname === c.to;
           return (

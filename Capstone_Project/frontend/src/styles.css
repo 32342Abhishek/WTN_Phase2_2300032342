@@ -3594,3 +3594,91 @@ html,body{overflow-anchor:none}
   .auth-nav-btn{padding:8px 9px;font-size:15px}
   .page.auth-page{min-height:0}
 }
+
+/* Admin / account dashboard: wide centered container (user screenshot
+   2026-12-29 — everything looked pushed left with empty right side at
+   1918px, and the sidebar profile block scrolled under the header).
+   Dashboards use a wider column than the storefront (1600px) and the
+   header/footer inner rows align to the same edges on those pages.
+   Sidebar sticks below the real header height (full header at top,
+   compact header once scrolled) so the profile block stays visible. */
+@media(min-width:1024px){
+  .page.admin-page,.page.dash-page{width:min(1600px,calc(100vw - 48px))}
+  body:has(.admin-page) .svc-tabs-inner,
+  body:has(.admin-page) .header-inner,
+  body:has(.admin-page) .footer-grid,
+  body:has(.admin-page) .footer-bar,
+  body:has(.dash-page) .svc-tabs-inner,
+  body:has(.dash-page) .header-inner,
+  body:has(.dash-page) .cat-strip14,
+  body:has(.dash-page) .footer-grid,
+  body:has(.dash-page) .footer-bar{width:min(1600px,calc(100vw - 48px))}
+  .admin-layout,.dash-layout{width:100%;grid-template-columns:262px minmax(0,1fr)}
+  .admin-main,.dash-main,.admin-content{width:100%;min-width:0}
+  .admin-main .table-wrap,.dash-main .table-wrap{width:100%}
+  /* Compact sidebar so the whole menu + profile fits the viewport */
+  .admin-side,.dash-side{padding:16px 14px}
+  .admin-brand{padding-bottom:10px;margin-bottom:8px}
+  .admin-brand-icon{width:38px;height:38px;flex-basis:38px;border-radius:11px}
+  .admin-nav,.dash-nav{gap:2px}
+  .admin-nav-item,.dash-nav-link{padding:7px 12px}
+  .admin-side-foot{margin-top:10px;padding-top:10px;gap:6px}
+  .admin-back-store{padding:6px 12px}
+  /* Sticky below the actual header: admin full header ~128px,
+     customer full header ~194px; compact headers are shorter. */
+  .admin-side{top:142px;max-height:calc(100dvh - 156px)}
+  body:has(.header-scrolled) .admin-side{top:70px;max-height:calc(100dvh - 84px)}
+  .dash-side{top:208px;max-height:calc(100dvh - 222px)}
+  body:has(.header-scrolled) .dash-side{top:108px;max-height:calc(100dvh - 122px)}
+}
+
+/* Admin nav = icon strip below search (user choice 2026-12-29: strip
+   "looks good"); left sidebar removed so content is full-width,
+   centered, equal margins — no left-heavy column. */
+.admin-layout{grid-template-columns:minmax(0,1fr)}
+.admin-topbar .admin-server-status{margin-left:auto}
+.admin-topbar .admin-refresh{margin-left:0}
+@media(min-width:1024px){
+  body:has(.admin-page) .cat-strip14{width:min(1600px,calc(100vw - 48px));margin:0 auto}
+}
+@media(max-width:1023px){
+  .admin-strip{overflow-x:auto;scrollbar-width:none;justify-content:flex-start}
+  .admin-strip::-webkit-scrollbar{display:none}
+  .admin-strip .strip-item{flex:0 0 auto}
+  .admin-topbar{flex-wrap:wrap}
+  .admin-topbar .admin-server-status{margin-left:0}
+}
+
+/* One-line header (user 2026-12-29): small logo + search + account in
+   ONE row for admin and customer; icon/category strip below. The old
+   stacked logo-tabs row is gone (services live in strip + More menu). */
+.hdr-logo{display:inline-flex;align-items:center;gap:8px;flex:none;
+  background:linear-gradient(135deg,#f7b733,#f2a007);border-radius:10px;
+  padding:6px 14px 6px 8px;color:#073f35;font-size:17px;font-weight:800;
+  font-style:italic;letter-spacing:-.3px;white-space:nowrap}
+.hdr-logo:hover{text-decoration:none}
+.hdr-logo em{font-style:italic;color:#0a5c4b}
+.hdr-logo .logo-mark{width:22px;height:22px;border-radius:6px}
+.header-inner{align-items:center}
+.header-inner .search{flex:1 1 auto;min-width:0}
+.hdr-loc{flex:none;max-width:252px}
+.hdr-loc .loc-btn{max-width:252px}
+.hdr-loc .loc-text{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(min-width:1024px){
+  .header-inner{padding:10px 0;gap:22px}
+  .header-scrolled .header-inner{padding:6px 0}
+  /* header is one row + strip now (~130px full, ~88px compact) */
+  .dash-side{top:144px;max-height:calc(100dvh - 158px)}
+  body:has(.header-scrolled) .dash-side{top:102px;max-height:calc(100dvh - 116px)}
+}
+@media(max-width:1100px){.hdr-loc{display:none}}
+@media(max-width:760px){
+  .header-inner{flex-wrap:wrap;gap:8px 12px;padding:8px 12px}
+  .hdr-logo{font-size:15px;padding:5px 11px 5px 7px}
+  .header-inner .search{order:3;flex-basis:100%}
+  .header-nav{margin-left:auto}
+}
+@media(max-width:860px){
+  .dash-layout{grid-template-columns:minmax(0,1fr)}
+  .dash-side{position:static;max-height:none;overflow:visible}
+}

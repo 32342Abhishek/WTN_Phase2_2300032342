@@ -416,30 +416,6 @@ export default function Admin() {
   return (
     <main className="page admin-page">
       <div className="admin-layout">
-        <aside className="admin-side">
-          <div className="admin-brand">
-            <span className="admin-brand-icon"><Icon name="chart" size={22} /></span>
-            <span className="admin-brand-text">
-              <b>Admin Dashboard</b>
-              <small>{user.name} · {user.email}</small>
-            </span>
-          </div>
-          <nav className="admin-nav" role="tablist" aria-label="Admin sections">
-            {TABS.map((t) => (
-              <button key={t} type="button" role="tab" aria-selected={tab === t}
-                className={`admin-nav-item${tab === t ? ' on' : ''}`} onClick={() => setTab(t)}>
-                <Icon name={TAB_ICONS[t]} size={18} />
-                <span>{t}</span>
-                {counts[t] != null && <em className="admin-nav-count">{counts[t]}</em>}
-              </button>
-            ))}
-          </nav>
-          <div className="admin-side-foot">
-            {serverStatus}
-            <Link className="admin-back-store" to="/products"><Icon name="store" size={17} /> Product catalogue</Link>
-            <Link className="admin-back-store" to="/account/settings"><Icon name="user" size={17} /> Admin profile &amp; settings</Link>
-          </div>
-        </aside>
         <section className="admin-main">
           <div className="admin-topbar">
             <div className="admin-topbar-title">
@@ -447,6 +423,7 @@ export default function Admin() {
               <h1>{tab === 'Dashboard' ? 'Overview' : tab}</h1>
               <p className="muted">{TAB_SUBTITLES[tab]}</p>
             </div>
+            {serverStatus}
             <button className="btn btn-small admin-refresh" type="button" onClick={() => fetchAll(true)} disabled={loading}>
               {loading ? 'Refreshing…' : <><Icon name="refresh" size={14} /> Refresh data</>}
             </button>
