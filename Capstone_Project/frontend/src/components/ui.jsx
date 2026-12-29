@@ -397,21 +397,6 @@ const STRIP = [
   { label: 'Help', icon: 'info', to: '/help', slug: 'help' },
 ];
 
-const ADMIN_STRIP = [
-  { label: 'Dashboard', icon: 'chart', to: '/admin' },
-  { label: 'Products', icon: 'box', to: '/admin?tab=Products' },
-  { label: 'Categories', icon: 'layers', to: '/admin?tab=Categories' },
-  { label: 'Inventory', icon: 'list', to: '/admin?tab=Inventory' },
-  { label: 'Orders', icon: 'truck', to: '/admin?tab=Orders' },
-  { label: 'Payments', icon: 'card', to: '/admin?tab=Payments' },
-  { label: 'Delivery', icon: 'location', to: '/admin?tab=Delivery' },
-  { label: 'Users', icon: 'users', to: '/admin?tab=Users' },
-  { label: 'Reviews', icon: 'star', to: '/admin?tab=Reviews' },
-  { label: 'Catalogue', icon: 'store', to: '/products' },
-  { label: 'Profile', icon: 'user', to: '/account/settings' },
-  { label: 'Help', icon: 'info', to: '/help' },
-];
-
 export function Header() {
   const { cartCount, wishlist, user, logout, online, products, categoriesList, location, setLocation, myOrders, toast } = useStore();
   const [q, setQ] = useState('');
@@ -556,11 +541,6 @@ export function Header() {
             <Link to="/admin" className={`svc-tab svc-tab-home${pathname === '/admin' ? ' on' : ''}`}>
               <LogoMark size={24} /><span>ShopKart Admin</span>
             </Link>
-            {[['Dashboard','chart'],['Products','box'],['Orders','truck'],['Users','users'],['Inventory','list'],['Delivery','location'],['Reviews','star']].map(([t,icon]) => (
-              <Link key={t} to={`/admin?tab=${t}`} className="svc-tab">
-                <span className="svc-tab-icon"><Icon name={icon} size={17} /></span><span>{t}</span>
-              </Link>
-            ))}
           </>) : (<>
           <Link to="/" className={`svc-tab svc-tab-home${pathname.startsWith('/services') || pathname.startsWith('/express') ? '' : ' on'}`}
             aria-current={pathname.startsWith('/services') ? undefined : 'page'}>
@@ -723,8 +703,8 @@ export function Header() {
         </nav>
       </div>
 
-      <nav className="cat-strip14" aria-label={isAdmin ? 'Manage ShopKart' : 'Shop by category'}>
-        {(isAdmin ? ADMIN_STRIP : STRIP).map((c) => {
+      {!isAdmin && <nav className="cat-strip14" aria-label="Shop by category">
+        {STRIP.map((c) => {
           const active = c.to === '/' ? pathname === '/' : (pathname + locSearch) === c.to || pathname === c.to;
           return (
             <Link key={c.label} to={c.to} className={`strip-item${active ? ' on' : ''}`} aria-current={active ? 'page' : undefined}>
@@ -733,7 +713,7 @@ export function Header() {
             </Link>
           );
         })}
-      </nav>
+      </nav>}
       {scanOpen && (
         <div className="scan-backdrop" role="dialog" aria-modal="true" aria-label="Scan a product barcode"
           onClick={() => setScanOpen(false)}>
