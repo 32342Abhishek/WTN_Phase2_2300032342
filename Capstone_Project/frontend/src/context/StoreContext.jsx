@@ -212,11 +212,21 @@ export function normalizeOrder(o, fallbackEmail = '') {
     payment: o.paymentMethod || o.payment || 'UPI',
     subtotal: Number(o.subtotal ?? total), delivery: Number(o.delivery ?? 0),
     couponDiscount: Number(o.couponDiscount ?? 0), couponCode: o.couponCode || '',
-    total, status, placedAt: o.createdAt || o.placedAt || new Date().toISOString(),
+    total, status,
+    paymentStatus: o.paymentStatus || o.payment_status || null,
+    paymentId: o.paymentId || null, transactionId: o.transactionId || null,
+    placedAt: o.createdAt || o.placedAt || new Date().toISOString(),
     history: o.history || [{ stage: status, at: o.createdAt || o.placedAt || new Date().toISOString() }],
     backendSynced: true,
   };
 }
+
+// Cheap change signatures so live refreshes only re-render when something
+// the customer can see actually changed (no flicker on every poll).
+const productSignature = (list) => list.map((x) =>
+  [x.id, x.stock, x.price, x.mrp, x.name, x.image].join(':')).join('|');
+const orderSignature = (list) => list.map((x) =>
+  [x.id, x.status, x.total, x.paymentStatus || '', (x.items || []).length].join(':')).join('|');
 
 export function StoreProvider({ children }) {
   const [products, setProducts] = useState(catalog);
@@ -234,6 +244,13 @@ export function StoreProvider({ children }) {
   const [location, setLocationState] = useState(() => (load('sk_location_set', false) ? load('sk_location', null) : null));
   const [toasts, setToasts] = useState([]);
   const toastId = useRef(0);
+  const userRef = useRef(user);
+  const ordersRef = useRef(orders);
+  const productsRef = useRef(products);
+  const ordersLivePrimed = useRef(false); // first live fetch sets the baseline, no toast
+  useEffect(() => { userRef.current = user; }, [user]);
+  useEffect(() => { ordersRef.current = orders; }, [orders]);
+  useEffect(() => { productsRef.current = products; }, [products]);
 
   const toast = useCallback((msg, type = 'success') => {
     const id = ++toastId.current;
@@ -345,6 +362,79 @@ export function StoreProvider({ children }) {
       } catch { /* keep local orders */ }
     })();
   }, [online, user, rememberRemoteId]);
+
+  // ---- Live updates -----------------------------------------------------
+  // Lightweight refreshes used by the orders/tracking pages (every 10s,
+  // paused while the tab is hidden) and the product listing/detail pages
+  // (on focus + a slower interval) so stock, prices and delivery stages
+  // update without a page reload. State is only replaced when the visible
+  // data actually changed, so the cart badge and lists never flicker.
+  const refreshProducts = useCallback(async () => {
+    if (onlineRef.current === false) return false;
+    try {
+      const { data } = await api.get('/api/products', { timeout: 6000 });
+      const list = (Array.isArray(data) ? data : (data?.products || data?.content || []))
+        .map(normalizeProduct);
+      if (!list.length) return false;
+      onlineRef.current = true; setOnline(true);
+      if (productSignature(list) !== productSignature(productsRef.current)) setProducts(list);
+      return true;
+    } catch (e) {
+      if (isNetworkError(e)) { onlineRef.current = false; setOnline(false); }
+      return false;
+    }
+  }, []);
+
+  const refreshOrders = useCallback(async () => {
+    const u = userRef.current;
+    const uid = numericId(u?.id);
+    if (onlineRef.current === false || !u || !uid) return { ok: false };
+    try {
+      const url = u.role === 'ADMIN' ? '/api/orders' : `/api/orders/user/${uid}`;
+      const { data } = await api.get(url, { timeout: 6000 });
+      const rows = (Array.isArray(data) ? data : []).map((o) => normalizeOrder(o, u.email));
+      onlineRef.current = true; setOnline(true);
+      const local = ordersRef.current;
+      const byId = new Map(local.map((o) => [String(o.id), o]));
+      const stageChanges = [];
+      rows.forEach((o) => {
+        const prev = byId.get(String(o.id));
+        if (prev && prev.status !== o.status) stageChanges.push({ id: o.id, status: o.status });
+        // Keep the richer local timeline; append the new stage when the
+        // backend only reports the current status.
+        let history = o.history;
+        if (prev?.history?.length > 1 || (prev && prev.status !== o.status)) {
+          history = [...(prev.history || [])];
+          if (!history.some((h) => h.stage === o.status)) {
+            history.push({ stage: o.status, at: new Date().toISOString() });
+          }
+        } else if (prev?.history?.length) history = prev.history;
+        byId.set(String(o.id), {
+          ...prev, ...o, history,
+          payment: prev?.payment || o.payment,
+          paymentId: o.paymentId || prev?.paymentId || null,
+          transactionId: o.transactionId || prev?.transactionId || null,
+          paymentStatus: o.paymentStatus || prev?.paymentStatus || null,
+          address: o.address?.line ? o.address : (prev?.address || o.address),
+          items: o.items?.length ? o.items : (prev?.items || []),
+        });
+      });
+      const merged = [...byId.values()]
+        .sort((x, y) => new Date(y.placedAt) - new Date(x.placedAt));
+      if (orderSignature(merged) !== orderSignature(local)) setOrders(merged);
+      // Toast on a delivery-stage change, but not for the first fetch of
+      // the session (that one only establishes the baseline).
+      if (ordersLivePrimed.current) {
+        stageChanges.forEach(({ id, status }) =>
+          toast(`Order ${id} update: ${stageLabel(status)}`, 'info'));
+      }
+      ordersLivePrimed.current = true;
+      return { ok: true, at: new Date(), changed: stageChanges.length > 0 };
+    } catch (e) {
+      if (isNetworkError(e)) { onlineRef.current = false; setOnline(false); }
+      return { ok: false };
+    }
+  }, [toast]);
 
   const productPayload = useCallback((id) => {
     const prod = products.find((x) => String(x.id) === String(id)) || {};
@@ -583,7 +673,7 @@ export function StoreProvider({ children }) {
   // longer possible, so this just starts the OTP flow.
   const register = useCallback((name, email, password) => registerAccount({ name, email, password }), [registerAccount]);
 
-  const logout = useCallback(() => { syncedFor.current = null; setUser(null); toast('Logged out. See you soon!', 'info'); }, [toast]);
+  const logout = useCallback(() => { syncedFor.current = null; ordersLivePrimed.current = false; setUser(null); toast('Logged out. See you soon!', 'info'); }, [toast]);
 
   // Place order. Backend up + real account: POST /api/orders with the
   // backend's exact shape (order-service then reduces inventory and
@@ -599,6 +689,7 @@ export function StoreProvider({ children }) {
         userId: uid,
         customerName: draft.address?.name || user.name,
         email: user.email,
+        customerEmail: draft.customerEmail || user.email,
         phone: draft.address?.phone || '',
         address: draft.address?.line || '',
         city: draft.address?.city || '',
@@ -613,11 +704,19 @@ export function StoreProvider({ children }) {
       const { data } = await api.post('/api/orders', payload); // throws on HTTP error
       apiOrder = data;
       const method = (draft.paymentMethod || '').toUpperCase();
-      if (method === 'UPI' || method === 'CARD') {
+      // Razorpay payments are recorded by /api/payments/razorpay/verify
+      // (signature check) instead of the plain payment create.
+      if ((method === 'UPI' || method === 'CARD') && !draft.skipPaymentRecord) {
         try {
           const { data: pay } = await api.post('/api/payments', {
             orderId: data.id, userId: uid, amount: draft.total, method,
             upiId: draft.upiId || undefined, cardNumber: draft.cardNumber || undefined,
+            // Payment OTP already verified before the order was placed;
+            // a locally simulated OTP (server unreachable) is not sent.
+            otpVerificationId: draft.otpVerificationId
+              && !String(draft.otpVerificationId).startsWith('local-')
+              ? draft.otpVerificationId : undefined,
+            customerEmail: draft.customerEmail || user.email,
           });
           paymentInfo = pay;
           if (String(pay?.status).toUpperCase() === 'FAILED') {
@@ -631,18 +730,170 @@ export function StoreProvider({ children }) {
       id: apiOrder ? String(apiOrder.id) : `SK${Date.now().toString().slice(-8)}`,
       orderNumber: apiOrder?.orderNumber || null,
       backendSynced: !!apiOrder,
-      paymentId: paymentInfo?.id || null,
-      transactionId: paymentInfo?.transactionId || null,
+      paymentId: paymentInfo?.id || draft.paymentId || null,
+      transactionId: paymentInfo?.transactionId || draft.transactionId || null,
+      paymentStatus: paymentInfo?.status
+        || draft.paymentStatus
+        || ((draft.paymentMethod || '').toUpperCase() === 'COD' ? 'PENDING' : 'PAID'),
       userEmail: user?.email || draft.address?.email || 'guest@shopkart.in',
       status: 'PLACED',
       placedAt: new Date().toISOString(),
       history: [{ stage: 'PLACED', at: new Date().toISOString() }],
     };
-    delete order.cardNumber; delete order.upiId; // never persist payment secrets
+    // never persist payment secrets or one-time verification ids
+    delete order.cardNumber; delete order.upiId;
+    delete order.otpVerificationId; delete order.skipPaymentRecord;
     setOrders((o) => [order, ...o]);
     clearCart();
     return order;
   }, [online, user, clearCart, toast]);
+
+  // ---- Payment OTP (bank-style, for UPI / Card checkout) ----------------
+  // POST /api/payments/otp/request {userId, channel, destination, amount,
+  // method} -> {verificationId, message, otpMode, maskedDestination,
+  // expiresInMinutes, demoOtp?}; POST /api/payments/otp/verify
+  // {verificationId, otp} -> {verified:true} or 400 {message}.
+  // When the backend is unreachable (or the account only exists on this
+  // device) the OTP is simulated locally and shown in the professional
+  // on-screen banner, exactly like the auth OTP flow, so checkout still
+  // completes. A real backend rejection is surfaced, never masked.
+  const localPaymentOtp = useCallback(({ channel, destination, amount, method }) => {
+    const otp = genOtp();
+    const verificationId = `local-${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
+    save('sk_pending_payment_otp', {
+      verificationId, otp, channel, destination, amount, method,
+      expiresAt: Date.now() + 5 * 60 * 1000, attempts: 0,
+    });
+    return {
+      ok: true, verificationId, channel, destination,
+      maskedDestination: maskDestination(channel, destination),
+      otpMode: 'local', displayOtp: otp, localOnly: true,
+      message: null, expiresInMinutes: 5,
+    };
+  }, []);
+
+  const requestPaymentOtp = useCallback(async ({ channel = 'EMAIL', destination, amount, method }) => {
+    const ch = channel === 'PHONE' ? 'PHONE' : 'EMAIL';
+    const dest = ch === 'PHONE'
+      ? normalizePhone(destination)
+      : String(destination || '').trim().toLowerCase();
+    const uid = numericId(userRef.current?.id);
+    if (onlineRef.current !== false && uid) {
+      try {
+        const { data } = await api.post('/api/payments/otp/request', {
+          userId: uid, channel: ch, destination: dest, amount, method,
+        }, AUTH_OPTS);
+        onlineRef.current = true; setOnline(true);
+        return {
+          ok: true, verificationId: data?.verificationId, channel: ch, destination: dest,
+          maskedDestination: data?.maskedDestination || maskDestination(ch, dest),
+          otpMode: data?.otpMode || (data?.demoOtp ? 'demo' : 'real'),
+          displayOtp: data?.demoOtp || data?.displayOtp || null,
+          localOnly: false, message: data?.message || null,
+          expiresInMinutes: Number(data?.expiresInMinutes || 5),
+        };
+      } catch (e) {
+        if (!isNetworkError(e) && !isMissingEndpoint(e)) {
+          return { ok: false, error: apiMsg(e, 'Could not send the payment OTP. Please check your details and try again.') };
+        }
+        // Backend down / endpoint not available yet: local simulation below.
+        if (isNetworkError(e)) { onlineRef.current = false; setOnline(false); }
+      }
+    }
+    return localPaymentOtp({ channel: ch, destination: dest, amount, method });
+  }, [localPaymentOtp]);
+
+  const verifyPaymentOtp = useCallback(async ({ verificationId, otp }) => {
+    const code = String(otp || '').trim();
+    if (String(verificationId || '').startsWith('local-')) {
+      const pending = load('sk_pending_payment_otp', null);
+      if (!pending || pending.verificationId !== verificationId) {
+        return { ok: false, error: 'This OTP is no longer valid. Please resend a new OTP.' };
+      }
+      if (Date.now() > pending.expiresAt) {
+        return { ok: false, error: 'This OTP has expired. Please resend a new OTP.' };
+      }
+      if (code !== pending.otp) {
+        save('sk_pending_payment_otp', { ...pending, attempts: (pending.attempts || 0) + 1 });
+        return { ok: false, error: 'Incorrect OTP. Please check the 6-digit code and try again.' };
+      }
+      localStorage.removeItem('sk_pending_payment_otp');
+      return { ok: true, verified: true };
+    }
+    try {
+      const { data } = await api.post('/api/payments/otp/verify',
+        { verificationId, otp: code }, AUTH_OPTS);
+      if (data?.verified === false) {
+        return { ok: false, error: data?.message || 'Incorrect OTP. Please try again.' };
+      }
+      return { ok: true, verified: true };
+    } catch (e) {
+      if (isNetworkError(e)) {
+        // Not a wrong OTP: let the customer retry the same code.
+        return { ok: false, retryable: true, error: 'Connection lost while verifying. Please check your connection and try again with the same OTP.' };
+      }
+      return { ok: false, error: apiMsg(e, 'Incorrect or expired OTP. Please try again or resend a new OTP.') };
+    }
+  }, []);
+
+  // ---- Razorpay gateway ---------------------------------------------------
+  // The key id always comes from the backend (gateway config / order
+  // response); nothing is hardcoded in the frontend.
+  const getGatewayConfig = useCallback(async () => {
+    try {
+      const { data } = await api.get('/api/payments/gateway/config', { timeout: 6000 });
+      return {
+        razorpayEnabled: !!(data?.razorpayEnabled && (data?.keyId || data?.key_id)),
+        keyId: data?.keyId || data?.key_id || null,
+        mode: data?.mode || null,
+      };
+    } catch {
+      return { razorpayEnabled: false, keyId: null, mode: null };
+    }
+  }, []);
+
+  const createRazorpayOrder = useCallback(async ({ amount, receipt }) => {
+    try {
+      const { data } = await api.post('/api/payments/razorpay/order', {
+        amount, userId: numericId(userRef.current?.id), receipt,
+      }, AUTH_OPTS);
+      if (!data?.razorpayOrderId) return { ok: false, error: 'Could not start the Razorpay payment. Please try again.' };
+      return {
+        ok: true, razorpayOrderId: data.razorpayOrderId,
+        amountPaise: data.amountPaise, currency: data.currency || 'INR',
+        keyId: data.keyId || null,
+      };
+    } catch (e) {
+      return { ok: false, error: apiMsg(e, 'Could not start the Razorpay payment. Please try again.') };
+    }
+  }, []);
+
+  const verifyRazorpayPayment = useCallback(async ({
+    orderId, amount, razorpayOrderId, razorpayPaymentId, razorpaySignature,
+  }) => {
+    try {
+      const { data } = await api.post('/api/payments/razorpay/verify', {
+        orderId: numericId(orderId) ?? orderId,
+        userId: numericId(userRef.current?.id),
+        amount, method: 'RAZORPAY',
+        razorpayOrderId, razorpayPaymentId, razorpaySignature,
+      }, AUTH_OPTS);
+      return { ok: true, payment: data };
+    } catch (e) {
+      return { ok: false, error: apiMsg(e, 'Payment verification failed. Please retry verification.') };
+    }
+  }, []);
+
+  // Attach a verified gateway payment to the local order record.
+  const updateOrderPayment = useCallback((orderId, payment) => {
+    if (!payment) return;
+    setOrders((list) => list.map((o) => (String(o.id) === String(orderId) ? {
+      ...o,
+      paymentId: payment.id || o.paymentId || null,
+      transactionId: payment.transactionId || payment.razorpayPaymentId || o.transactionId || null,
+      paymentStatus: payment.status || 'PAID',
+    } : o)));
+  }, []);
 
   const advanceOrder = useCallback((id) => {
     // Compute the next stage from current state first: a cancelled or
@@ -722,6 +973,9 @@ export function StoreProvider({ children }) {
     addToCart, setQty, removeFromCart, clearCart, toggleWishlist, inWishlist, addDemoTrio,
     login, register, registerAccount, verifyOtp, resendOtp, requestOtp, requestLoginOtp, logout,
     placeOrder, advanceOrder, cancelOrder, setOrderStatus, saveProduct, deleteProduct,
+    refreshProducts, refreshOrders,
+    requestPaymentOtp, verifyPaymentOtp,
+    getGatewayConfig, createRazorpayOrder, verifyRazorpayPayment, updateOrderPayment,
     categoriesList, setCategoriesList, setOnline, recent, markViewed, location, setLocation,
   };
   return <StoreCtx.Provider value={value}>{children}</StoreCtx.Provider>;

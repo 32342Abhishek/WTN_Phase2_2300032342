@@ -24,6 +24,9 @@ public class Payment {
     private String cardNumber;
     private String status;
     private String transactionId;
+    // Razorpay order id (order_...) when paid through the gateway; null otherwise.
+    private String razorpayOrderId;
+    private String customerEmail;
     private LocalDateTime createdAt = LocalDateTime.now();
 
     public Payment() {
@@ -47,6 +50,10 @@ public class Payment {
     public void setStatus(String status) { this.status = status; }
     public String getTransactionId() { return transactionId; }
     public void setTransactionId(String transactionId) { this.transactionId = transactionId; }
+    public String getRazorpayOrderId() { return razorpayOrderId; }
+    public void setRazorpayOrderId(String razorpayOrderId) { this.razorpayOrderId = razorpayOrderId; }
+    public String getCustomerEmail() { return customerEmail; }
+    public void setCustomerEmail(String customerEmail) { this.customerEmail = customerEmail; }
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
 }

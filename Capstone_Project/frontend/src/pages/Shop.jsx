@@ -6,8 +6,31 @@ import Product360 from '../components/Product360.jsx';
 import api from '../api.js';
 import { deliveryDate, discountPct, emiPerMonth, formatINR, matchesQuery } from '../data/catalog.js';
 
+// Keep stock/prices fresh without a reload: refresh on mount, when the
+// tab regains focus/visibility, and on a light 30s interval while visible.
+// StoreContext only replaces product state when visible data changed, so
+// the grid and cart badge do not flicker.
+function useLiveStock() {
+  const { online, refreshProducts } = useStore();
+  useEffect(() => {
+    if (online !== true) return undefined;
+    const tick = () => { if (document.visibilityState !== 'hidden') refreshProducts(); };
+    tick();
+    const timer = setInterval(tick, 30000);
+    const onVisible = () => { if (document.visibilityState === 'visible') refreshProducts(); };
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('focus', onVisible);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('focus', onVisible);
+    };
+  }, [online, refreshProducts]);
+}
+
 export function Listing() {
   const { products, loadingProducts, categoriesList } = useStore();
+  useLiveStock();
   const [params, setParams] = useSearchParams();
   const q = params.get('q') || '';
   const cat = params.get('cat') || '';
@@ -181,6 +204,7 @@ export function ProductDetail() {
   const { productById, products, addToCart, toggleWishlist, inWishlist, user, toast,
     markViewed, recent, location, setLocation, online } = useStore();
   const navigate = useNavigate();
+  useLiveStock();
   const p = productById(id);
   const [qty, setQtyLocal] = useState(1);
   const [pincode, setPincode] = useState(location?.pincode || '');

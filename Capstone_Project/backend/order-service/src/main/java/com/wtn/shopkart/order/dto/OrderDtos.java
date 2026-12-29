@@ -29,7 +29,8 @@ public final class OrderDtos {
             String pincode,
             String paymentMethod,
             double totalAmount,
-            @NotEmpty(message = "items must not be empty") @Valid List<OrderItemRequest> items) {
+            @NotEmpty(message = "items must not be empty") @Valid List<OrderItemRequest> items,
+            String customerEmail) {
     }
 
     public record StatusRequest(String status) {

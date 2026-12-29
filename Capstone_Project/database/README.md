@@ -4,7 +4,7 @@ ShopKart uses **MySQL by default** — **one single database named
 `Ecommerce`** shared by all 7 business microservices. The services stay
 separated/grouped inside it because every table carries its owning
 service's prefix, and each service only reads/writes its own tables
-(**12 tables** in total inside `Ecommerce`):
+(**13 tables** in total inside `Ecommerce`):
 
 | Service | Tables in `Ecommerce` |
 |---|---|
@@ -12,7 +12,7 @@ service's prefix, and each service only reads/writes its own tables
 | product-service | `product_categories`, `product_products`, `product_reviews` |
 | cart-service | `cart_items`, `cart_wishlist_items` |
 | order-service | `order_orders`, `order_order_items` |
-| payment-service | `payment_payments` |
+| payment-service | `payment_payments`, `payment_otps` |
 | inventory-service | `inventory_items` |
 | delivery-service | `delivery_shipments`, `delivery_events` |
 

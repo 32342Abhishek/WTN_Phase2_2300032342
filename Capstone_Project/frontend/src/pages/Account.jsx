@@ -1,8 +1,9 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { STAGES, stageLabel, useStore } from '../context/StoreContext.jsx';
+import { normalizePhone, STAGES, stageLabel, useStore } from '../context/StoreContext.jsx';
 import { EmptyState, Icon, Logo, ProductCard, ProductImg } from '../components/ui.jsx';
 import OtpScreen from '../components/Otp.jsx';
+import PaymentOtp from '../components/PaymentOtp.jsx';
 import { coupons, deliveryDate, emiPerMonth, formatINR, heroImages } from '../data/catalog.js';
 
 export function priceSummary(cartDetailed, couponCode) {
@@ -31,6 +32,74 @@ function SummaryBox({ s, couponCode }) {
       {s.total >= 3000 && <div><span>No-Cost EMI</span><b>{formatINR(emiPerMonth(s.total))}/month × 12</b></div>}
       {s.subtotal > 0 && s.subtotal < 499 && <p className="muted">Add {formatINR(499 - s.subtotal)} more for FREE delivery</p>}
     </div>
+  );
+}
+
+// Load Razorpay Checkout on demand (only when the gateway is enabled on
+// the server). Resolves with window.Razorpay; rejects if the script cannot
+// be loaded so checkout can show a clear error and keep the cart safe.
+let razorpayScriptPromise = null;
+function loadRazorpayCheckout() {
+  if (window.Razorpay) return Promise.resolve(window.Razorpay);
+  if (!razorpayScriptPromise) {
+    razorpayScriptPromise = new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = 'https://checkout.razorpay.com/v1/checkout.js';
+      script.async = true;
+      script.onload = () => (window.Razorpay
+        ? resolve(window.Razorpay)
+        : reject(new Error('Razorpay Checkout did not initialise')));
+      script.onerror = () => {
+        razorpayScriptPromise = null;
+        reject(new Error('Could not load Razorpay Checkout'));
+      };
+      document.body.appendChild(script);
+    });
+  }
+  return razorpayScriptPromise;
+}
+
+// Poll the backend every 10 seconds for order/delivery updates while the
+// tab is visible; refresh immediately when the tab becomes visible again.
+// Returns the last successful update time for the "Live updates" indicator.
+function useLiveOrders() {
+  const { online, user, refreshOrders } = useStore();
+  const [updatedAt, setUpdatedAt] = useState(null);
+  const active = online === true && !!user && /^\d+$/.test(String(user.id ?? ''));
+  useEffect(() => {
+    if (!active) return undefined;
+    let cancelled = false;
+    const tick = async () => {
+      if (document.visibilityState === 'hidden') return; // pause when hidden
+      const r = await refreshOrders();
+      if (!cancelled && r?.ok) setUpdatedAt(r.at || new Date());
+    };
+    tick();
+    const timer = setInterval(tick, 10000);
+    const onVisible = () => { if (document.visibilityState === 'visible') tick(); };
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('focus', onVisible);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('focus', onVisible);
+    };
+  }, [active, refreshOrders]);
+  return { active, updatedAt };
+}
+
+function LiveUpdates({ active, updatedAt }) {
+  if (!active && !updatedAt) return null;
+  const time = updatedAt
+    ? updatedAt.toLocaleTimeString('en-IN', { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' })
+    : null;
+  return (
+    <p className="live-updates" role="status">
+      <i className={`live-dot ${active ? 'on' : ''}`} aria-hidden="true" />
+      <span>{active ? 'Live updates' : 'Live updates paused'}</span>
+      {time && <span className="muted">· Updated {time}</span>}
+    </p>
   );
 }
 
@@ -111,7 +180,11 @@ export function Wishlist() {
 const emptyAddress = { name: '', phone: '', pincode: '', city: '', state: '', line: '' };
 
 export function Checkout() {
-  const { cartDetailed, user, placeOrder, toast, online, location } = useStore();
+  const {
+    cartDetailed, user, placeOrder, toast, online, location,
+    requestPaymentOtp, verifyPaymentOtp,
+    getGatewayConfig, createRazorpayOrder, verifyRazorpayPayment, updateOrderPayment,
+  } = useStore();
   const navigate = useNavigate();
   const saved = useMemo(() => { try { return JSON.parse(localStorage.getItem('sk_addresses') || '[]'); } catch { return []; } }, []);
   const [address, setAddress] = useState(saved[0] || { ...emptyAddress, name: user?.name || '', phone: user?.phone || '', pincode: location?.pincode || '', city: location?.city || '' });
@@ -120,10 +193,29 @@ export function Checkout() {
   const [card, setCard] = useState({ number: '', expiry: '', cvv: '', name: '' });
   const [error, setError] = useState('');
   const [placing, setPlacing] = useState(false);
+  const [placingLabel, setPlacingLabel] = useState('');
+  const [gateway, setGateway] = useState({ razorpayEnabled: false, keyId: null, mode: null });
+  // Payment OTP step: { destinations, channel, initialResult, draft, amount, methodLabel }
+  const [otpStep, setOtpStep] = useState(null);
+  const [otpFinalising, setOtpFinalising] = useState(false);
+  // Razorpay payment captured but order/verify still to finish (retryable
+  // without paying again): { draft, amount, response, orderId, message }
+  const [pendingVerify, setPendingVerify] = useState(null);
   const couponCode = localStorage.getItem('sk_coupon') || '';
   const s = priceSummary(cartDetailed, couponCode);
 
-  if (!cartDetailed.length) return <main className="page"><EmptyState icon="cart" title="Your cart is empty"><Link className="btn btn-primary" to="/products">Shop Now</Link></EmptyState></main>;
+  // Razorpay is offered only when the server says it is configured.
+  useEffect(() => {
+    let cancelled = false;
+    if (online === false) { setGateway({ razorpayEnabled: false, keyId: null, mode: null }); return undefined; }
+    getGatewayConfig().then((cfg) => { if (!cancelled) setGateway(cfg); });
+    return () => { cancelled = true; };
+  }, [online, getGatewayConfig]);
+
+  // If Razorpay disappears (server went offline) while selected, fall back.
+  useEffect(() => {
+    if (pay === 'RAZORPAY' && !gateway.razorpayEnabled) setPay('UPI');
+  }, [pay, gateway.razorpayEnabled]);
 
   const validate = () => {
     if (!address.name.trim()) return 'Please enter your name';
@@ -144,47 +236,290 @@ export function Checkout() {
     return '';
   };
 
+  // Snapshot the order at Place Order time so later cart edits cannot
+  // change the amount the OTP / Razorpay payment was authorised for.
+  const buildDraft = (extra = {}) => ({
+    items: cartDetailed.map(({ product: p, qty }) => ({ id: p.id, name: p.name, image: p.image, price: p.price, mrp: p.mrp, qty })),
+    address,
+    payment: pay === 'CARD' ? `Card •••• ${card.number.replace(/\s/g, '').slice(-4)}`
+      : pay === 'UPI' ? `UPI (${upi.trim()})`
+      : pay === 'RAZORPAY' ? 'Razorpay (UPI / Card / Netbanking / Wallets)'
+      : 'Cash on Delivery',
+    paymentMethod: pay,
+    upiId: pay === 'UPI' ? upi.trim() : undefined,
+    cardNumber: pay === 'CARD' ? card.number.replace(/\s/g, '') : undefined,
+    customerEmail: user?.email || undefined,
+    subtotal: s.subtotal, delivery: s.delivery,
+    couponDiscount: s.couponDiscount, couponCode: s.couponValid ? couponCode : '',
+    total: s.total,
+    ...extra,
+  });
+
+  const saveAddress = () => {
+    const all = [address, ...saved.filter((a) => JSON.stringify(a) !== JSON.stringify(address))].slice(0, 3);
+    localStorage.setItem('sk_addresses', JSON.stringify(all));
+  };
+
+  const finishOrder = async (draft) => {
+    const order = await placeOrder(draft);
+    localStorage.removeItem('sk_coupon');
+    toast('Order placed successfully');
+    navigate(`/order-success/${order.id}`);
+    return order;
+  };
+
+  const orderError = (err) => err?.response?.data?.message
+    || 'Order could not be placed on the server. Your cart is safe — please try again.';
+
+  // UPI / Card: request the payment OTP first; the order and payment are
+  // created only after the OTP is verified on the next step.
+  const startPaymentOtp = async (draft) => {
+    const email = (user?.email || '').trim().toLowerCase();
+    const phone = normalizePhone(user?.phone || address.phone);
+    const destinations = [
+      ...(email ? [{ channel: 'EMAIL', destination: email }] : []),
+      ...(/^\d{10}$/.test(phone) ? [{ channel: 'PHONE', destination: phone }] : []),
+    ];
+    if (!destinations.length) {
+      setError('Please add an email or 10-digit phone number so we can send the payment OTP.');
+      return;
+    }
+    const channel = destinations[0].channel;
+    setPlacing(true); setPlacingLabel('Sending payment OTP…');
+    const r = await requestPaymentOtp({
+      channel, destination: destinations[0].destination,
+      amount: draft.total, method: pay,
+    });
+    setPlacing(false); setPlacingLabel('');
+    if (!r.ok) { setError(r.error || 'Could not send the payment OTP. Please try again.'); return; }
+    setOtpStep({
+      destinations, channel, initialResult: r, draft, amount: draft.total,
+      methodLabel: pay === 'CARD' ? 'Credit / Debit Card' : 'UPI',
+    });
+    window.scrollTo(0, 0);
+  };
+
+  const onPaymentOtpVerified = async (verificationId) => {
+    if (!otpStep) return;
+    setOtpFinalising(true);
+    try {
+      await finishOrder({ ...otpStep.draft, otpVerificationId: verificationId });
+    } catch (err) {
+      setOtpFinalising(false);
+      setOtpStep(null);
+      setError(`OTP verified, but the order could not be placed. ${orderError(err)}`);
+    }
+  };
+
+  // Razorpay: create the gateway order, open Razorpay Checkout, and only
+  // after a successful payment place the ShopKart order and verify the
+  // signature on the server. Dismiss/failure leaves no paid order behind.
+  const startRazorpay = async (draft) => {
+    setPlacing(true); setPlacingLabel('Opening secure Razorpay payment…');
+    let Razorpay;
+    try {
+      Razorpay = await loadRazorpayCheckout();
+    } catch {
+      setPlacing(false); setPlacingLabel('');
+      setError('Could not load Razorpay Checkout. Please check your connection and try again — your cart is safe and you have not been charged.');
+      return;
+    }
+    const receipt = `SK${Date.now().toString().slice(-10)}`;
+    const created = await createRazorpayOrder({ amount: draft.total, receipt });
+    if (!created.ok) {
+      setPlacing(false); setPlacingLabel('');
+      setError(created.error || 'Could not start the Razorpay payment. Please try again.');
+      return;
+    }
+    const keyId = created.keyId || gateway.keyId;
+    if (!keyId) {
+      setPlacing(false); setPlacingLabel('');
+      setError('Razorpay is not configured on the server. Please choose UPI, Card or Cash on Delivery.');
+      return;
+    }
+    let handlerCalled = false;
+    const rzp = new Razorpay({
+      key: keyId,
+      amount: created.amountPaise ?? Math.round(draft.total * 100),
+      currency: created.currency || 'INR',
+      name: 'ShopKart',
+      description: 'Payment for your ShopKart order',
+      order_id: created.razorpayOrderId,
+      prefill: {
+        name: address.name || user?.name || '',
+        email: user?.email || '',
+        contact: normalizePhone(address.phone || user?.phone || ''),
+      },
+      theme: { color: '#0a5c4b' },
+      modal: {
+        ondismiss: () => {
+          if (handlerCalled) return;
+          setPlacing(false); setPlacingLabel('');
+          setError('Razorpay payment was cancelled. Your order has not been placed and you have not been charged — tap Place Order to try again.');
+        },
+      },
+      handler: async (response) => {
+        handlerCalled = true;
+        setPlacingLabel('Verifying your payment…');
+        await completeRazorpay(draft, response, null);
+      },
+    });
+    rzp.on('payment.failed', (resp) => {
+      const reason = resp?.error?.description || resp?.error?.reason || '';
+      setPlacing(false); setPlacingLabel('');
+      setError(`Razorpay payment failed${reason ? `: ${reason}` : ''}. Your order has not been marked as paid — please try again.`);
+    });
+    rzp.open();
+  };
+
+  // Place the ShopKart order (once) and verify the Razorpay signature.
+  // If either step fails after the customer has paid, keep everything
+  // needed to retry finishing the order without paying again.
+  const completeRazorpay = async (draft, response, existingOrderId) => {
+    setPlacing(true); setPlacingLabel('Verifying your payment…');
+    let orderId = existingOrderId;
+    try {
+      if (!orderId) {
+        const order = await placeOrder({
+          ...draft, skipPaymentRecord: true, paymentStatus: 'PENDING',
+          transactionId: response.razorpay_payment_id,
+        });
+        orderId = order.id;
+      }
+      const verified = await verifyRazorpayPayment({
+        orderId, amount: draft.total,
+        razorpayOrderId: response.razorpay_order_id,
+        razorpayPaymentId: response.razorpay_payment_id,
+        razorpaySignature: response.razorpay_signature,
+      });
+      if (!verified.ok) throw new Error(verified.error || 'Payment verification failed.');
+      updateOrderPayment(orderId, verified.payment);
+      localStorage.removeItem('sk_coupon');
+      setPendingVerify(null);
+      setPlacing(false); setPlacingLabel('');
+      toast('Payment successful. Order placed successfully');
+      navigate(`/order-success/${orderId}`);
+    } catch (err) {
+      setPlacing(false); setPlacingLabel('');
+      setPendingVerify({
+        draft, amount: draft.total, response, orderId,
+        message: err?.message || orderError(err),
+      });
+      window.scrollTo(0, 0);
+    }
+  };
+
   const submit = async (e) => {
     e.preventDefault();
     const err = validate();
     if (err) { setError(err); return; }
-    setError(''); setPlacing(true);
-    // Save address for next time
-    const all = [address, ...saved.filter((a) => JSON.stringify(a) !== JSON.stringify(address))].slice(0, 3);
-    localStorage.setItem('sk_addresses', JSON.stringify(all));
-    let order;
-    try {
-      order = await placeOrder({
-        items: cartDetailed.map(({ product: p, qty }) => ({ id: p.id, name: p.name, image: p.image, price: p.price, mrp: p.mrp, qty })),
-        address, payment: pay === 'CARD' ? `Card •••• ${card.number.replace(/\s/g, '').slice(-4)}` : pay === 'UPI' ? `UPI (${upi})` : 'Cash on Delivery',
-        paymentMethod: pay, upiId: pay === 'UPI' ? upi.trim() : undefined,
-        cardNumber: pay === 'CARD' ? card.number.replace(/\s/g, '') : undefined,
-        subtotal: s.subtotal, delivery: s.delivery, couponDiscount: s.couponDiscount, couponCode: s.couponValid ? couponCode : '',
-        total: s.total,
-      });
-    } catch (err) {
-      setPlacing(false);
-      setError(err?.response?.data?.message || 'Order could not be placed on the server. Your cart is safe — please try again.');
+    setError('');
+    saveAddress();
+    const draft = buildDraft();
+    if (pay === 'COD') {
+      // Cash on Delivery needs no OTP and no gateway: place directly.
+      setPlacing(true); setPlacingLabel('Placing order…');
+      try { await finishOrder(draft); } catch (err2) { setError(orderError(err2)); }
+      setPlacing(false); setPlacingLabel('');
       return;
     }
-    localStorage.removeItem('sk_coupon');
-    setPlacing(false);
-    toast('Order placed successfully');
-    navigate(`/order-success/${order.id}`);
+    if (pay === 'RAZORPAY') { await startRazorpay(draft); return; }
+    await startPaymentOtp(draft);
   };
 
   const field = (label, key, props = {}) => (
     <label className="field">{label}<input value={address[key]} onChange={(e) => setAddress({ ...address, [key]: e.target.value })} {...props} /></label>
   );
 
+  const steps = (active) => (
+    <ol className="checkout-steps">
+      <li className="done"><span className="step-num"><Icon name="check" size={13} /></span> Cart</li>
+      <li className={active > 2 ? 'done' : 'on'}>
+        <span className="step-num">{active > 2 ? <Icon name="check" size={13} /> : '2'}</span> Delivery Address
+      </li>
+      <li className={active >= 3 ? 'on' : ''}><span className="step-num">3</span> {active === 3 ? 'Payment Verification' : 'Payment'}</li>
+      <li><span className="step-num">4</span> Order Complete</li>
+    </ol>
+  );
+
+  // Razorpay paid but finishing the order needs a retry.
+  if (pendingVerify) return (
+    <main className="page"><h1>Checkout</h1>{steps(3)}
+      <div className="two-col">
+        <section className="panel">
+          <div className="otp-screen payment-otp">
+            <div className="empty-icon otp-icon"><Icon name="alert" size={32} strokeWidth={1.5} /></div>
+            <h1>Payment received — finishing your order</h1>
+            <p className="muted">
+              Your Razorpay payment of <b>{formatINR(pendingVerify.amount)}</b> was received,
+              but we could not finish placing your order yet. Please retry — you will not be charged again.
+            </p>
+            <p className="error-box"><Icon name="alert" size={17} /><span>{pendingVerify.message}</span></p>
+            <button
+              type="button" className="btn btn-buy big full" disabled={placing}
+              onClick={() => completeRazorpay(pendingVerify.draft, pendingVerify.response, pendingVerify.orderId)}
+            >
+              {placing ? 'Verifying your payment…' : 'Retry verification'}
+            </button>
+            <p className="muted small">Payment reference: {pendingVerify.response.razorpay_payment_id}</p>
+          </div>
+        </section>
+        <aside>
+          <div className="summary"><h3>Payment Summary</h3>
+            <div><span>Amount paid via Razorpay</span><b>{formatINR(pendingVerify.amount)}</b></div>
+            <div><span>Payment reference</span><b>{pendingVerify.response.razorpay_payment_id}</b></div>
+            <p className="muted small">Retrying verification will not charge you again.</p>
+          </div>
+        </aside>
+      </div>
+    </main>
+  );
+
+  // Bank-style payment OTP step (UPI / Card).
+  if (otpStep) return (
+    <main className="page"><h1>Checkout</h1>{steps(3)}
+      <div className="two-col">
+        <section className="panel">
+          <PaymentOtp
+            amount={otpStep.amount}
+            methodLabel={otpStep.methodLabel}
+            destinations={otpStep.destinations}
+            initialChannel={otpStep.channel}
+            initialResult={otpStep.initialResult}
+            finalising={otpFinalising}
+            onRequest={(channel, destination) => requestPaymentOtp({
+              channel, destination, amount: otpStep.amount, method: otpStep.draft.paymentMethod,
+            })}
+            onVerify={(verificationId, otp) => verifyPaymentOtp({ verificationId, otp })}
+            onVerified={onPaymentOtpVerified}
+            onBack={() => { setOtpStep(null); setError(''); }}
+          />
+        </section>
+        <aside>
+          <div className="summary"><h3>Order Summary</h3>
+            {otpStep.draft.items.map((i) => <div key={i.id}><span>{i.name} × {i.qty}</span><b>{formatINR(i.price * i.qty)}</b></div>)}
+          </div>
+          <SummaryBox s={s} couponCode={couponCode} />
+          <p className="muted small"><Icon name="shield" size={14} /> Safe and secure payments · Your order is placed only after OTP verification</p>
+        </aside>
+      </div>
+    </main>
+  );
+
+  if (!cartDetailed.length) return <main className="page"><EmptyState icon="cart" title="Your cart is empty"><Link className="btn btn-primary" to="/products">Shop Now</Link></EmptyState></main>;
+
+  const payOptions = [
+    ['UPI', 'UPI', 'phone', 'Payment OTP verification on the next step'],
+    ['CARD', 'Credit / Debit Card', 'card', 'Payment OTP verification on the next step'],
+    ...(gateway.razorpayEnabled
+      ? [['RAZORPAY', 'Pay securely with Razorpay (UPI, Cards, Netbanking, Wallets)', 'shield', 'You will be redirected to Razorpay’s secure checkout']]
+      : []),
+    ['COD', 'Cash on Delivery', 'cash', 'Pay when your order arrives'],
+  ];
+
   return (
     <main className="page"><h1>Checkout</h1>
-      <ol className="checkout-steps">
-        <li className="done"><span className="step-num"><Icon name="check" size={13} /></span> Cart</li>
-        <li className="on"><span className="step-num">2</span> Delivery Address</li>
-        <li className="on"><span className="step-num">3</span> Payment</li>
-        <li><span className="step-num">4</span> Order Complete</li>
-      </ol>
+      {steps(2)}
       {!user && online && <p className="notice"><Icon name="lock" size={17} /><span>Please <Link to="/login">login</Link> to place this order — orders, payments and delivery tracking are saved against your account.</span></p>}
       {!user && !online && <p className="notice"><Icon name="info" size={17} /><span>You are checking out as a guest. <Link to="/login">Login</Link> to see this order under My Orders.</span></p>}
       <p className="muted">Estimated delivery by <b>{deliveryDate(3)}</b> · You save <b className="green">{formatINR(s.savings)}</b> on this order</p>
@@ -203,10 +538,11 @@ export function Checkout() {
           </div>
           <h2>2. Payment Method</h2>
           <div className="pay-options">
-            {[['UPI', 'UPI', 'phone'], ['CARD', 'Credit / Debit Card', 'card'], ['COD', 'Cash on Delivery', 'cash']].map(([v, label, icon]) => (
+            {payOptions.map(([v, label, icon, sub]) => (
               <label key={v} className={pay === v ? 'pay on' : 'pay'}>
                 <input type="radio" name="pay" checked={pay === v} onChange={() => setPay(v)} />
-                <Icon name={icon} size={20} /> {label}
+                <Icon name={icon} size={20} />
+                <span className="pay-label">{label}<small>{sub}</small></span>
               </label>
             ))}
           </div>
@@ -222,7 +558,13 @@ export function Checkout() {
               <p className="muted small">Your card details are encrypted and never stored.</p>
             </div>
           )}
-          {pay === 'COD' && <p className="muted">Pay {formatINR(s.total)} in cash/UPI when your order arrives.</p>}
+          {pay === 'RAZORPAY' && (
+            <p className="notice"><Icon name="shield" size={17} /><span>You will pay {formatINR(s.total)} on Razorpay’s secure checkout using UPI, cards, netbanking or wallets. Your order is placed after the payment is verified.</span></p>
+          )}
+          {pay === 'COD' && <p className="muted">Pay {formatINR(s.total)} in cash/UPI when your order arrives. No OTP needed.</p>}
+          {(pay === 'UPI' || pay === 'CARD') && (
+            <p className="muted small"><Icon name="lock" size={14} /> For your security, a payment OTP will be sent to your {user?.email ? 'email' : 'phone'} for verification before your order is placed.</p>
+          )}
           {error && <p className="error-box"><Icon name="alert" size={17} /><span>{error}</span></p>}
         </section>
         <aside>
@@ -231,8 +573,11 @@ export function Checkout() {
           </div>
           <SummaryBox s={s} couponCode={couponCode} />
           <button className="btn btn-buy big full" disabled={placing || (!user && online)} type="submit">
-            {placing ? 'Placing order…' : !user && online ? 'Login to Place Order' : `Place Order · ${formatINR(s.total)}`}</button>
-          <p className="muted small"><Icon name="shield" size={14} /> Safe and secure payments · UPI / Card / COD · Easy 7-day returns</p>
+            {placing ? (placingLabel || 'Placing order…')
+              : !user && online ? 'Login to Place Order'
+              : pay === 'RAZORPAY' ? `Pay with Razorpay · ${formatINR(s.total)}`
+              : `Place Order · ${formatINR(s.total)}`}</button>
+          <p className="muted small"><Icon name="shield" size={14} /> Safe and secure payments · UPI / Card{gateway.razorpayEnabled ? ' / Razorpay' : ''} / COD · Easy 7-day returns</p>
         </aside>
       </form>
     </main>
@@ -261,9 +606,11 @@ const statusClass = (s) => `status-badge st-${s.toLowerCase()}`;
 
 export function Orders() {
   const { user, myOrders, addToCart } = useStore();
+  const live = useLiveOrders();
   if (!user) return <main className="page"><EmptyState icon="box" title="Login to see your orders"><p>Your orders and delivery tracking will appear here.</p><Link className="btn btn-primary" to="/login">Login</Link></EmptyState></main>;
   return (
-    <main className="page"><h1>My Orders ({myOrders.length})</h1>
+    <main className="page">
+      <div className="page-head"><h1>My Orders ({myOrders.length})</h1><LiveUpdates {...live} /></div>
       {!myOrders.length ? <EmptyState icon="box" title="No orders yet"><p>When you place an order, it will show up here.</p><Link className="btn btn-primary" to="/products">Start Shopping</Link></EmptyState>
       : myOrders.map((o) => (
         <article key={o.id} className="order-card">
@@ -271,6 +618,7 @@ export function Orders() {
             <span className={statusClass(o.status)}>{stageLabel(o.status)}</span></div>
           <div className="order-items">{o.items.map((i) => <span key={i.id}><ProductImg src={i.image} id={i.id} />{i.name} × {i.qty}</span>)}</div>
           <div className="order-foot"><b>{formatINR(o.total)}</b><span className="muted">{o.payment}</span>
+            {o.paymentStatus && <span className={`pay-status ${String(o.paymentStatus).toUpperCase() === 'PAID' || String(o.paymentStatus).toUpperCase() === 'SUCCESS' ? 'paid' : 'pending'}`}>{String(o.paymentStatus).toUpperCase() === 'PAID' || String(o.paymentStatus).toUpperCase() === 'SUCCESS' ? 'Paid' : 'Payment pending'}</span>}
             {!['DELIVERED', 'CANCELLED'].includes(o.status) && <span className="green">Expected by {deliveryDate(3)}</span>}
             <button type="button" className="btn btn-small" onClick={() => o.items.forEach((i) => addToCart(i.id, i.qty, true))}><Icon name="refresh" size={14} /> Buy Again</button>
             <Link className="btn btn-small" to={`/orders/${o.id}`}>Track / Details</Link></div>
@@ -283,6 +631,7 @@ export function Orders() {
 export function OrderDetail() {
   const { id } = useParams();
   const { orders, advanceOrder, cancelOrder } = useStore();
+  const live = useLiveOrders();
   const o = orders.find((x) => String(x.id) === String(id));
   if (!o) return <main className="page"><div className="empty"><h2>Order not found</h2><Link className="btn btn-primary" to="/orders">My Orders</Link></div></main>;
   const idx = STAGES.indexOf(o.status);
@@ -291,7 +640,10 @@ export function OrderDetail() {
   return (
     <main className="page">
       <p className="breadcrumb"><Link to="/orders">My Orders</Link> › {o.id}</p>
-      <h1>Order {o.id} <span className={statusClass(o.status)}>{stageLabel(o.status)}</span></h1>
+      <div className="page-head">
+        <h1>Order {o.id} <span className={statusClass(o.status)}>{stageLabel(o.status)}</span></h1>
+        <LiveUpdates {...live} />
+      </div>
       {o.note && <p className="notice">{o.note}</p>}
       <div className="two-col">
         <section className="panel">
@@ -322,6 +674,7 @@ export function OrderDetail() {
             <div><span>Delivery</span><b className={o.delivery === 0 ? 'green' : ''}>{o.delivery === 0 ? 'FREE' : formatINR(o.delivery)}</b></div>
             <div className="summary-total"><span>Total {o.payment?.includes('Cash') ? 'to pay' : 'paid'}</span><b>{formatINR(o.total)}</b></div>
             <p className="muted small">Payment: {o.payment}{o.transactionId ? ` · Txn ${o.transactionId}` : ''}</p>
+            {o.paymentStatus && <p className="muted small">Payment status: <b>{String(o.paymentStatus).toUpperCase() === 'PAID' || String(o.paymentStatus).toUpperCase() === 'SUCCESS' ? 'Paid' : 'Pending'}</b></p>}
             {o.items?.some((i) => i.mrp > i.price) && <p className="green">You saved {formatINR(o.items.reduce((sum, i) => sum + (i.mrp - i.price) * i.qty, 0) + (o.couponDiscount || 0))} on this order</p>}
             {!['DELIVERED', 'CANCELLED'].includes(o.status) && <p><Icon name="truck" size={16} /> Expected delivery by <b>{deliveryDate(3)}</b></p>}
           </div>

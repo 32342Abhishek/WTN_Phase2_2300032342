@@ -27,6 +27,7 @@ public class Shipment {
     private Long orderId;
 
     private Long userId;
+    private String customerEmail;
 
     @Column(length = 1000)
     private String address;
@@ -53,6 +54,8 @@ public class Shipment {
     public void setOrderId(Long orderId) { this.orderId = orderId; }
     public Long getUserId() { return userId; }
     public void setUserId(Long userId) { this.userId = userId; }
+    public String getCustomerEmail() { return customerEmail; }
+    public void setCustomerEmail(String customerEmail) { this.customerEmail = customerEmail; }
     public String getAddress() { return address; }
     public void setAddress(String address) { this.address = address; }
     public String getStatus() { return status; }

@@ -17,6 +17,17 @@ elif [ -n "$TWILIO_ACCOUNT_SID" ] && [ -n "$TWILIO_AUTH_TOKEN" ] && [ -n "$TWILI
 else
   echo "Phone OTP: DEMO (MSG91_AUTH_KEY / TWILIO_* not set) - OTP shown on screen. See documentation/otp-setup.md"
 fi
+echo "Payment OTP: follows the same Email/Phone OTP modes above (CARD/UPI checkout step)."
+if [ -n "$RAZORPAY_KEY_ID" ] && [ -n "$RAZORPAY_KEY_SECRET" ]; then
+  echo "Razorpay: TEST MODE (RAZORPAY_KEY_ID + RAZORPAY_KEY_SECRET set) - real Razorpay test checkout. See documentation/payment-setup.md"
+else
+  echo "Razorpay: DISABLED (RAZORPAY_KEY_ID/RAZORPAY_KEY_SECRET not set) - mock card/UPI + payment OTP checkout. See documentation/payment-setup.md"
+fi
+if [ -n "$MAIL_USERNAME" ] && [ -n "$MAIL_PASSWORD" ]; then
+  echo "Email notifications: ON (order placed, payment success, delivery updates)."
+else
+  echo "Email notifications: OFF (MAIL_USERNAME/MAIL_PASSWORD not set)."
+fi
 if [ -z "$DB_PASSWORD" ]; then
   echo "WARNING: DB_PASSWORD is not set. Services use MySQL (root) by default and may fail."
   echo "  export DB_PASSWORD='your-mysql-password'   # and ensure MySQL is running"

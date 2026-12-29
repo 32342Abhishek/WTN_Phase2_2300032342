@@ -28,28 +28,40 @@ public class DeliveryService {
 
     private final ShipmentRepository shipmentRepository;
     private final RestTemplate restTemplate;
+    private final NotificationService notificationService;
     private final String orderUrl;
 
     public DeliveryService(ShipmentRepository shipmentRepository, RestTemplate restTemplate,
+                           NotificationService notificationService,
                            @Value("${order.url:${ORDER_URL:http://localhost:8084}}") String orderUrl) {
         this.shipmentRepository = shipmentRepository;
         this.restTemplate = restTemplate;
+        this.notificationService = notificationService;
         this.orderUrl = orderUrl;
     }
 
     public Shipment createShipment(CreateShipmentRequest request) {
-        return shipmentRepository.findByOrderId(request.orderId()).orElseGet(() -> {
-            Shipment shipment = new Shipment();
-            shipment.setOrderId(request.orderId());
-            shipment.setUserId(request.userId());
-            shipment.setAddress(request.address());
-            shipment.setStatus("PLACED");
-            shipment.setCurrentLocation("ShopKart Fulfilment Centre, Bengaluru");
-            shipment.setEstimatedDelivery(LocalDate.now().plusDays(4));
-            shipment.addEvent(new DeliveryEvent("PLACED", "Order placed and received by ShopKart",
-                    "ShopKart Fulfilment Centre, Bengaluru"));
-            return shipmentRepository.save(shipment);
-        });
+        Shipment existing = shipmentRepository.findByOrderId(request.orderId()).orElse(null);
+        if (existing != null) {
+            // Backfill the email so later stage updates can notify.
+            if ((existing.getCustomerEmail() == null || existing.getCustomerEmail().isBlank())
+                    && request.customerEmail() != null && !request.customerEmail().isBlank()) {
+                existing.setCustomerEmail(request.customerEmail());
+                return shipmentRepository.save(existing);
+            }
+            return existing;
+        }
+        Shipment shipment = new Shipment();
+        shipment.setOrderId(request.orderId());
+        shipment.setUserId(request.userId());
+        shipment.setCustomerEmail(request.customerEmail());
+        shipment.setAddress(request.address());
+        shipment.setStatus("PLACED");
+        shipment.setCurrentLocation("ShopKart Fulfilment Centre, Bengaluru");
+        shipment.setEstimatedDelivery(LocalDate.now().plusDays(4));
+        shipment.addEvent(new DeliveryEvent("PLACED", "Order placed and received by ShopKart",
+                "ShopKart Fulfilment Centre, Bengaluru"));
+        return shipmentRepository.save(shipment);
     }
 
     public List<Shipment> getAll() {
@@ -92,7 +104,10 @@ public class DeliveryService {
         shipment.setStatus(next);
         shipment.setCurrentLocation(location);
         shipment.addEvent(new DeliveryEvent(next, note, location));
-        return shipmentRepository.save(shipment);
+        Shipment saved = shipmentRepository.save(shipment);
+        notificationService.sendDeliveryUpdate(saved.getCustomerEmail(), saved.getOrderId(),
+                next, note, location, saved.getEstimatedDelivery());
+        return saved;
     }
 
     public Shipment advance(Long orderId) {
@@ -120,6 +135,8 @@ public class DeliveryService {
         shipment.setCurrentLocation(location);
         shipment.addEvent(new DeliveryEvent(next, note, location));
         Shipment saved = shipmentRepository.save(shipment);
+        notificationService.sendDeliveryUpdate(saved.getCustomerEmail(), saved.getOrderId(),
+                next, note, location, saved.getEstimatedDelivery());
 
         // Keep the order status in sync (best effort).
         try {

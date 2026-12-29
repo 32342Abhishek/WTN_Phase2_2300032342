@@ -1,7 +1,11 @@
 # ShopKart — Real OTP Setup (Email + Phone)
 
 ShopKart login has three tabs: **Password | Email OTP | Phone OTP**.
-Registration also verifies with an OTP.
+Registration also verifies with an OTP. Checkout by **CARD/UPI** (when
+Razorpay is not configured) also asks for a **payment OTP** — it uses the
+exact same email/SMS setup described here, so once login OTP is real,
+payment OTP is real too. See "Payment OTP" below and
+`documentation/payment-setup.md`.
 
 - **Demo mode (default, nothing configured):** the OTP is shown on the OTP
   screen in a labelled demo banner and printed in the auth-service console.
@@ -34,7 +38,9 @@ Environment variable names used by ShopKart (exact spelling):
 
 `run-all.ps1` / `run-all.sh` print the OTP mode at startup based only on
 whether these variables are present (values are never printed):
-`Email OTP: REAL ...` / `Email OTP: DEMO ...`, same for Phone OTP.
+`Email OTP: REAL ...` / `Email OTP: DEMO ...`, same for Phone OTP, plus
+`Payment OTP: follows the same Email/Phone OTP modes above`,
+`Razorpay: TEST MODE/DISABLED ...` and `Email notifications: ON/OFF`.
 
 ---
 
@@ -156,6 +162,31 @@ you want the real SMS on your phone and accept the small cost.
 If neither MSG91 nor Twilio variables are set, Phone OTP stays in demo
 mode (OTP shown on screen + auth-service console) — the tab still works
 for the demo.
+
+---
+
+## Payment OTP (checkout CARD/UPI)
+
+The same `MAIL_*` / `MSG91_*` / `TWILIO_*` variables also power the
+**payment OTP** at checkout:
+
+- Paying by **CARD** or **UPI** in the mock checkout asks for a 6-digit
+  OTP sent to your email or phone, showing the payment amount
+  (email subject: "ShopKart payment OTP"). It is valid for 5 minutes,
+  allows 5 wrong attempts, is tied to your user + the exact amount, and
+  works only once. Only its BCrypt hash is stored (`payment_otps` table
+  in payment-service).
+- **Demo mode** (nothing configured): the payment OTP is shown on the
+  checkout screen in a labelled demo banner and printed in the
+  payment-service console — same as login OTP.
+- **Real mode**: set the variables in Part 1/Part 2 above and restart the
+  backend (payment-service reads the same variables as auth-service).
+  A configured-but-failing provider returns HTTP 502 with the reason
+  instead of a fake demo OTP.
+- **COD never asks for a payment OTP**, and Razorpay test checkout does
+  its own verification instead — see `documentation/payment-setup.md`.
+- With `MAIL_USERNAME` + `MAIL_PASSWORD` set you also get order-placed,
+  payment-success and delivery-update emails automatically.
 
 ---
 

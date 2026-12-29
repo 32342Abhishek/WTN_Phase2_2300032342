@@ -12,7 +12,7 @@
 -- order-service:     order_orders(id, order_number, user_id, customer_name, email, phone, address, city,
 --                    pincode, payment_method, total_amount, status, created_at),
 --                    order_order_items(id, order_id, product_id, product_name, price, quantity, image_url)
--- payment-service:   payment_payments(id, order_id, user_id, amount, method, upi_id, card_number,
+-- payment-service:   payment_otps, payment_payments(id, order_id, user_id, amount, method, upi_id, card_number,
 --                    status, transaction_id, created_at)
 -- inventory-service: inventory_items(id, product_id, product_name, stock, updated_at)
 -- delivery-service:  delivery_shipments(id, order_id, user_id, address, status, current_location,

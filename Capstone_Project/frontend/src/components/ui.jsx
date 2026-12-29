@@ -460,7 +460,7 @@ export function Footer() {
           <p className="footer-tagline">Quality products, honest prices and fast delivery — shopping made simple for every home in India.</p>
           <ul className="footer-trust">
             <li><Icon name="truck" size={16} /> Fast, free delivery above {formatINR(499)}</li>
-            <li><Icon name="shield" size={16} /> Secure UPI, card &amp; COD payments</li>
+            <li><Icon name="shield" size={16} /> Secure UPI, card, netbanking, wallet &amp; COD payments</li>
             <li><Icon name="refresh" size={16} /> Easy 7-day returns</li>
           </ul>
           <span className="footer-social" aria-label="ShopKart on social media">
@@ -481,7 +481,7 @@ export function Footer() {
         </div>
         <div>
           <h4>Help</h4>
-          <span>Payments: UPI, Card, COD</span>
+          <span>Payments: UPI, Cards, Netbanking, Wallets, COD</span>
           <span>Easy 7-day returns</span>
           <span>Free delivery above {formatINR(499)}</span>
           <span>Coupons: FIRST10, FESTIVE20, FREESHIP</span>

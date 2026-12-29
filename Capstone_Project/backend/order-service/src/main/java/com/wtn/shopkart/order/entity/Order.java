@@ -26,6 +26,7 @@ public class Order {
     private Long userId;
     private String customerName;
     private String email;
+    private String customerEmail;
     private String phone;
 
     @Column(length = 1000)
@@ -59,6 +60,8 @@ public class Order {
     public void setCustomerName(String customerName) { this.customerName = customerName; }
     public String getEmail() { return email; }
     public void setEmail(String email) { this.email = email; }
+    public String getCustomerEmail() { return customerEmail; }
+    public void setCustomerEmail(String customerEmail) { this.customerEmail = customerEmail; }
     public String getPhone() { return phone; }
     public void setPhone(String phone) { this.phone = phone; }
     public String getAddress() { return address; }

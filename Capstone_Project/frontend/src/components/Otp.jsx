@@ -3,43 +3,17 @@ import { maskDestination, useStore } from '../context/StoreContext.jsx';
 import { Icon } from './ui.jsx';
 
 /**
- * Reusable 6-box OTP verification screen for EMAIL and PHONE channels.
- * Props: channel ('EMAIL'|'PHONE'), identifier (email or 10-digit phone),
- * purpose ('REGISTER'|'LOGIN'), maskedDestination, otpMode ('real'|'local'),
- * displayOtp (only when email/SMS delivery is not configured on the server),
- * localOnly, message, onSuccess(user), onBack() / onChangeDestination().
- * Verify/resend go through StoreContext.
+ * Shared 6-box OTP input used by the auth OTP screen and the checkout
+ * payment OTP screen. Handles typing, paste-to-fill, backspace-to-previous
+ * and arrow-key navigation. `shake` (a counter) replays the error shake and
+ * refocuses the first box whenever it changes to a new non-zero value.
  */
-export default function OtpScreen({
-  channel = 'EMAIL', identifier, email, phone, purpose = 'REGISTER',
-  maskedDestination: initialMasked, otpMode: initialMode = null,
-  displayOtp: initialDisplayOtp = null, localOnly: initialLocalOnly = false,
-  message: initialMessage = null, onSuccess, onBack, onChangeDestination,
-}) {
-  const { verifyOtp, requestOtp } = useStore();
-  const ch = channel === 'PHONE' ? 'PHONE' : 'EMAIL';
-  const idf = identifier || (ch === 'PHONE' ? phone : email) || '';
-  const destWord = ch === 'PHONE' ? 'phone' : 'email';
-  const [digits, setDigits] = useState(['', '', '', '', '', '']);
-  const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [displayOtp, setDisplayOtp] = useState(initialDisplayOtp);
-  const [otpMode, setOtpMode] = useState(initialMode || (initialDisplayOtp ? 'local' : 'real'));
-  const [masked, setMasked] = useState(initialMasked || maskDestination(ch, idf));
-  const [message, setMessage] = useState(initialMessage);
-  const [localOnly, setLocalOnly] = useState(initialLocalOnly);
-  const [countdown, setCountdown] = useState(60);
-  const [shake, setShake] = useState(0);
+export function OtpBoxes({ digits, setDigits, shake = 0, disabled = false, focusSignal = 0 }) {
   const inputs = useRef([]);
-  const lastSubmitted = useRef('');
 
   useEffect(() => { inputs.current[0]?.focus(); }, []);
   useEffect(() => { if (shake) inputs.current[0]?.focus(); }, [shake]);
-  useEffect(() => {
-    if (countdown <= 0) return undefined;
-    const t = setTimeout(() => setCountdown((c) => c - 1), 1000);
-    return () => clearTimeout(t);
-  }, [countdown]);
+  useEffect(() => { if (focusSignal) inputs.current[0]?.focus(); }, [focusSignal]);
 
   const setDigit = (i, v) => {
     const d = v.replace(/\D/g, '');
@@ -71,6 +45,63 @@ export default function OtpScreen({
     inputs.current[Math.min(5, text.length)]?.focus();
   };
 
+  return (
+    <div className={`otp-boxes ${shake ? 'shake' : ''}`} key={shake} onPaste={onPaste}>
+      {digits.map((d, i) => (
+        <input
+          key={i}
+          ref={(el) => { inputs.current[i] = el; }}
+          className={`otp-box ${d ? 'filled' : ''}`}
+          value={d}
+          disabled={disabled}
+          inputMode="numeric"
+          autoComplete={i === 0 ? 'one-time-code' : 'off'}
+          aria-label={`OTP digit ${i + 1}`}
+          onChange={(e) => setDigit(i, e.target.value)}
+          onKeyDown={(e) => onKeyDown(i, e)}
+          onFocus={(e) => e.target.select()}
+        />
+      ))}
+    </div>
+  );
+}
+
+/**
+ * Reusable 6-box OTP verification screen for EMAIL and PHONE channels.
+ * Props: channel ('EMAIL'|'PHONE'), identifier (email or 10-digit phone),
+ * purpose ('REGISTER'|'LOGIN'), maskedDestination, otpMode ('real'|'local'),
+ * displayOtp (only when email/SMS delivery is not configured on the server),
+ * localOnly, message, onSuccess(user), onBack() / onChangeDestination().
+ * Verify/resend go through StoreContext.
+ */
+export default function OtpScreen({
+  channel = 'EMAIL', identifier, email, phone, purpose = 'REGISTER',
+  maskedDestination: initialMasked, otpMode: initialMode = null,
+  displayOtp: initialDisplayOtp = null, localOnly: initialLocalOnly = false,
+  message: initialMessage = null, onSuccess, onBack, onChangeDestination,
+}) {
+  const { verifyOtp, requestOtp } = useStore();
+  const ch = channel === 'PHONE' ? 'PHONE' : 'EMAIL';
+  const idf = identifier || (ch === 'PHONE' ? phone : email) || '';
+  const destWord = ch === 'PHONE' ? 'phone' : 'email';
+  const [digits, setDigits] = useState(['', '', '', '', '', '']);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [displayOtp, setDisplayOtp] = useState(initialDisplayOtp);
+  const [otpMode, setOtpMode] = useState(initialMode || (initialDisplayOtp ? 'local' : 'real'));
+  const [masked, setMasked] = useState(initialMasked || maskDestination(ch, idf));
+  const [message, setMessage] = useState(initialMessage);
+  const [localOnly, setLocalOnly] = useState(initialLocalOnly);
+  const [countdown, setCountdown] = useState(60);
+  const [shake, setShake] = useState(0);
+  const lastSubmitted = useRef('');
+
+  useEffect(() => {
+    if (countdown <= 0) return undefined;
+    const t = setTimeout(() => setCountdown((c) => c - 1), 1000);
+    return () => clearTimeout(t);
+  }, [countdown]);
+
   const submitOtp = useCallback(async (otp) => {
     if (otp.length !== 6 || busy) return;
     lastSubmitted.current = otp;
@@ -83,7 +114,6 @@ export default function OtpScreen({
       setShake((n) => n + 1);
       setDigits(['', '', '', '', '', '']);
       lastSubmitted.current = '';
-      inputs.current[0]?.focus();
     }
   }, [busy, ch, idf, purpose, verifyOtp, onSuccess]);
 
@@ -113,7 +143,6 @@ export default function OtpScreen({
       setCountdown(60);
       setDigits(['', '', '', '', '', '']);
       lastSubmitted.current = '';
-      inputs.current[0]?.focus();
     } else setError(r.error || 'Could not resend OTP. Please try again.');
   };
 
@@ -139,22 +168,7 @@ export default function OtpScreen({
         </p>
       )}
       <form onSubmit={submit}>
-        <div className={`otp-boxes ${shake ? 'shake' : ''}`} key={shake} onPaste={onPaste}>
-          {digits.map((d, i) => (
-            <input
-              key={i}
-              ref={(el) => { inputs.current[i] = el; }}
-              className={`otp-box ${d ? 'filled' : ''}`}
-              value={d}
-              inputMode="numeric"
-              autoComplete={i === 0 ? 'one-time-code' : 'off'}
-              aria-label={`OTP digit ${i + 1}`}
-              onChange={(e) => setDigit(i, e.target.value)}
-              onKeyDown={(e) => onKeyDown(i, e)}
-              onFocus={(e) => e.target.select()}
-            />
-          ))}
-        </div>
+        <OtpBoxes digits={digits} setDigits={setDigits} shake={shake} disabled={busy} />
         {error && <p className="error-box"><Icon name="alert" size={17} /><span>{error}</span></p>}
         <button className="btn btn-buy big full" disabled={busy || joined.length !== 6}>
           {busy ? 'Verifying…' : 'Verify OTP'}

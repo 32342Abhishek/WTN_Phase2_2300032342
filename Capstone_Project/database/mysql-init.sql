@@ -8,7 +8,7 @@
 --   product-service   : product_categories, product_products, product_reviews
 --   cart-service      : cart_items, cart_wishlist_items
 --   order-service     : order_orders, order_order_items
---   payment-service   : payment_payments
+--   payment-service   : payment_payments, payment_otps
 --   inventory-service : inventory_items
 --   delivery-service  : delivery_shipments, delivery_events
 --

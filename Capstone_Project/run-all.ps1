@@ -17,6 +17,17 @@ if ($env:MSG91_AUTH_KEY) {
 } else {
     Write-Host "Phone OTP: DEMO (MSG91_AUTH_KEY / TWILIO_* not set) - OTP shown on screen. See documentation/otp-setup.md" -ForegroundColor Yellow
 }
+Write-Host "Payment OTP: follows the same Email/Phone OTP modes above (CARD/UPI checkout step)." -ForegroundColor Cyan
+if ($env:RAZORPAY_KEY_ID -and $env:RAZORPAY_KEY_SECRET) {
+    Write-Host "Razorpay: TEST MODE (RAZORPAY_KEY_ID + RAZORPAY_KEY_SECRET set) - real Razorpay test checkout. See documentation/payment-setup.md" -ForegroundColor Green
+} else {
+    Write-Host "Razorpay: DISABLED (RAZORPAY_KEY_ID/RAZORPAY_KEY_SECRET not set) - mock card/UPI + payment OTP checkout. See documentation/payment-setup.md" -ForegroundColor Yellow
+}
+if ($env:MAIL_USERNAME -and $env:MAIL_PASSWORD) {
+    Write-Host "Email notifications: ON (order placed, payment success, delivery updates)." -ForegroundColor Green
+} else {
+    Write-Host "Email notifications: OFF (MAIL_USERNAME/MAIL_PASSWORD not set)." -ForegroundColor Yellow
+}
 Write-Host ""
 if (-not $env:DB_PASSWORD) {
     Write-Host "WARNING: DB_PASSWORD environment variable is not set." -ForegroundColor Yellow

@@ -10,7 +10,8 @@ public final class DeliveryDtos {
     public record CreateShipmentRequest(
             @NotNull(message = "orderId is required") Long orderId,
             Long userId,
-            String address) {
+            String address,
+            String customerEmail) {
     }
 
     /** Direct status set, used by order-service to keep the shipment in

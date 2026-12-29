@@ -11,6 +11,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestTemplate;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ThreadLocalRandom;
@@ -22,14 +23,17 @@ public class OrderService {
 
     private final OrderRepository orderRepository;
     private final RestTemplate restTemplate;
+    private final NotificationService notificationService;
     private final String inventoryUrl;
     private final String deliveryUrl;
 
     public OrderService(OrderRepository orderRepository, RestTemplate restTemplate,
+                        NotificationService notificationService,
                         @Value("${inventory.url:${INVENTORY_URL:http://localhost:8086}}") String inventoryUrl,
                         @Value("${delivery.url:${DELIVERY_URL:http://localhost:8087}}") String deliveryUrl) {
         this.orderRepository = orderRepository;
         this.restTemplate = restTemplate;
+        this.notificationService = notificationService;
         this.inventoryUrl = inventoryUrl;
         this.deliveryUrl = deliveryUrl;
     }
@@ -40,7 +44,13 @@ public class OrderService {
                 + ThreadLocalRandom.current().nextInt(100, 1000));
         order.setUserId(request.userId());
         order.setCustomerName(request.customerName());
-        order.setEmail(request.email());
+        // customerEmail (sent by the frontend) and the older email field are
+        // the same inbox; keep both filled so notifications always find it.
+        String customerEmail = request.customerEmail() != null && !request.customerEmail().isBlank()
+                ? request.customerEmail() : request.email();
+        order.setEmail(request.email() != null && !request.email().isBlank()
+                ? request.email() : customerEmail);
+        order.setCustomerEmail(customerEmail);
         order.setPhone(request.phone());
         order.setAddress(request.address());
         order.setCity(request.city());
@@ -53,6 +63,8 @@ public class OrderService {
         request.items().forEach(item -> order.addItem(new OrderItem(item.productId(), item.productName(),
                 item.price(), Math.max(1, item.quantity()), item.imageUrl())));
         Order saved = orderRepository.save(order);
+        // Async, best-effort invoice email; never blocks/fails the order.
+        notificationService.sendOrderPlaced(saved);
 
         // Best-effort downstream calls: an order must still succeed if a
         // downstream service is down during the demo.
@@ -66,9 +78,14 @@ public class OrderService {
         });
         try {
             String fullAddress = saved.getAddress() + ", " + saved.getCity() + " - " + saved.getPincode();
-            restTemplate.postForObject(deliveryUrl + "/api/delivery",
-                    Map.of("orderId", saved.getId(), "userId", saved.getUserId(), "address", fullAddress),
-                    Object.class);
+            Map<String, Object> shipment = new HashMap<>();
+            shipment.put("orderId", saved.getId());
+            shipment.put("userId", saved.getUserId());
+            shipment.put("address", fullAddress);
+            if (saved.getCustomerEmail() != null) {
+                shipment.put("customerEmail", saved.getCustomerEmail());
+            }
+            restTemplate.postForObject(deliveryUrl + "/api/delivery", shipment, Object.class);
         } catch (Exception ex) {
             log.warn("Delivery creation failed for order {}: {}", saved.getId(), ex.getMessage());
         }

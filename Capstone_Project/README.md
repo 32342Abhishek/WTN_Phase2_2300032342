@@ -57,9 +57,20 @@ Flipkart, Amazon, or any product brand** shown. Image credits:
 - Cart with quantity steppers and coupons (`FIRST10`, `FESTIVE20`,
   `FREESHIP`); wishlist with move-to-cart.
 - Checkout with saved addresses and **UPI / Credit-Debit Card / Cash on
-  Delivery** payment options.
+  Delivery** payment options. Card/UPI payments are confirmed with a
+  **bank-style payment OTP** (email or phone, 6 digits, 5-minute expiry)
+  before the order is placed; COD needs no OTP.
+- **Razorpay gateway (test mode)** when `RAZORPAY_KEY_ID` /
+  `RAZORPAY_KEY_SECRET` are set: real Razorpay checkout (UPI, cards,
+  netbanking, wallets) with server-side signature verification — see
+  [Real payments](#real-payments-payment-otp--razorpay).
 - Order placement creates the order, reduces inventory, creates the
-  delivery shipment and (for UPI/Card) records the payment.
+  delivery shipment and records the payment. **Email notifications**
+  (order invoice, payment success, delivery updates) are sent via SMTP
+  when configured.
+- **Live order tracking:** the orders page auto-refreshes every 10
+  seconds with a "Live updates" indicator, so delivery-stage changes
+  appear without reloading.
 - My Orders + order detail with a delivery-tracking timeline:
   **Order Placed → Confirmed → Shipped → Out for Delivery → Delivered**,
   plus cancel order (before shipping) and buy-again.
@@ -114,7 +125,7 @@ flowchart TD
     ORD -- "reduce stock" --> INV
     ORD -- "create shipment" --> DEL
     DEL -- "sync order status" --> ORD
-    AUTH --> DB[("MySQL: Ecommerce<br/>12 service-prefixed tables")]
+    AUTH --> DB[("MySQL: Ecommerce<br/>13 service-prefixed tables")]
     PROD --> DB
     CART --> DB
     ORD --> DB
@@ -143,7 +154,7 @@ collection: `documentation/ShopKart-Postman-Collection.json`).
 | Inventory Service | 8086 | http://localhost:8086/swagger-ui.html |
 | Delivery Service | 8087 | http://localhost:8087/swagger-ui.html |
 
-## Database — one MySQL database, 12 tables
+## Database — one MySQL database, 13 tables
 
 Every service connects to the **same MySQL database `Ecommerce`**
 (auto-created on first start). Tables are separated by service prefix, so
@@ -156,7 +167,7 @@ database:
 | Product Service | `product_categories`, `product_products`, `product_reviews` |
 | Cart Service | `cart_items`, `cart_wishlist_items` |
 | Order Service | `order_orders`, `order_order_items` |
-| Payment Service | `payment_payments` |
+| Payment Service | `payment_payments`, `payment_otps` |
 | Inventory Service | `inventory_items` |
 | Delivery Service | `delivery_shipments`, `delivery_events` |
 
@@ -191,7 +202,7 @@ Capstone_Project/
     product-service/         Products, categories, reviews (8082)
     cart-service/            Cart + wishlist (8083)
     order-service/           Orders + status flow (8084)
-    payment-service/         UPI/Card/COD payments (8085)
+    payment-service/         Payments, payment OTP, Razorpay (8085)
     inventory-service/       Stock + low-stock (8086)
     delivery-service/        Shipments + tracking stages (8087)
   database/                  MySQL init + schema documentation
@@ -242,7 +253,7 @@ variable — typed only in PowerShell on your laptop, never committed:
 
 Then **close and reopen PowerShell** (new variables only load in new
 windows) and go back to the `Capstone_Project` folder. You do **not**
-need to create the database by hand — `Ecommerce` and all 12 tables are
+need to create the database by hand — `Ecommerce` and all 13 tables are
 created automatically on first start.
 
 ### 2. Build the backend
@@ -261,7 +272,9 @@ process" error, run `Stop-Process -Name java -Force` and build again.
 .\run-all.ps1
 ```
 
-This prints the OTP mode (`Email OTP: REAL/DEMO`, `Phone OTP: REAL/DEMO`)
+This prints the modes (`Email OTP: REAL/DEMO`, `Phone OTP: REAL/DEMO`,
+`Payment OTP: ...`, `Razorpay: TEST MODE/DISABLED`,
+`Email notifications: ON/OFF`)
 and opens one window per service (Eureka first). Wait about 1 minute,
 then verify:
 
@@ -327,6 +340,25 @@ MSG91/DLT, Twilio trial limits, troubleshooting):
 Secrets go **only** in environment variables on your own laptop — never
 in chat, code, screenshots, or Git.
 
+## Real payments (payment OTP + Razorpay)
+
+- **Payment OTP (bank-style):** Card/UPI checkout asks for a 6-digit OTP
+  sent to the customer's email or phone (same Gmail SMTP / MSG91 /
+  Twilio configuration as login OTP) and verified server-side before the
+  order is placed. Wrong OTP = payment not placed. COD is exempt, like
+  real marketplaces. Unconfigured provider = labelled on-screen code.
+- **Razorpay test mode:** create a Razorpay account, switch to Test
+  Mode, copy the test Key Id/Secret, set `RAZORPAY_KEY_ID` /
+  `RAZORPAY_KEY_SECRET` env vars on your laptop only, restart. Checkout
+  then shows "Pay securely with Razorpay". Test card
+  `4111 1111 1111 1111` (any future expiry/CVV), test UPI
+  `success@razorpay`. Live mode needs KYC/merchant activation — never
+  commit keys. Full guide:
+  **[`documentation/payment-setup.md`](documentation/payment-setup.md)**.
+- **Email notifications:** order invoice, payment success and delivery
+  stage emails are sent automatically when `MAIL_USERNAME` /
+  `MAIL_PASSWORD` are configured; failures never block an order.
+
 ### Environment variables
 
 | Variable | Purpose |
@@ -338,6 +370,7 @@ in chat, code, screenshots, or Git.
 | `MAIL_USERNAME` / `MAIL_PASSWORD` | Real Email OTP — Gmail + App Password |
 | `MSG91_AUTH_KEY` / `MSG91_TEMPLATE_ID` / `MSG91_SENDER_ID` | Real Phone OTP (MSG91) |
 | `TWILIO_ACCOUNT_SID` / `TWILIO_AUTH_TOKEN` / `TWILIO_FROM_NUMBER` | Real Phone OTP (Twilio alternative) |
+| `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET` | Razorpay test-mode gateway (see below) |
 
 ## Verify the MySQL data
 
@@ -347,7 +380,7 @@ After the backend has started once, open **MySQL Workbench** (or the
 ```sql
 SHOW DATABASES;
 USE Ecommerce;
-SHOW TABLES;   -- expect the 12 service-prefixed tables listed above
+SHOW TABLES;   -- expect the 13 service-prefixed tables listed above
 
 SELECT id, name, email, role, email_verified, phone_verified FROM auth_users;
 SELECT id, name, brand, category, price, stock FROM product_products;
@@ -468,9 +501,11 @@ Capture these yourself from your own run (backend connected):
 - **360° view is simulated** from 1–3 real product photos (crossfade +
   CSS 3D transforms), labelled as such in the UI — it is not a true
   360° photoshoot of each product.
-- **Payment is a mock gateway:** UPI/Card/COD flows, validation and
-  transaction records are real in the database, but no money moves and
-  no bank is contacted. A card ending `0000` simulates a decline. Card
+- **Payments:** with Razorpay test keys configured, checkout runs the
+  real Razorpay gateway in **test mode** (signature verified server-side;
+  no real money — live mode needs merchant KYC). Without keys, UPI/Card
+  uses the built-in flow with bank-style payment OTP and database
+  transaction records; a card ending `0000` simulates a decline. Card
   numbers are masked before storage and never persisted in the browser.
 - **OTP is demo mode until a provider is configured:** without Gmail
   SMTP / MSG91 / Twilio env vars the OTP is shown on screen instead of
