@@ -610,7 +610,7 @@ export function Checkout() {
               Your Razorpay payment of <b>{formatINR(pendingVerify.amount)}</b> was received,
               but we could not finish placing your order yet. Please retry — you will not be charged again.
             </p>
-            <p className="error-box"><Icon name="alert" size={17} /><span>{pendingVerify.message}</span></p>
+            <p className="error-box" role="alert"><Icon name="alert" size={17} /><span>{pendingVerify.message}</span></p>
             <button
               type="button" className="btn btn-buy big full" disabled={placing}
               onClick={() => completeRazorpay(pendingVerify.draft, pendingVerify.response, pendingVerify.orderId)}
@@ -727,7 +727,7 @@ export function Checkout() {
           {(pay === 'UPI' || pay === 'CARD') && (
             <p className="muted small"><Icon name="lock" size={14} /> For your security, a payment OTP will be sent to your {user?.email ? 'email' : 'phone'} for verification before your order is placed.</p>
           )}
-          {error && <p className="error-box"><Icon name="alert" size={17} /><span>{error}</span></p>}
+          {error && <p className="error-box" role="alert"><Icon name="alert" size={17} /><span>{error}</span></p>}
         </section>
         <aside>
           <div className="summary"><h3>Order Summary</h3>
@@ -815,7 +815,7 @@ export function OrderDetail() {
       <div className="two-col">
         <section className="panel">
           <h2>Delivery Tracking</h2>
-          {o.status === 'CANCELLED' ? <p className="error-box">This order was cancelled.</p> : (
+          {o.status === 'CANCELLED' ? <p className="error-box" role="alert">This order was cancelled.</p> : (
             <ol className="timeline">{STAGES.map((stage, i) => (
               <li key={stage} className={i < idx ? 'done' : i === idx ? 'current' : ''}>
                 <span className="tl-dot">{i < idx || o.status === 'DELIVERED' ? <Icon name="check" size={15} strokeWidth={2.6} /> : i + 1}</span>
@@ -857,6 +857,16 @@ export function OrderDetail() {
 
 
 // ShopKart split auth layout: deep-pine brand panel + white form card.
+// Where to go after login/register: explicit state first, then the last
+// non-auth page the customer was on, then role home.
+export function returnTo(location, user) {
+  const from = location?.state?.from;
+  let stored = '';
+  try { stored = sessionStorage.getItem('sk_return_to') || ''; } catch { /* ignore */ }
+  const target = [from, stored].find((t) => t && !/^\/(login|register|forgot-password)/.test(t));
+  return target || (user?.role === 'ADMIN' ? '/admin' : '/');
+}
+
 function AuthShell({ title, sub, wide, children }) {
   return (
     <main className="page auth-page">
@@ -896,20 +906,34 @@ export function Login() {
   const { login, requestLoginOtp, resendOtp } = useStore();
   const navigate = useNavigate(); const location = useLocation();
   const [tab, setTab] = useState('password'); // 'password' | 'email-otp' | 'phone-otp'
-  const [form, setForm] = useState({ email: '', password: '', phone: '' });
+  const [form, setForm] = useState(() => {
+    let remembered = '';
+    try { remembered = localStorage.getItem('sk_remember_email') || ''; } catch { /* ignore */ }
+    return { email: remembered, password: '', phone: '' };
+  });
+  const [remember, setRemember] = useState(() => {
+    try { return Boolean(localStorage.getItem('sk_remember_email')); } catch { return false; }
+  });
+  const [capsLock, setCapsLock] = useState(false);
   const [showPw, setShowPw] = useState(false);
   const [error, setError] = useState(''); const [busy, setBusy] = useState(false);
   const [needsVerify, setNeedsVerify] = useState(false);
   const [otpStep, setOtpStep] = useState(null); // OTP screen props from StoreContext
 
-  const goAfterLogin = (u) => navigate(location.state?.from || (u.role === 'ADMIN' ? '/admin' : '/'));
+  const goAfterLogin = (u) => navigate(returnTo(location, u), { replace: true });
   const switchTab = (t) => { setTab(t); setError(''); setNeedsVerify(false); };
 
   const submit = async (e) => {
     e.preventDefault(); setBusy(true); setError(''); setNeedsVerify(false);
     const r = await login(form.email, form.password);
     setBusy(false);
-    if (r.ok) goAfterLogin(r.user);
+    if (r.ok) {
+      try {
+        if (remember) localStorage.setItem('sk_remember_email', form.email.trim().toLowerCase());
+        else localStorage.removeItem('sk_remember_email');
+      } catch { /* ignore */ }
+      goAfterLogin(r.user);
+    }
     else { setError(r.error); setNeedsVerify(!!r.needsVerify); if (r.phone) setForm((f) => ({ ...f, phone: r.phone })); }
   };
 
@@ -955,13 +979,17 @@ export function Login() {
       </div>
       {tab === 'password' ? (
         <form onSubmit={submit}>
-          <label className="field">Email<input type="email" required value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} placeholder="you@example.com" /></label>
+          <label className="field">Email<input type="email" required autoComplete="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} placeholder="you@example.com" /></label>
           <label className="field">Password
             <span className="pw-wrap">
-              <input type={showPw ? 'text' : 'password'} required value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} placeholder="••••••••" />
+              <input type={showPw ? 'text' : 'password'} required value={form.password} autoComplete="current-password"
+                onChange={(e) => setForm({ ...form, password: e.target.value })}
+                onKeyDown={(e) => setCapsLock(e.getModifierState?.('CapsLock') || false)}
+                onKeyUp={(e) => setCapsLock(e.getModifierState?.('CapsLock') || false)}
+                placeholder="Enter your password" />
               <button type="button" className="pw-toggle" onClick={() => setShowPw((v) => !v)}><Icon name="eye" size={15} /> {showPw ? 'Hide' : 'Show'}</button>
             </span></label>
-          {error && <p className="error-box"><Icon name="alert" size={17} /><span>{error}</span></p>}
+          {error && <p className="error-box" role="alert"><Icon name="alert" size={17} /><span>{error}</span></p>}
           {needsVerify && (
             <div className="row-center" style={{ margin: '10px 0' }}>
               <button type="button" className="btn btn-yellow" disabled={busy} onClick={() => verifyNow('EMAIL')}>
@@ -972,13 +1000,21 @@ export function Login() {
               </button>
             </div>
           )}
+          {capsLock && <p className="field-hint danger" role="status">Caps Lock is ON — passwords are case-sensitive.</p>}
+          <div className="auth-row">
+            <label className="remember-check">
+              <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
+              <span>Remember me</span>
+            </label>
+            <Link className="forgot-link" to="/forgot-password">Forgot password?</Link>
+          </div>
           <button className="btn btn-buy big full" disabled={busy}>{busy ? 'Logging in…' : 'Login'}</button>
         </form>
       ) : tab === 'email-otp' ? (
         <form onSubmit={sendLoginOtp}>
-          <label className="field">Email<input type="email" required value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} placeholder="you@example.com" /></label>
+          <label className="field">Email<input type="email" required autoComplete="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} placeholder="you@example.com" /></label>
           <p className="muted small">We will email you a 6-digit OTP. No password needed.</p>
-          {error && <p className="error-box"><Icon name="alert" size={17} /><span>{error}</span></p>}
+          {error && <p className="error-box" role="alert"><Icon name="alert" size={17} /><span>{error}</span></p>}
           <button className="btn btn-buy big full" disabled={busy}>{busy ? 'Sending OTP…' : 'Send OTP to Email'}</button>
         </form>
       ) : (
@@ -989,12 +1025,12 @@ export function Login() {
                 onChange={(e) => setForm({ ...form, phone: e.target.value.replace(/\D/g, '').slice(0, 10) })} />
             </span></label>
           <p className="muted small">We will SMS you a 6-digit OTP. No password needed.</p>
-          {error && <p className="error-box"><Icon name="alert" size={17} /><span>{error}</span></p>}
+          {error && <p className="error-box" role="alert"><Icon name="alert" size={17} /><span>{error}</span></p>}
           <button className="btn btn-buy big full" disabled={busy || form.phone.length !== 10}>
             {busy ? 'Sending OTP…' : 'Send OTP to Phone'}</button>
         </form>
       )}
-      <p className="auth-switch">New to ShopKart? <Link to="/register">Create an account</Link></p>
+      <p className="auth-switch">New to ShopKart? <Link to="/register" state={location.state}>Create an account</Link></p>
       <TrustRow />
       <p className="auth-terms">By continuing, you agree to ShopKart's Terms of Use and Privacy Policy.</p>
     </AuthShell>
@@ -1003,7 +1039,7 @@ export function Login() {
 
 export function Register() {
   const { registerAccount } = useStore();
-  const navigate = useNavigate();
+  const navigate = useNavigate(); const location = useLocation();
   const [role, setRole] = useState('CUSTOMER');
   const [channel, setChannel] = useState('EMAIL'); // verification channel
   const [form, setForm] = useState({ name: '', email: '', phone: '', password: '', confirm: '', adminCode: '' });
@@ -1043,7 +1079,7 @@ export function Register() {
   if (otpStep) return (
     <AuthShell title="Almost done" sub="Verify your account with the one-time password to start shopping.">
       <OtpScreen {...otpStep}
-        onSuccess={(u) => navigate(u.role === 'ADMIN' ? '/admin' : '/')}
+        onSuccess={(u) => navigate(returnTo(location, u), { replace: true })}
         onBack={() => setOtpStep(null)} />
     </AuthShell>
   );
@@ -1051,7 +1087,7 @@ export function Register() {
   const pwField = (label, key, placeholder) => (
     <label className="field">{label}
       <span className="pw-wrap">
-        <input type={showPw ? 'text' : 'password'} required value={form[key]} onChange={set(key)} placeholder={placeholder} />
+        <input type={showPw ? 'text' : 'password'} required autoComplete="new-password" value={form[key]} onChange={set(key)} placeholder={placeholder} />
         <button type="button" className="pw-toggle" onClick={() => setShowPw((v) => !v)}><Icon name="eye" size={15} /> {showPw ? 'Hide' : 'Show'}</button>
       </span></label>
   );
@@ -1087,8 +1123,8 @@ export function Register() {
           <small>6-digit code sent by SMS</small>
         </button>
       </div>
-      <label className="field">Full name<input required value={form.name} onChange={set('name')} placeholder="e.g. Abhishek Kumar" /></label>
-      <label className="field">Email<input type="email" required value={form.email} onChange={set('email')} placeholder="you@example.com" /></label>
+      <label className="field">Full name<input required autoComplete="name" value={form.name} onChange={set('name')} placeholder="e.g. Abhishek Kumar" /></label>
+      <label className="field">Email<input type="email" required autoComplete="email" value={form.email} onChange={set('email')} placeholder="you@example.com" /></label>
       <label className="field">{channel === 'PHONE' ? 'Phone (10 digits) — OTP will be sent here' : 'Phone (10 digits, optional)'}
         <span className="phone-wrap"><span className="phone-prefix">+91</span>
           <input required={channel === 'PHONE'} value={form.phone} inputMode="numeric" maxLength={10} placeholder="9876543210"
@@ -1113,13 +1149,74 @@ export function Register() {
         <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} />
         <span>I agree to ShopKart's <Link to="/help">Terms of Use</Link> and <Link to="/about">Privacy Policy</Link></span>
       </label>
-      {error && <p className="error-box"><Icon name="alert" size={17} /><span>{error}</span></p>}
+      {error && <p className="error-box" role="alert"><Icon name="alert" size={17} /><span>{error}</span></p>}
       <button className="btn btn-buy big full" disabled={busy}>
         {busy ? 'Sending OTP…' : `Register as ${role === 'ADMIN' ? 'Admin' : 'Customer'} & Send ${channel === 'PHONE' ? 'Phone' : 'Email'} OTP`}
       </button>
-      <p className="auth-switch">Already have an account? <Link to="/login">Login</Link></p>
+      <p className="auth-switch">Already have an account? <Link to="/login" state={location.state}>Login</Link></p>
       <TrustRow />
       </form>
+    </AuthShell>
+  );
+}
+
+
+export function ForgotPassword() {
+  const { requestLoginOtp } = useStore();
+  const navigate = useNavigate(); const location = useLocation();
+  const [channel, setChannel] = useState('EMAIL');
+  const [identifier, setIdentifier] = useState('');
+  const [error, setError] = useState(''); const [busy, setBusy] = useState(false);
+  const [otpStep, setOtpStep] = useState(null);
+
+  const submit = async (e) => {
+    e.preventDefault(); setError('');
+    const idf = channel === 'PHONE' ? identifier.replace(/\D/g, '') : identifier.trim().toLowerCase();
+    if (channel === 'PHONE' && !/^\d{10}$/.test(idf)) { setError('Please enter a valid 10-digit mobile number.'); return; }
+    if (channel === 'EMAIL' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(idf)) { setError('Please enter a valid email address.'); return; }
+    setBusy(true);
+    const r = await requestLoginOtp({ channel, identifier: idf });
+    setBusy(false);
+    if (r.ok) setOtpStep({ ...r, purpose: 'LOGIN' });
+    else setError(r.error);
+  };
+
+  if (otpStep) return (
+    <AuthShell title="Verify it's you" sub="Enter the one-time password to sign in securely, then update your password from Account Settings.">
+      <OtpScreen {...otpStep}
+        onSuccess={(u) => navigate(returnTo(location, u), { replace: true })}
+        onBack={() => setOtpStep(null)} />
+    </AuthShell>
+  );
+
+  return (
+    <AuthShell title="Forgot password?" sub="No problem — verify with a one-time password and sign in without your old password.">
+      <h1>Reset your access</h1>
+      <p className="muted small">We will send a 6-digit OTP to your registered email or mobile number. After signing in, you can set a new password from Account Settings.</p>
+      <div className="auth-tabs" role="tablist" aria-label="Reset method">
+        {[['EMAIL', 'Email OTP', 'mail'], ['PHONE', 'Phone OTP', 'phone']].map(([t, label, icon]) => (
+          <button key={t} type="button" role="tab" aria-selected={channel === t} className={channel === t ? 'on' : ''}
+            onClick={() => { setChannel(t); setError(''); }}><Icon name={icon} size={15} /> {label}</button>
+        ))}
+      </div>
+      <form onSubmit={submit}>
+        {channel === 'EMAIL' ? (
+          <label className="field">Registered email
+            <input type="email" required autoComplete="email" value={identifier}
+              onChange={(e) => setIdentifier(e.target.value)} placeholder="you@example.com" /></label>
+        ) : (
+          <label className="field">Registered mobile number
+            <span className="phone-wrap"><span className="phone-prefix">+91</span>
+              <input required value={identifier} inputMode="numeric" maxLength={10} placeholder="9876543210"
+                onChange={(e) => setIdentifier(e.target.value.replace(/\D/g, '').slice(0, 10))} />
+            </span></label>
+        )}
+        {error && <p className="error-box" role="alert"><Icon name="alert" size={17} /><span>{error}</span></p>}
+        <button className="btn btn-buy big full" disabled={busy}>
+          {busy ? 'Sending OTP…' : `Send OTP to ${channel === 'PHONE' ? 'Phone' : 'Email'}`}</button>
+      </form>
+      <p className="auth-switch">Remembered it? <Link to="/login" state={location.state}>Back to Login</Link></p>
+      <TrustRow />
     </AuthShell>
   );
 }

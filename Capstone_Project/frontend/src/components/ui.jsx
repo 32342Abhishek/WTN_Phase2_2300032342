@@ -616,27 +616,14 @@ export function Header() {
               )}
             </div>
           ) : (
-            <div className="account">
-              <button type="button" className="nav-btn account-btn" onClick={() => { setMenu((m) => !m); setMoreOpen(false); }} aria-expanded={menu} aria-haspopup="true">
-                <Icon name="user" size={18} /><span>Login</span><Icon name="chevronDown" size={13} />
-              </button>
-              {menu && (
-                <div className="dropdown login-dropdown">
-                  <div className="dropdown-login-row">
-                    <span>New customer?</span>
-                    <Link to="/register" onClick={() => setMenu(false)}>Sign Up</Link>
-                  </div>
-                  <Link className="dropdown-login-btn" to="/login" onClick={() => setMenu(false)}>Login</Link>
-                  <Link to="/account" onClick={() => setMenu(false)}><Icon name="user" size={15} /> My Profile</Link>
-                  <Link to="/account/orders" onClick={() => setMenu(false)}><Icon name="box" size={15} /> Orders</Link>
-                  <Link to="/account/wishlist" onClick={() => setMenu(false)}><Icon name="heart" size={15} /> Wishlist</Link>
-                  <Link to="/services/value" onClick={() => setMenu(false)}><Icon name="star" size={15} /> Rewards</Link>
-                  <Link to="/services/value" onClick={() => setMenu(false)}><Icon name="gift" size={15} /> Gift Cards</Link>
-                  <button type="button" onClick={() => { setMenu(false); toast('No new notifications. Offers will appear here.', 'info'); }}><Icon name="info" size={15} /> Notifications</button>
-                  <button type="button" onClick={() => { setMenu(false); toast('24x7 Customer Care: +91 9142552982 · abhishek842634@gmail.com', 'info'); }}><Icon name="phone" size={15} /> 24x7 Customer Care</button>
-                </div>
-              )}
-            </div>
+            <>
+              <Link className="nav-btn account-btn" to="/login"
+                state={{ from: pathname + locSearch }} aria-label="Login to your ShopKart account">
+                <Icon name="user" size={18} /><span>Login</span>
+              </Link>
+              <Link className="nav-btn signup-btn hide-sm" to="/register"
+                state={{ from: pathname + locSearch }}>Sign Up</Link>
+            </>
           )}
           <div className="account more-wrap">
             <button type="button" className="nav-btn" onClick={() => { setMoreOpen((m) => !m); setMenu(false); }} aria-expanded={moreOpen} aria-haspopup="true">
@@ -849,13 +836,13 @@ export function BackToTop() {
 }
 
 export function BottomNav() {
-  const { cartCount } = useStore();
+  const { cartCount, user } = useStore();
   const { pathname } = useLocation();
   const items = [
     { to: '/', label: 'Home', icon: 'home', active: pathname === '/' },
     { to: '/express', label: 'Express', icon: 'bolt', active: pathname.startsWith('/express') },
     { to: '/categories', label: 'Categories', icon: 'grid', active: pathname.startsWith('/categories') || pathname.startsWith('/products') || pathname.startsWith('/product/') },
-    { to: '/account', label: 'Account', icon: 'user', active: ['/account', '/profile', '/orders', '/login', '/register', '/wishlist'].some((p) => pathname.startsWith(p)) },
+    { to: user ? '/account' : '/login', label: user ? 'Account' : 'Login', icon: 'user', active: ['/account', '/profile', '/orders', '/login', '/register', '/wishlist'].some((p) => pathname.startsWith(p)) },
     { to: '/cart', label: 'Cart', icon: 'cart', active: pathname === '/cart' || pathname === '/checkout', badge: cartCount },
   ];
   return (

@@ -7,7 +7,7 @@ import Play from './pages/Play.jsx';
 import Categories from './pages/Categories.jsx';
 import Services from './pages/Services.jsx';
 import { Listing, ProductDetail } from './pages/Shop.jsx';
-import { Cart, Checkout, Dashboard, Login, OrderDetail, OrderSuccess, Orders, Register, Wishlist } from './pages/Account.jsx';
+import { Cart, Checkout, Dashboard, ForgotPassword, Login, OrderDetail, OrderSuccess, Orders, Register, Wishlist } from './pages/Account.jsx';
 import Admin from './pages/Admin.jsx';
 import { About, Contact } from './pages/Info.jsx';
 import { Brands, CategoryPage, ComparePage, Deals, Help, NotFound } from './pages/Discover.jsx';
@@ -36,8 +36,44 @@ function ScrollToTop() {
   return null;
 }
 
+const PAGE_TITLES = [
+  [/^\/$/, 'ShopKart — Online Shopping for Mobiles, Electronics, Fashion & More'],
+  [/^\/express/, 'ShopKart Express — Grocery & Daily Essentials Delivered Fast'],
+  [/^\/products/, 'Shop Products Online — ShopKart'],
+  [/^\/product\//, 'Buy Online at Best Price — ShopKart'],
+  [/^\/cart/, 'Your Cart — ShopKart'],
+  [/^\/checkout/, 'Checkout — ShopKart'],
+  [/^\/wishlist/, 'Your Wishlist — ShopKart'],
+  [/^\/login/, 'Login — ShopKart'],
+  [/^\/register/, 'Create Account — ShopKart'],
+  [/^\/forgot-password/, 'Forgot Password — ShopKart'],
+  [/^\/account/, 'My Account — ShopKart'],
+  [/^\/orders/, 'My Orders — ShopKart'],
+  [/^\/admin/, 'Admin Dashboard — ShopKart'],
+  [/^\/deals/, 'Deals of the Day — ShopKart'],
+  [/^\/brands/, 'Shop by Brand — ShopKart'],
+  [/^\/categories/, 'All Categories — ShopKart'],
+  [/^\/category\//, 'Shop by Category — ShopKart'],
+  [/^\/help/, 'Help Centre — ShopKart'],
+  [/^\/about/, 'About Us — ShopKart'],
+  [/^\/contact/, 'Contact Us — ShopKart'],
+  [/^\/compare/, 'Compare Products — ShopKart'],
+  [/^\/play/, 'ShopKart Play — Live Deals'],
+  [/^\/services/, 'ShopKart Services'],
+];
+
 function Shell() {
   const location = useLocation();
+  useEffect(() => {
+    const hit = PAGE_TITLES.find(([re]) => re.test(location.pathname));
+    document.title = hit ? hit[1] : 'ShopKart — Shop smart, live better';
+    // Remember the last non-auth page so login/register (full pages) can
+    // return the customer exactly where they were, whichever entry point
+    // they used (header, cart, wishlist, checkout, footer…).
+    if (!/^\/(login|register|forgot-password)/.test(location.pathname)) {
+      try { sessionStorage.setItem('sk_return_to', location.pathname + location.search); } catch { /* private mode */ }
+    }
+  }, [location.pathname, location.search]);
   // Scroll-reveal: sections fade/slide in once when they enter the viewport.
   useEffect(() => {
     if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return undefined;
@@ -78,6 +114,7 @@ function Shell() {
           <Route path="/orders/:id" element={<OrderDetail />} />
           <Route path="/login" element={<Login />} />
           <Route path="/register" element={<Register />} />
+          <Route path="/forgot-password" element={<ForgotPassword />} />
           <Route path="/account" element={<Dashboard view="overview" />} />
           <Route path="/account/orders" element={<Dashboard view="orders" />} />
           <Route path="/account/wishlist" element={<Dashboard view="wishlist" />} />

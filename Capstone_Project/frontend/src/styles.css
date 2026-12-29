@@ -3391,3 +3391,30 @@ body{background:linear-gradient(180deg,#fdf3e3 0,#f4f8f4 340px,#eef4f1 100%)}
 }
 
 @media(min-width:1100px){.express-cat-grid{grid-template-columns:repeat(5,1fr)}.express-cat-card{flex-direction:column;align-items:flex-start}.express-cat-card img{width:100%;height:74px}}
+
+/* Login/Register open as full separate pages (header Login is a direct
+   page link, not a dropdown) */
+.signup-btn{border:1.5px solid var(--brand,#0b6e4f);border-radius:999px;padding:6px 14px;font-weight:700}
+.signup-btn:hover{background:var(--brand,#0b6e4f);color:#fff}
+.auth-row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:10px 0 14px}
+.remember-check{display:inline-flex;align-items:center;gap:7px;font-size:14px;cursor:pointer}
+.remember-check input{width:16px;height:16px;accent-color:var(--brand,#0b6e4f)}
+.forgot-link{font-size:14px;font-weight:600}
+@media (max-width:760px){
+  .auth-split,.auth-split-wide{grid-template-columns:1fr;max-width:520px;width:100%}
+  .auth-brand{padding:22px 24px}
+  .auth-brand h2{font-size:21px;margin-top:14px}
+  .auth-brand-img,.auth-benefits{display:none}
+  .auth-form{padding:24px 20px;min-width:0}
+  .auth-tabs button{padding:9px 6px;font-size:13px}
+  .role-cards,.channel-cards{grid-template-columns:1fr 1fr}
+}
+/* Categories mobile overflow fix: content column must shrink below its
+   intrinsic width instead of pushing past the viewport */
+.cat-layout{grid-template-columns:196px minmax(0,1fr)}
+@media (max-width:760px){.cat-layout{grid-template-columns:78px minmax(0,1fr)}}
+.cat-content>*{min-width:0;max-width:100%}
+@media (max-width:760px){
+  .cat-store-grid,.cat-launch-grid,.cat-service-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .cat-store-tile{min-width:0}
+}
