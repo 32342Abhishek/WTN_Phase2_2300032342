@@ -28,7 +28,8 @@ export function useCompare() {
 
 export function CompareButton({ p, className = '' }) {
   const ids = useCompare();
-  const { toast } = useStore();
+  const { toast, isAdmin } = useStore();
+  if (isAdmin) return null;
   const active = ids.map(String).includes(String(p.id));
   const toggle = (e) => {
     e.preventDefault(); e.stopPropagation();
@@ -49,7 +50,8 @@ registerCompareButton(CompareButton);
 
 export function CompareTray() {
   const ids = useCompare();
-  const { productById } = useStore();
+  const { productById, isAdmin } = useStore();
+  if (isAdmin) return null;
   const { pathname } = useLocation();
   const items = ids.map(productById).filter(Boolean);
   if (!items.length || pathname === '/compare') return null;

@@ -29,7 +29,7 @@ export function FreshnessMeter({ p, compact = false }) {
 }
 
 export function ExpressCard({ p }) {
-  const { cart, addToCart, setQty } = useStore();
+  const { cart, addToCart, setQty, isAdmin } = useStore();
   const qty = cart.find((i) => String(i.id) === String(p.id))?.qty || 0;
   return (
     <article className="express-card">
@@ -41,7 +41,9 @@ export function ExpressCard({ p }) {
         <FreshnessMeter p={p} compact />
         <div className="express-card-foot">
           <span className="express-price"><b>{formatINR(p.price)}</b>{p.mrp > p.price && <s>{formatINR(p.mrp)}</s>}</span>
-          {qty === 0 ? (
+          {isAdmin ? (
+            <Link className="express-add admin-manage-btn" to={`/admin?tab=Inventory`}>Manage</Link>
+          ) : qty === 0 ? (
             <button type="button" className="express-add" onClick={() => addToCart(p.id)}>ADD</button>
           ) : (
             <span className="express-stepper">

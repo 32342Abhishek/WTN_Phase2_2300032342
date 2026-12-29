@@ -73,6 +73,7 @@ const PATHS = {
   wifi: <><path d="M5 12.55a11 11 0 0 1 14.08 0" /><path d="M1.42 9a16 16 0 0 1 21.16 0" /><path d="M8.53 16.11a6 6 0 0 1 6.95 0" /><line x1="12" y1="20" x2="12.01" y2="20" /></>,
   droplet: <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z" />,
   ruler: <><path d="M21.3 8.7l-5.6-5.6a1 1 0 0 0-1.4 0L2.7 14.7a1 1 0 0 0 0 1.4l5.6 5.6a1 1 0 0 0 1.4 0L21.3 10.1a1 1 0 0 0 0-1.4z" /><path d="M7.5 10.5l2 2M10.5 7.5l2 2M13.5 4.5l2 2" /></>,
+  edit: <><path d="M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z" /></>,
   receipt: <><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1-2-1z" /><line x1="8" y1="7" x2="16" y2="7" /><line x1="8" y1="11" x2="16" y2="11" /><line x1="8" y1="15" x2="13" y2="15" /></>,
 };
 
@@ -193,7 +194,7 @@ export function Price({ p, big }) {
 // Quick view: preview without leaving the listing; full details still
 // open on the product's own page.
 export function QuickView({ p, onClose }) {
-  const { addToCart, toggleWishlist, inWishlist } = useStore();
+  const { addToCart, toggleWishlist, inWishlist, isAdmin } = useStore();
   const navigate = useNavigate();
   useEffect(() => {
     const onKey = (e) => { if (e.key === 'Escape') onClose(); };
@@ -218,11 +219,17 @@ export function QuickView({ p, onClose }) {
             <span className="muted">({Number(p.ratingCount).toLocaleString('en-IN')})</span>
             {p.assured && <Assured compact />}</div>
           <Price p={p} big />
-          <p className="muted small">EMI from {formatINR(Math.max(99, Math.round(p.price / 12)))}/month · {p.price >= 499 ? 'Free delivery' : 'Delivery ₹49'} · COD available</p>
+          {isAdmin
+            ? <p className="muted small">Stock: <b>{p.stock}</b> · {p.stock <= 0 ? 'Out of stock' : p.stock < 30 ? 'Low stock' : 'In stock'} · SKU SK-{String(p.id).padStart(4, '0')}</p>
+            : <p className="muted small">EMI from {formatINR(Math.max(99, Math.round(p.price / 12)))}/month · {p.price >= 499 ? 'Free delivery' : 'Delivery ₹49'} · COD available</p>}
           <ul className="quickview-points">
             {(p.highlights || []).slice(0, 4).map((h) => <li key={h}><Icon name="check" size={14} strokeWidth={3} /> {h}</li>)}
           </ul>
           <div className="quickview-actions">
+            {isAdmin ? (<>
+              <Link className="btn btn-cart" to={`/admin?tab=Products&edit=${p.id}`} onClick={onClose}><Icon name="edit" size={16} /> Edit Product</Link>
+              <Link className="btn btn-buy" to="/admin?tab=Inventory" onClick={onClose}><Icon name="list" size={15} /> Manage Stock</Link>
+            </>) : (<>
             <button type="button" className="btn btn-cart" disabled={p.stock <= 0}
               onClick={() => addToCart(p.id)}><Icon name="cart" size={16} /> Add to Cart</button>
             <button type="button" className="btn btn-buy" disabled={p.stock <= 0}
@@ -230,6 +237,7 @@ export function QuickView({ p, onClose }) {
               <Icon name="bolt" size={15} filled /> Buy Now</button>
             <button type="button" className="btn" onClick={() => toggleWishlist(p.id)}>
               <Icon name="heart" size={15} filled={wished} /> {wished ? 'Saved' : 'Wishlist'}</button>
+            </>)}
           </div>
           <Link to={`/product/${p.id}`} className="quickview-full" onClick={onClose}>
             View full details, 360° view &amp; specifications <Icon name="chevronRight" size={14} />
@@ -241,7 +249,7 @@ export function QuickView({ p, onClose }) {
 }
 
 export function ProductCard({ p, showClaimed = false }) {
-  const { toggleWishlist, inWishlist } = useStore();
+  const { toggleWishlist, inWishlist, isAdmin } = useStore();
   const wished = inWishlist(p.id);
   const [pop, setPop] = useState(false);
   const claimed = claimedPct(p);
@@ -260,12 +268,12 @@ export function ProductCard({ p, showClaimed = false }) {
   }, [showClaimed]);
   return (
     <article className="card">
-      <button type="button" className={`heart ${wished ? 'active' : ''} ${pop ? 'pop' : ''}`}
+      {!isAdmin && <button type="button" className={`heart ${wished ? 'active' : ''} ${pop ? 'pop' : ''}`}
         onAnimationEnd={() => setPop(false)}
         onClick={() => { setPop(true); toggleWishlist(p.id); }}
         aria-label={wished ? 'Remove from wishlist' : 'Add to wishlist'}>
         <Icon name="heart" size={18} filled={wished} />
-      </button>
+      </button>}
       {discountPct(p) >= 40 && <span className="badge-best">{discountPct(p)}% OFF</span>}
       <div className="card-img-wrap">
         <Link to={`/product/${p.id}`} className="card-img"><ProductImg p={p} loading="lazy" /></Link>
@@ -278,19 +286,30 @@ export function ProductCard({ p, showClaimed = false }) {
           {p.assured && <Assured compact />}
         </div>
         <Price p={p} />
-        {p.express
-          ? <div className="card-bank express-card-note"><Icon name="bolt" size={13} filled /> {p.unit} · {p.freshness}% fresh · Express delivery</div>
-          : <div className="card-bank">{formatINR(Math.round(p.price * 0.9))} with Bank offer</div>}
+        {isAdmin
+          ? <div className="card-bank admin-card-note"><Icon name="box" size={13} /> Stock {p.stock} · {p.category} · SKU SK-{String(p.id).padStart(4, '0')}</div>
+          : p.express
+            ? <div className="card-bank express-card-note"><Icon name="bolt" size={13} filled /> {p.unit} · {p.freshness}% fresh · Express delivery</div>
+            : <div className="card-bank">{formatINR(Math.round(p.price * 0.9))} with Bank offer</div>}
         {p.stock <= 0
           ? <div className="stock out">Out of stock</div>
           : p.stock < 30 && <div className="stock low">Only {p.stock} left</div>}
         <div className="card-actions">
-          <button type="button" className="card-action-btn" onClick={() => setQuick(true)}>
-            <Icon name="eye" size={15} /> Quick View
-          </button>
-          <CompareSlot p={p} />
+          {isAdmin ? (<>
+            <Link className="card-action-btn admin-action-btn" to={`/admin?tab=Products&edit=${p.id}`}>
+              <Icon name="edit" size={15} /> Edit Product
+            </Link>
+            <Link className="card-action-btn" to={`/product/${p.id}`}>
+              <Icon name="eye" size={15} /> View Details
+            </Link>
+          </>) : (<>
+            <button type="button" className="card-action-btn" onClick={() => setQuick(true)}>
+              <Icon name="eye" size={15} /> Quick View
+            </button>
+            <CompareSlot p={p} />
+          </>)}
         </div>
-        {showClaimed && (
+        {showClaimed && !isAdmin && (
           <div className="claimed" ref={claimedRef}>
             <div className="claimed-bar"><i style={{ width: claimedInView ? `${claimed}%` : '0%' }} /></div>
             <span>{claimed}% claimed</span>
@@ -378,6 +397,21 @@ const STRIP = [
   { label: 'Help', icon: 'info', to: '/help', slug: 'help' },
 ];
 
+const ADMIN_STRIP = [
+  { label: 'Dashboard', icon: 'chart', to: '/admin' },
+  { label: 'Products', icon: 'box', to: '/admin?tab=Products' },
+  { label: 'Categories', icon: 'layers', to: '/admin?tab=Categories' },
+  { label: 'Inventory', icon: 'list', to: '/admin?tab=Inventory' },
+  { label: 'Orders', icon: 'truck', to: '/admin?tab=Orders' },
+  { label: 'Payments', icon: 'card', to: '/admin?tab=Payments' },
+  { label: 'Delivery', icon: 'location', to: '/admin?tab=Delivery' },
+  { label: 'Users', icon: 'users', to: '/admin?tab=Users' },
+  { label: 'Reviews', icon: 'star', to: '/admin?tab=Reviews' },
+  { label: 'Catalogue', icon: 'store', to: '/products' },
+  { label: 'Profile', icon: 'user', to: '/account/settings' },
+  { label: 'Help', icon: 'info', to: '/help' },
+];
+
 export function Header() {
   const { cartCount, wishlist, user, logout, online, products, categoriesList, location, setLocation, myOrders, toast } = useStore();
   const [q, setQ] = useState('');
@@ -448,6 +482,7 @@ export function Header() {
 
   const search = (e) => {
     e.preventDefault(); setShowSug(false);
+    if (isAdmin) { navigate(`/products${q.trim() ? `?q=${encodeURIComponent(q.trim())}` : ''}`); return; }
     navigate(`/products${q.trim() ? `?q=${encodeURIComponent(q.trim())}` : ''}`);
   };
   const saveLocation = () => {
@@ -515,8 +550,18 @@ export function Header() {
 
   return (
     <header className={`header hdr-${pathname.split('/')[1] || 'home'} ${scrolled ? 'header-scrolled' : ''}`}>
-      <nav className="svc-tabs" aria-label="ShopKart services">
+      <nav className="svc-tabs" aria-label={isAdmin ? 'ShopKart admin' : 'ShopKart services'}>
         <div className="svc-tabs-inner">
+          {isAdmin ? (<>
+            <Link to="/admin" className={`svc-tab svc-tab-home${pathname === '/admin' ? ' on' : ''}`}>
+              <LogoMark size={24} /><span>ShopKart Admin</span>
+            </Link>
+            {[['Dashboard','chart'],['Products','box'],['Orders','truck'],['Users','users'],['Inventory','list'],['Delivery','location'],['Reviews','star']].map(([t,icon]) => (
+              <Link key={t} to={`/admin?tab=${t}`} className="svc-tab">
+                <span className="svc-tab-icon"><Icon name={icon} size={17} /></span><span>{t}</span>
+              </Link>
+            ))}
+          </>) : (<>
           <Link to="/" className={`svc-tab svc-tab-home${pathname.startsWith('/services') || pathname.startsWith('/express') ? '' : ' on'}`}
             aria-current={pathname.startsWith('/services') ? undefined : 'page'}>
             <LogoMark size={24} /><span>ShopKart</span>
@@ -558,13 +603,14 @@ export function Header() {
               </div>
             )}
           </span>
+          </>)}
         </div>
       </nav>
       <div className="header-inner" ref={boxRef}>
         <form className="search" onSubmit={search} role="search">
           <span className="search-lead" aria-hidden="true"><Icon name="search" size={17} /></span>
           <input value={q} onChange={(e) => { setQ(e.target.value); setShowSug(true); }} onFocus={() => setShowSug(true)}
-            placeholder="Search for Products, Brands and More" aria-label="Search products" />
+            placeholder={isAdmin ? 'Search products to manage' : 'Search for Products, Brands and More'} aria-label="Search products" />
           <button type="button" className={`search-icon-btn${listening ? ' listening' : ''}`}
             onClick={startVoiceSearch} aria-label="Search by voice" title="Search by voice">
             <Icon name="mic" size={18} />
@@ -576,7 +622,7 @@ export function Header() {
           <button type="submit" className="search-submit" aria-label="Search"><Icon name="search" size={17} /></button>
           {showSug && suggestions.length > 0 && (
             <div className="suggestions">
-              {q.trim().length < 2 && <div className="sug-head">Trending on ShopKart</div>}
+              {q.trim().length < 2 && <div className="sug-head">{isAdmin ? 'Products to manage' : 'Trending on ShopKart'}</div>}
               {suggestions.map((p) => (
                 <button type="button" key={p.id} onClick={() => { setShowSug(false); navigate(`/product/${p.id}`); }}>
                   <Icon name="search" size={15} className="sug-icon" />
@@ -610,10 +656,17 @@ export function Header() {
                       {online === null ? 'Connecting to server…' : online ? 'Connected to server' : 'Shopping catalog'}
                     </small>
                   </div>
-                  <Link to="/account" onClick={() => setMenu(false)}><Icon name="user" size={16} /> My Account</Link>
-                  <Link to="/account/orders" onClick={() => setMenu(false)}><Icon name="box" size={16} /> My Orders{activeOrders ? ` (${activeOrders} active)` : ''}</Link>
-                  <Link to="/account/wishlist" onClick={() => setMenu(false)}><Icon name="heart" size={16} /> My Wishlist ({wishlist.length})</Link>
-                  {isAdmin && <Link to="/admin" onClick={() => setMenu(false)}><Icon name="chart" size={16} /> Admin Dashboard</Link>}
+                  {isAdmin ? (<>
+                    <Link to="/admin" onClick={() => setMenu(false)}><Icon name="chart" size={16} /> Admin Dashboard</Link>
+                    <Link to="/admin?tab=Products" onClick={() => setMenu(false)}><Icon name="box" size={16} /> Manage Products</Link>
+                    <Link to="/admin?tab=Orders" onClick={() => setMenu(false)}><Icon name="truck" size={16} /> Manage Orders{activeOrders ? ` (${activeOrders} active)` : ''}</Link>
+                    <Link to="/admin?tab=Users" onClick={() => setMenu(false)}><Icon name="users" size={16} /> Manage Users</Link>
+                    <Link to="/account/settings" onClick={() => setMenu(false)}><Icon name="user" size={16} /> Admin Profile &amp; Settings</Link>
+                  </>) : (<>
+                    <Link to="/account" onClick={() => setMenu(false)}><Icon name="user" size={16} /> My Account</Link>
+                    <Link to="/account/orders" onClick={() => setMenu(false)}><Icon name="box" size={16} /> My Orders{activeOrders ? ` (${activeOrders} active)` : ''}</Link>
+                    <Link to="/account/wishlist" onClick={() => setMenu(false)}><Icon name="heart" size={16} /> My Wishlist ({wishlist.length})</Link>
+                  </>)}
                   <button type="button" onClick={() => { setMenu(false); logout(); navigate('/'); }}>
                     <Icon name="lock" size={16} /> Logout
                   </button>
@@ -636,7 +689,18 @@ export function Header() {
             </button>
             {moreOpen && (
               <div className="dropdown more-dropdown">
-                <Link to={isAdmin ? '/admin' : '/register'} onClick={() => setMoreOpen(false)}><Icon name="store" size={15} /> {isAdmin ? 'Admin Dashboard' : 'Become a Seller'}</Link>
+                {isAdmin ? (<>
+                  <Link to="/admin" onClick={() => setMoreOpen(false)}><Icon name="chart" size={15} /> Admin Dashboard</Link>
+                  <Link to="/admin?tab=Products" onClick={() => setMoreOpen(false)}><Icon name="box" size={15} /> Manage Products</Link>
+                  <Link to="/admin?tab=Inventory" onClick={() => setMoreOpen(false)}><Icon name="list" size={15} /> Inventory</Link>
+                  <Link to="/admin?tab=Orders" onClick={() => setMoreOpen(false)}><Icon name="truck" size={15} /> Orders</Link>
+                  <Link to="/admin?tab=Payments" onClick={() => setMoreOpen(false)}><Icon name="card" size={15} /> Payments &amp; Reports</Link>
+                  <Link to="/admin?tab=Delivery" onClick={() => setMoreOpen(false)}><Icon name="location" size={15} /> Delivery</Link>
+                  <Link to="/admin?tab=Users" onClick={() => setMoreOpen(false)}><Icon name="users" size={15} /> Users</Link>
+                  <Link to="/admin?tab=Reviews" onClick={() => setMoreOpen(false)}><Icon name="star" size={15} /> Reviews</Link>
+                  <Link to="/help" onClick={() => setMoreOpen(false)}><Icon name="info" size={15} /> Help Centre</Link>
+                </>) : (<>
+                <Link to="/register" onClick={() => setMoreOpen(false)}><Icon name="store" size={15} /> Become a Seller</Link>
                 <button type="button" onClick={() => { setMoreOpen(false); toast('Notification settings saved for this device.', 'info'); }}><Icon name="info" size={15} /> Notification Settings</button>
                 <button type="button" onClick={() => { setMoreOpen(false); toast('24x7 Customer Care: +91 9142552982 · abhishek842634@gmail.com', 'info'); }}><Icon name="phone" size={15} /> 24x7 Customer Care</button>
                 <button type="button" onClick={() => { setMoreOpen(false); toast('Advertise on ShopKart — write to abhishek842634@gmail.com', 'info'); }}><Icon name="chart" size={15} /> Advertise</button>
@@ -648,19 +712,20 @@ export function Header() {
                 <Link to="/category/appliances" onClick={() => setMoreOpen(false)}><Icon name="refresh" size={15} /> Appliances</Link>
                 <Link to="/compare" onClick={() => setMoreOpen(false)}><Icon name="layers" size={15} /> Compare Products</Link>
                 <Link to="/help" onClick={() => setMoreOpen(false)}><Icon name="info" size={15} /> Help Centre</Link>
+                </>)}
               </div>
             )}
           </div>
-          <Link className="nav-btn nav-cart" to="/cart">
+          {!isAdmin && <Link className="nav-btn nav-cart" to="/cart">
             <Icon name="cart" size={20} /><span className="hide-sm">Cart</span>
             {cartCount > 0 && <em key={cartCount} className="count badge-bounce">{cartCount}</em>}
-          </Link>
+          </Link>}
         </nav>
       </div>
 
-      <nav className="cat-strip14" aria-label="Shop by category">
-        {STRIP.map((c) => {
-          const active = c.to === '/' ? pathname === '/' : pathname === c.to;
+      <nav className="cat-strip14" aria-label={isAdmin ? 'Manage ShopKart' : 'Shop by category'}>
+        {(isAdmin ? ADMIN_STRIP : STRIP).map((c) => {
+          const active = c.to === '/' ? pathname === '/' : (pathname + locSearch) === c.to || pathname === c.to;
           return (
             <Link key={c.label} to={c.to} className={`strip-item${active ? ' on' : ''}`} aria-current={active ? 'page' : undefined}>
               <span className="strip-icon"><Icon name={c.icon} size={25} strokeWidth={1.6} /></span>
@@ -739,7 +804,7 @@ function Newsletter() {
    reference 2026-12-29): logo left, search centre, Login/Sign Up/
    More/Cart right. No service tabs, location row or category strip. */
 export function AuthHeader() {
-  const { cartCount, user } = useStore();
+  const { cartCount, user, isAdmin } = useStore();
   const [q, setQ] = useState('');
   const [moreOpen, setMoreOpen] = useState(false);
   const navigate = useNavigate();
@@ -760,7 +825,7 @@ export function AuthHeader() {
   return (
     <header className="auth-header">
       <div className="auth-header-inner">
-        <Link to="/" className="auth-logo" aria-label="ShopKart home">
+        <Link to={isAdmin ? '/admin' : '/'} className="auth-logo" aria-label={isAdmin ? 'ShopKart admin dashboard' : 'ShopKart home'}>
           <LogoMark size={34} /><span>Shop<em>Kart</em></span>
         </Link>
         <form className="auth-search" onSubmit={search} role="search">
@@ -770,8 +835,8 @@ export function AuthHeader() {
         </form>
         <nav className="auth-header-nav" aria-label="Login, sign up and cart">
           {user ? (
-            <Link className="auth-nav-btn" to="/account">
-              <Icon name="user" size={18} /><span>{user.name.split(' ')[0]}</span>
+            <Link className="auth-nav-btn" to={isAdmin ? '/admin' : '/account'}>
+              <Icon name="user" size={18} /><span>{user.name.split(' ')[0]}{isAdmin ? ' (Admin)' : ''}</span>
             </Link>
           ) : (
             <>
@@ -788,18 +853,25 @@ export function AuthHeader() {
             </button>
             {moreOpen && (
               <div className="dropdown more-dropdown">
+                {isAdmin ? (<>
+                  <Link to="/admin" onClick={() => setMoreOpen(false)}><Icon name="chart" size={15} /> Admin Dashboard</Link>
+                  <Link to="/admin?tab=Products" onClick={() => setMoreOpen(false)}><Icon name="box" size={15} /> Manage Products</Link>
+                  <Link to="/admin?tab=Orders" onClick={() => setMoreOpen(false)}><Icon name="truck" size={15} /> Manage Orders</Link>
+                  <Link to="/help" onClick={() => setMoreOpen(false)}><Icon name="info" size={15} /> Help Centre</Link>
+                </>) : (<>
                 <Link to="/deals" onClick={() => setMoreOpen(false)}><Icon name="percent" size={15} /> Deals of the Day</Link>
                 <Link to="/express" onClick={() => setMoreOpen(false)}><Icon name="bolt" size={15} /> ShopKart Express Grocery</Link>
                 <Link to="/orders" onClick={() => setMoreOpen(false)}><Icon name="truck" size={15} /> Track Order</Link>
                 <Link to="/help" onClick={() => setMoreOpen(false)}><Icon name="info" size={15} /> Help Centre</Link>
                 <Link to="/contact" onClick={() => setMoreOpen(false)}><Icon name="phone" size={15} /> 24x7 Customer Care</Link>
+                </>)}
               </div>
             )}
           </div>
-          <Link className="auth-nav-btn nav-cart" to="/cart">
+          {!isAdmin && <Link className="auth-nav-btn nav-cart" to="/cart">
             <Icon name="cart" size={20} /><span className="hide-sm">Cart</span>
             {cartCount > 0 && <em key={cartCount} className="count badge-bounce">{cartCount}</em>}
-          </Link>
+          </Link>}
         </nav>
       </div>
     </header>
@@ -807,7 +879,49 @@ export function AuthHeader() {
 }
 
 export function Footer() {
-  const { categoriesList, online, toast } = useStore();
+  const { categoriesList, online, toast, isAdmin } = useStore();
+  if (isAdmin) return (
+    <footer className="footer admin-footer">
+      <div className="footer-grid">
+        <nav className="footer-col" aria-label="Admin">
+          <h4>ShopKart Admin</h4>
+          <Link to="/admin">Dashboard</Link>
+          <Link to="/admin?tab=Products">Manage Products</Link>
+          <Link to="/admin?tab=Categories">Categories</Link>
+          <Link to="/admin?tab=Inventory">Inventory</Link>
+        </nav>
+        <nav className="footer-col" aria-label="Operations">
+          <h4>Operations</h4>
+          <Link to="/admin?tab=Orders">Orders</Link>
+          <Link to="/admin?tab=Payments">Payments &amp; Reports</Link>
+          <Link to="/admin?tab=Delivery">Delivery</Link>
+          <Link to="/admin?tab=Reviews">Reviews</Link>
+        </nav>
+        <nav className="footer-col" aria-label="People and help">
+          <h4>People &amp; Help</h4>
+          <Link to="/admin?tab=Users">Users</Link>
+          <Link to="/account/settings">Admin Profile &amp; Settings</Link>
+          <Link to="/help">Help Centre</Link>
+          <Link to="/contact">Contact Support</Link>
+        </nav>
+        <div className="footer-col footer-contact">
+          <h4>ShopKart</h4>
+          <p>ShopKart Admin Console<br />Bengaluru, India</p>
+          <p className="footer-contact-line"><Icon name="mail" size={12} /> <a href="mailto:abhishek842634@gmail.com">abhishek842634@gmail.com</a></p>
+          <p className="footer-contact-line"><Icon name="phone" size={12} /> <a href="tel:+919142552982">+91 9142552982</a></p>
+        </div>
+      </div>
+      <div className="footer-bar">
+        <Link to="/admin" style={{ color: 'inherit', display: 'inline-flex', alignItems: 'center', gap: 5 }}><Icon name="chart" size={13} /> Admin Dashboard</Link>
+        <Link to="/help" style={{ color: 'inherit', display: 'inline-flex', alignItems: 'center', gap: 5 }}><Icon name="phone" size={13} /> Help Centre</Link>
+        <span className="footer-copy">© 2026 ShopKart Admin · Shop smart, live better</span>
+        <span className="footer-status" title="Backend connection status">
+          <i className={online === null ? 'dot checking' : online ? 'dot on' : 'dot off'} />
+          {online === null ? 'Connecting…' : online ? 'Server connected' : 'Local data'}
+        </span>
+      </div>
+    </footer>
+  );
   return (
     <footer className="footer">
       <div className="footer-grid">
@@ -912,9 +1026,15 @@ export function BackToTop() {
 }
 
 export function BottomNav() {
-  const { cartCount, user } = useStore();
+  const { cartCount, user, isAdmin } = useStore();
   const { pathname } = useLocation();
-  const items = [
+  const items = isAdmin ? [
+    { to: '/admin', label: 'Dashboard', icon: 'chart', active: pathname === '/admin' },
+    { to: '/admin?tab=Products', label: 'Products', icon: 'box', active: false },
+    { to: '/admin?tab=Orders', label: 'Orders', icon: 'truck', active: false },
+    { to: '/admin?tab=Users', label: 'Users', icon: 'users', active: false },
+    { to: '/account/settings', label: 'Profile', icon: 'user', active: pathname.startsWith('/account') },
+  ] : [
     { to: '/', label: 'Home', icon: 'home', active: pathname === '/' },
     { to: '/express', label: 'Express', icon: 'bolt', active: pathname.startsWith('/express') },
     { to: '/categories', label: 'Categories', icon: 'grid', active: pathname.startsWith('/categories') || pathname.startsWith('/products') || pathname.startsWith('/product/') },

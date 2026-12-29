@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import api from '../api.js';
 import {
   STAGES, loadLocal, loadRegisteredUsers, localUsers, reviewKey, saveLocal,
@@ -50,7 +50,11 @@ export default function Admin() {
   } = useStore();
   const isAdmin = user?.role === 'ADMIN';
 
-  const [tab, setTab] = useState('Dashboard');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const tabParam = searchParams.get('tab');
+  const [tab, setTabState] = useState(TABS.includes(tabParam) ? tabParam : 'Dashboard');
+  const setTab = (t) => { setTabState(t); setSearchParams(t === 'Dashboard' ? {} : { tab: t }, { replace: true }); };
+  useEffect(() => { if (TABS.includes(tabParam)) setTabState(tabParam); }, [tabParam]);
   const [remote, setRemote] = useState({}); // users/payments/delivery/inventory/lowStock/reviews/orders (null = API unreachable)
   const [loading, setLoading] = useState(false);
   const [form, setForm] = useState(blankProduct);
@@ -228,6 +232,14 @@ export default function Admin() {
     });
     setForm(blankProduct); setEditing(false);
   };
+  const editId = searchParams.get('edit');
+  const editApplied = React.useRef(null);
+  useEffect(() => {
+    if (!editId || editApplied.current === editId) return;
+    const p = products.find((x) => String(x.id) === String(editId));
+    if (p) { editApplied.current = editId; setTabState('Products'); editProduct(p); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editId, products]);
   const editProduct = (p) => {
     setForm({ ...blankProduct, ...p,
       highlights: Array.isArray(p.highlights) ? p.highlights.join(', ') : p.highlights || '',
@@ -424,8 +436,8 @@ export default function Admin() {
           </nav>
           <div className="admin-side-foot">
             {serverStatus}
-            <Link className="admin-back-store" to="/"><Icon name="store" size={17} /> Back to store</Link>
-            <Link className="admin-back-store" to="/account"><Icon name="user" size={17} /> My account</Link>
+            <Link className="admin-back-store" to="/products"><Icon name="store" size={17} /> Product catalogue</Link>
+            <Link className="admin-back-store" to="/account/settings"><Icon name="user" size={17} /> Admin profile &amp; settings</Link>
           </div>
         </aside>
         <section className="admin-main">

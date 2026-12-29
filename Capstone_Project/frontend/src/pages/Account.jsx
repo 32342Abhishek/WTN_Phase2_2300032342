@@ -863,8 +863,9 @@ export function returnTo(location, user) {
   const from = location?.state?.from;
   let stored = '';
   try { stored = sessionStorage.getItem('sk_return_to') || ''; } catch { /* ignore */ }
+  if (user?.role === 'ADMIN') return '/admin';
   const target = [from, stored].find((t) => t && !/^\/(login|register|forgot-password)/.test(t));
-  return target || (user?.role === 'ADMIN' ? '/admin' : '/');
+  return target || '/';
 }
 
 function AuthShell({ title, sub, wide, children }) {
@@ -1739,9 +1740,14 @@ function DashSettings({ user, myOrders, wishlist, addresses }) {
           <p className="muted">{user.email}{user.phone ? <> · <Icon name="phone" size={13} /> {user.phone}</> : ''}</p>
           <span className="chip">{user.role}</span>
           <div className="row-center">
-            <Link className="btn btn-small" to="/account/orders"><Icon name="box" size={15} /> Orders ({myOrders.length})</Link>
-            <Link className="btn btn-small" to="/account/wishlist"><Icon name="heart" size={15} /> Wishlist ({wishlist.length})</Link>
-            {user.role === 'ADMIN' && <Link className="btn btn-small" to="/admin"><Icon name="chart" size={15} /> Admin Dashboard</Link>}
+            {user.role === 'ADMIN' ? (<>
+              <Link className="btn btn-small" to="/admin"><Icon name="chart" size={15} /> Admin Dashboard</Link>
+              <Link className="btn btn-small" to="/admin?tab=Orders"><Icon name="truck" size={15} /> Manage Orders ({myOrders.length})</Link>
+              <Link className="btn btn-small" to="/admin?tab=Products"><Icon name="box" size={15} /> Manage Products</Link>
+            </>) : (<>
+              <Link className="btn btn-small" to="/account/orders"><Icon name="box" size={15} /> Orders ({myOrders.length})</Link>
+              <Link className="btn btn-small" to="/account/wishlist"><Icon name="heart" size={15} /> Wishlist ({wishlist.length})</Link>
+            </>)}
           </div>
           <button type="button" className="btn btn-danger" onClick={() => { logout(); navigate('/'); }}>
             <Icon name="lock" size={15} /> Logout
@@ -1758,8 +1764,13 @@ function DashSettings({ user, myOrders, wishlist, addresses }) {
           </dl>
           <h3>Manage</h3>
           <div className="dash-manage-links">
-            <Link to="/account/addresses"><Icon name="location" size={16} /> Saved addresses ({addresses.length})<Icon name="chevronRight" size={15} /></Link>
-            <Link to="/account/payments"><Icon name="card" size={16} /> Payment history<Icon name="chevronRight" size={15} /></Link>
+            {user.role === 'ADMIN' ? (<>
+              <Link to="/admin?tab=Users"><Icon name="users" size={16} /> Manage users<Icon name="chevronRight" size={15} /></Link>
+              <Link to="/admin?tab=Payments"><Icon name="card" size={16} /> Payments &amp; reports<Icon name="chevronRight" size={15} /></Link>
+            </>) : (<>
+              <Link to="/account/addresses"><Icon name="location" size={16} /> Saved addresses ({addresses.length})<Icon name="chevronRight" size={15} /></Link>
+              <Link to="/account/payments"><Icon name="card" size={16} /> Payment history<Icon name="chevronRight" size={15} /></Link>
+            </>)}
             <Link to="/login" state={{ from: '/account/settings' }}><Icon name="lock" size={16} /> Sign-in &amp; OTP verification<Icon name="chevronRight" size={15} /></Link>
             <Link to="/register"><Icon name="user" size={16} /> Create another account<Icon name="chevronRight" size={15} /></Link>
           </div>
@@ -1814,7 +1825,9 @@ export function Dashboard({ view = 'overview' }) {
             </span>
           </div>
           <nav className="dash-nav" aria-label="Account">
-            {DASH_NAV.map(([to, label, icon, end]) => (
+            {(user.role === 'ADMIN'
+              ? [['/admin', 'Admin Dashboard', 'chart'], ['/admin?tab=Products', 'Manage Products', 'box'], ['/admin?tab=Orders', 'Manage Orders', 'truck'], ['/admin?tab=Users', 'Manage Users', 'users'], ['/account/settings', 'Profile & Settings', 'user']]
+              : DASH_NAV).map(([to, label, icon, end]) => (
               <NavLink key={to} to={to} end={!!end}
                 className={({ isActive }) => `dash-nav-link${isActive ? ' on' : ''}`}>
                 <Icon name={icon} size={18} />

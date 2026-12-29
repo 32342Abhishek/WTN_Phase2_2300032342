@@ -52,7 +52,7 @@ function useLiveStock() {
 }
 
 export function Listing() {
-  const { products, loadingProducts, categoriesList } = useStore();
+  const { products, loadingProducts, categoriesList, isAdmin } = useStore();
   useLiveStock();
   const [params, setParams] = useSearchParams();
   const q = params.get('q') || '';
@@ -231,23 +231,25 @@ export function Listing() {
         </div>
 
         <div className="filter-section">
-          <h4>Availability &amp; Offers</h4>
+          <h4>{isAdmin ? 'Availability' : 'Availability & Offers'}</h4>
           <label className="filter-option"><input type="checkbox" checked={assuredOnly} onChange={(e) => setAssuredOnly(e.target.checked)} /> <span className="filter-label"><Assured /></span></label>
-          <label className="filter-option"><input type="checkbox" checked={freeDeliveryOnly} onChange={(e) => setFreeDeliveryOnly(e.target.checked)} /> <span className="filter-label">Free delivery</span></label>
+          {!isAdmin && <label className="filter-option"><input type="checkbox" checked={freeDeliveryOnly} onChange={(e) => setFreeDeliveryOnly(e.target.checked)} /> <span className="filter-label">Free delivery</span></label>}
           <label className="filter-option"><input type="checkbox" checked={inStockOnly} onChange={(e) => setInStockOnly(e.target.checked)} /> <span className="filter-label">In stock only</span></label>
         </div>
       </aside>
 
       <section className="results">
         <p className="breadcrumb">
-          <Link to="/">Home</Link> › <Link to="/products">Shop</Link>
+          {isAdmin
+            ? <><Link to="/admin">Admin Dashboard</Link> › <Link to="/admin?tab=Products">Manage Products</Link></>
+            : <><Link to="/">Home</Link> › <Link to="/products">Shop</Link></>}
           {cat && <> › <span>{cat}</span></>}
           {brand && <> › <span>{brand}</span></>}
           {q && <> › <span>&ldquo;{q}&rdquo;</span></>}
           {!cat && !brand && !q && <> › <span>All Products</span></>}
         </p>
         <div className="results-head">
-          <h1>{q ? `Results for "${q}"` : brand ? `${brand} Store` : cat || 'All Products'}
+          <h1>{isAdmin ? (q ? `Manage products matching "${q}"` : brand ? `Manage ${brand} products` : cat ? `Manage ${cat}` : 'Manage Products') : q ? `Results for "${q}"` : brand ? `${brand} Store` : cat || 'All Products'}
             {' '}<span className="muted results-count">(Showing {visible.length} of {results.length} products)</span></h1>
         </div>
         {chips.length > 0 && (
@@ -308,7 +310,7 @@ function ratingBars(rating) {
 
 export function ProductDetail() {
   const { id } = useParams();
-  const { productById, products, addToCart, toggleWishlist, inWishlist, user, toast,
+  const { productById, products, addToCart, toggleWishlist, inWishlist, user, isAdmin, toast,
     markViewed, recent, location, setLocation, online } = useStore();
   const navigate = useNavigate();
   useLiveStock();
@@ -379,18 +381,31 @@ export function ProductDetail() {
 
   return (
     <main className="page">
-      {p.express
-        ? <p className="breadcrumb"><Link to="/">Home</Link> › <Link to="/express">ShopKart Express</Link> › <Link to={`/express/${p.expressSlug}`}>{p.category}</Link> › <span>{p.name}</span></p>
-        : <p className="breadcrumb"><Link to="/">Home</Link> › <Link to="/products">Shop</Link> › <Link to={`/products?cat=${encodeURIComponent(p.category)}`}>{p.category}</Link> › <Link to={`/products?brand=${encodeURIComponent(p.brand)}`}>{p.brand}</Link> › <span>{p.name}</span></p>}
+      {isAdmin
+        ? <p className="breadcrumb"><Link to="/admin">Admin Dashboard</Link> › <Link to="/admin?tab=Products">Manage Products</Link> › <Link to={`/products?cat=${encodeURIComponent(p.category)}`}>{p.category}</Link> › <span>{p.name}</span></p>
+        : p.express
+          ? <p className="breadcrumb"><Link to="/">Home</Link> › <Link to="/express">ShopKart Express</Link> › <Link to={`/express/${p.expressSlug}`}>{p.category}</Link> › <span>{p.name}</span></p>
+          : <p className="breadcrumb"><Link to="/">Home</Link> › <Link to="/products">Shop</Link> › <Link to={`/products?cat=${encodeURIComponent(p.category)}`}>{p.category}</Link> › <Link to={`/products?brand=${encodeURIComponent(p.brand)}`}>{p.brand}</Link> › <span>{p.name}</span></p>}
       <section className="detail">
         <div className="gallery">
           <ProductGallery product={p} specs={specs}>
             {p.badge && <span className="badge-best">{p.badge}</span>}
-            <button className={`heart ${wished ? 'active' : ''}`} aria-label="Toggle wishlist"
+            {!isAdmin && <button className={`heart ${wished ? 'active' : ''}`} aria-label="Toggle wishlist"
               onClick={(e) => { e.stopPropagation(); toggleWishlist(p.id); }}
-              onMouseDown={(e) => e.stopPropagation()}><Icon name="heart" size={18} filled={wished} /></button>
+              onMouseDown={(e) => e.stopPropagation()}><Icon name="heart" size={18} filled={wished} /></button>}
           </ProductGallery>
           <div className="gallery-actions">
+            {isAdmin ? (<>
+              <div className="detail-actions">
+                <Link className="btn btn-cart big" to={`/admin?tab=Products&edit=${p.id}`}><Icon name="edit" size={19} /> Edit Product</Link>
+                <Link className="btn btn-buy big" to="/admin?tab=Inventory"><Icon name="list" size={18} /> Manage Stock</Link>
+              </div>
+              <div className="detail-sub-actions admin-detail-meta">
+                <span><Icon name="box" size={16} /> Stock: <b>{p.stock}</b></span>
+                <span>{p.stock <= 0 ? 'Out of stock' : p.stock < 30 ? 'Low stock' : 'In stock'}</span>
+                <span>SKU SK-{String(p.id).padStart(4, '0')}</span>
+              </div>
+            </>) : (<>
             <div className="detail-actions">
               <button type="button" className="btn btn-cart big" disabled={p.stock <= 0} onClick={() => addToCart(p.id, qty)}>
                 <Icon name="cart" size={19} /> Add to Cart</button>
@@ -410,11 +425,12 @@ export function ProductDetail() {
                 <Icon name="heart" size={17} filled={wished} /> {wished ? 'Saved to Wishlist' : 'Add to Wishlist'}
               </button>
             </div>
+            </>)}
           </div>
         </div>
 
         <div className="detail-info">
-          <Link className="detail-brand" to={`/products?brand=${encodeURIComponent(p.brand)}`}>Visit the {p.brand} Store</Link>
+          <Link className="detail-brand" to={`/products?brand=${encodeURIComponent(p.brand)}`}>{isAdmin ? `Brand: ${p.brand} — view catalogue` : `Visit the ${p.brand} Store`}</Link>
           <h1>{p.name}</h1>
           <div className="card-rating">
             <RatingPill rating={p.rating} />
@@ -427,7 +443,13 @@ export function ProductDetail() {
             <Price p={p} big />
           </div>
           <p className="muted">M.R.P.: <s>{formatINR(p.mrp)}</s> · Inclusive of all taxes{p.express ? ` · Pack size ${p.unit}` : ''}</p>
-          {p.express ? (
+          {isAdmin ? (
+            <div className="express-detail-box admin-detail-box">
+              <span><Icon name="box" size={15} /> Stock <b>{p.stock}</b> · {p.stock <= 0 ? 'Out of stock' : p.stock < 30 ? 'Low stock — restock soon' : 'Healthy stock'}</span>
+              <span><Icon name="tag" size={15} /> Selling price {formatINR(p.price)} · MRP {formatINR(p.mrp)} · {discountPct(p)}% discount</span>
+              <span><Icon name="layers" size={15} /> {p.category} · {p.brand} · SKU SK-{String(p.id).padStart(4, '0')}</span>
+            </div>
+          ) : p.express ? (
             <div className="express-detail-box">
               <FreshnessMeter p={p} />
               <span><Icon name="bolt" size={15} filled /> Express delivery in minutes · Free above {formatINR(FREE_EXPRESS_ABOVE)}</span>
@@ -438,7 +460,8 @@ export function ProductDetail() {
             <EmiCalculator price={p.price} />
           </>)}
           <div className="detail-tools">
-            <CompareButton p={p} className="detail-compare" />
+            {!isAdmin && <CompareButton p={p} className="detail-compare" />}
+            {isAdmin && <Link className="compare-btn" to="/admin?tab=Reviews"><Icon name="star" size={15} /> Manage Reviews</Link>}
             <button type="button" className="compare-btn" onClick={async () => {
               const url = window.location.href;
               try {
@@ -449,35 +472,35 @@ export function ProductDetail() {
                 catch { toast('Copy this page address from your browser to share', 'info'); }
               }
             }}><Icon name="copy" size={15} /> Share</button>
-            <Link className="compare-btn" to="/deals"><Icon name="percent" size={15} /> More deals</Link>
+            {!isAdmin && <Link className="compare-btn" to="/deals"><Icon name="percent" size={15} /> More deals</Link>}
           </div>
           <div className={p.stock <= 0 ? 'stock out' : p.stock < 30 ? 'stock low' : 'stock'}>
             {p.stock <= 0 ? 'Out of stock' : p.stock < 30 ? `Hurry, only ${p.stock} left in stock!` : 'In stock, ready to ship'}
           </div>
 
-          <div className="offers"><h3><Icon name="tag" size={18} /> Available offers</h3><ul>
+          {!isAdmin && <div className="offers"><h3><Icon name="tag" size={18} /> Available offers</h3><ul>
             <li><Icon name="tag" size={15} /><span><b>Bank Offer</b> — 10% instant discount up to ₹1,500 on HDFC Bank credit cards*</span></li>
             <li><Icon name="tag" size={15} /><span><b>FIRST10</b> — 10% off up to ₹500 on orders above ₹999</span></li>
             <li><Icon name="tag" size={15} /><span><b>FESTIVE20</b> — 20% off up to ₹2,000 on orders above ₹2,999</span></li>
             <li><Icon name="tag" size={15} /><span><b>Exchange Offer</b> — extra up to {formatINR(Math.round(p.price * 0.15))} off when you exchange an old product*</span></li>
             <li><Icon name="tag" size={15} /><span><b>No-Cost EMI</b> — from {formatINR(emiPerMonth(p.price))}/month for 12 months</span></li>
             <li><Icon name="tag" size={15} /><span><b>FREESHIP</b> — free delivery coupon, no minimum order</span></li>
-          </ul><small className="muted">*Terms and conditions apply</small></div>
+          </ul><small className="muted">*Terms and conditions apply</small></div>}
 
-          <div className="pin-check">
+          {!isAdmin && <div className="pin-check">
             <span className="pin-label"><Icon name="location" size={17} /> Delivery</span>
             <input value={pincode} maxLength={6} inputMode="numeric" placeholder="Enter pincode" onChange={(e) => setPincode(e.target.value.replace(/\D/g, ''))} />
             <button className="btn btn-small" onClick={checkPin}>Check</button>
             {pinMsg ? <p className="pin-msg">{pinMsg}</p>
               : <p className="pin-msg">Delivery by <b>{eta}</b> · {p.price >= 499 ? <span className="green">Free delivery</span> : 'Delivery ₹49'} · COD available</p>}
-          </div>
+          </div>}
 
-          <div className="service-row">
+          {!isAdmin && <div className="service-row">
             <span><Icon name="refresh" size={22} />7-day easy returns</span>
             <span><Icon name="shield" size={22} />1-year brand warranty</span>
             <span><Icon name="cash" size={22} />Cash on Delivery</span>
             <span><Icon name="truck" size={22} />Fast doorstep delivery</span>
-          </div>
+          </div>}
           <div className="seller-box">
             <span>Seller: <b>{p.seller || 'ShopKart Retail'}</b> · 4.6 seller rating</span>
             <span>Ships from ShopKart fulfilment centre · Secure transaction</span>
@@ -573,13 +596,13 @@ export function ProductDetail() {
             ))}
           </div>
         </div>
-        <form className="review-form" onSubmit={submitReview}>
+        {!isAdmin && <form className="review-form" onSubmit={submitReview}>
           <select value={review.rating} onChange={(e) => setReview({ ...review, rating: e.target.value })}>
             {[5, 4, 3, 2, 1].map((r) => <option key={r} value={r}>{r} star{r > 1 ? 's' : ''}</option>)}
           </select>
           <input value={review.text} onChange={(e) => setReview({ ...review, text: e.target.value })} placeholder="Write your review…" />
           <button className="btn btn-primary" type="submit">Post Review</button>
-        </form>
+        </form>}
         <div className="reviews">{allReviews.map((r, i) => (
           <article key={i} className="review">
             <div className="review-head"><RatingPill rating={r.rating} /> <b>{r.author}</b>
@@ -603,9 +626,14 @@ export function ProductDetail() {
       )}
       <div className="sticky-buybar">
         <div><b>{formatINR(p.price)}</b> <s className="muted">{formatINR(p.mrp)}</s>
-          <span className="green"> {discountPct(p)}% off</span><small>Delivery by {eta}</small></div>
-        <button type="button" className="btn btn-cart" disabled={p.stock <= 0} onClick={() => addToCart(p.id, qty)}><Icon name="cart" size={17} /> Add to Cart</button>
-        <button type="button" className="btn btn-buy" disabled={p.stock <= 0} onClick={() => { addToCart(p.id, qty, true); navigate('/checkout'); }}><Icon name="bolt" size={16} filled /> Buy Now</button>
+          <span className="green"> {discountPct(p)}% off</span><small>{isAdmin ? `Stock ${p.stock} · ${p.category}` : `Delivery by ${eta}`}</small></div>
+        {isAdmin ? (<>
+          <Link className="btn btn-cart" to={`/admin?tab=Products&edit=${p.id}`}><Icon name="edit" size={17} /> Edit Product</Link>
+          <Link className="btn btn-buy" to="/admin?tab=Inventory"><Icon name="list" size={16} /> Manage Stock</Link>
+        </>) : (<>
+          <button type="button" className="btn btn-cart" disabled={p.stock <= 0} onClick={() => addToCart(p.id, qty)}><Icon name="cart" size={17} /> Add to Cart</button>
+          <button type="button" className="btn btn-buy" disabled={p.stock <= 0} onClick={() => { addToCart(p.id, qty, true); navigate('/checkout'); }}><Icon name="bolt" size={16} filled /> Buy Now</button>
+        </>)}
       </div>
     </main>
   );

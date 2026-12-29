@@ -1,6 +1,6 @@
 import React, { useEffect, useLayoutEffect } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
-import { StoreProvider } from './context/StoreContext.jsx';
+import { StoreProvider, useStore } from './context/StoreContext.jsx';
 import { AuthHeader, BackToTop, BottomNav, Footer, Header, Toasts } from './components/ui.jsx';
 import Home from './pages/Home.jsx';
 import Play from './pages/Play.jsx';
@@ -62,8 +62,23 @@ const PAGE_TITLES = [
   [/^\/services/, 'ShopKart Services'],
 ];
 
+// Admins manage the platform — customer shopping pages are not for them.
+// Any customer-only route redirects to the matching admin section.
+function adminRedirect(pathname) {
+  if (pathname === '/') return '/admin';
+  if (/^\/(cart|checkout|wishlist|compare|deals|offers|express|grocery|play)(\/|$)/.test(pathname)) return '/admin';
+  if (/^\/services(\/|$)/.test(pathname)) return '/admin';
+  if (/^\/orders(\/|$)/.test(pathname)) return '/admin?tab=Orders';
+  if (/^\/order-success(\/|$)/.test(pathname)) return '/admin?tab=Orders';
+  if (/^\/account(\/(orders|wishlist|cart|addresses|payments))?$/.test(pathname)) return '/admin';
+  if (pathname === '/categories') return '/admin?tab=Categories';
+  return null;
+}
+
 function Shell() {
   const location = useLocation();
+  const { isAdmin } = useStore();
+  const adminTarget = isAdmin ? adminRedirect(location.pathname) : null;
   useEffect(() => {
     const hit = PAGE_TITLES.find(([re]) => re.test(location.pathname));
     document.title = hit ? hit[1] : 'ShopKart — Shop smart, live better';
@@ -97,6 +112,7 @@ function Shell() {
   return (
     <>
       <ScrollToTop />
+      {adminTarget && <Navigate to={adminTarget} replace />}
       {isAuthPage ? <AuthHeader /> : <Header />}
       {/* key by path: each page fades/slides in on navigation */}
       <div key={location.pathname} className="page-transition">

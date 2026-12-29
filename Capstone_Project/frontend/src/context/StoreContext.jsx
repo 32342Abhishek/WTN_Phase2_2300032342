@@ -462,6 +462,7 @@ export function StoreProvider({ children }) {
   }, [products]);
 
   const addToCart = useCallback((id, qty = 1, silent = false) => {
+    if (user?.role === 'ADMIN') return; // admins manage the store, they don't shop
     setCart((c) => {
       const found = c.find((i) => String(i.id) === String(id));
       return found ? c.map((i) => (String(i.id) === String(id) ? { ...i, qty: i.qty + qty } : i)) : [...c, { id, qty }];
@@ -494,6 +495,7 @@ export function StoreProvider({ children }) {
   }, [online, user]);
 
   const toggleWishlist = useCallback((id) => {
+    if (user?.role === 'ADMIN') return;
     const has = wishlist.some((x) => String(x) === String(id));
     setWishlist((w) => (has ? w.filter((x) => String(x) !== String(id)) : [...w, id]));
     toast(has ? 'Removed from wishlist' : 'Saved to wishlist', 'info');
@@ -989,7 +991,7 @@ export function StoreProvider({ children }) {
   }, [orders, user]);
 
   const value = {
-    products, setProducts, online, loadingProducts, user, cart, cartDetailed, cartCount,
+    products, setProducts, online, loadingProducts, user, isAdmin: user?.role === 'ADMIN', cart, cartDetailed, cartCount,
     wishlist, orders, myOrders, toasts, toast, productById,
     addToCart, setQty, removeFromCart, clearCart, toggleWishlist, inWishlist, addDemoTrio,
     login, register, registerAccount, verifyOtp, resendOtp, requestOtp, requestLoginOtp, logout,
