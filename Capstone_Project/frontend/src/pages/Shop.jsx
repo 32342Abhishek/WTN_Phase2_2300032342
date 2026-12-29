@@ -492,7 +492,7 @@ export function ProductDetail() {
           <a className="specs-link" href="#specifications">
             <Icon name="list" size={16} /> View full specifications
           </a>
-          <p className="muted small">Tip: the last gallery image is the complete specification sheet.</p>
+          <p className="muted small">Tip: the last gallery image shows the key highlights with arrows; full specifications are in the table below.</p>
         </div>
       </section>
 

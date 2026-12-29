@@ -3,13 +3,14 @@ import { extraViews } from '../data/catalog.js';
 import { Icon, imgFallback } from './ui.jsx';
 
 // All-angles product gallery: Front / Back / Left Side / Right Side /
-// Top-Detail / 360° drag preview / Specifications (always the last slide).
+// Top-Detail / 360° drag preview / Key Highlights (always the last slide).
 // Angle slides use the real product photo with honest perspective, mirror,
 // crop and shading transforms (plus a real second angle photo where one is
 // bundled), so every product — including admin-added ones with a single
-// image — can be viewed from all sides. The final slide is a designed
-// specification sheet: brand header band, key-feature tiles and grouped
-// specification rows.
+// image — can be viewed from all sides. The final slide is a clean
+// infographic: the product photo with only its 4-6 most important points
+// annotated by arrow callouts. Full specifications stay in the table
+// below the gallery on the product page, never on the image.
 const norm = (a) => ((a % 360) + 360) % 360;
 const sideLabel = (a) => {
   const x = norm(a);
@@ -19,45 +20,135 @@ const sideLabel = (a) => {
   return 'Left side';
 };
 
-export function SpecSheet({ product, specs, compact = false }) {
+// Pick only the most important points for the annotated image.
+function topHighlights(product, specs) {
   const p = product;
+  let items;
+  if (p.express) {
+    items = [
+      { icon: 'sparkles', label: 'Freshness', value: `${p.freshness}/100 fresh` },
+      { icon: 'clock', label: 'Harvest / Packed', value: p.harvest },
+      { icon: 'box', label: 'Pack size', value: p.unit },
+      ...(p.highlights || []).slice(0, 2).map((h) => ({ icon: 'checkCircle', label: 'Quality', value: h })),
+      { icon: 'bolt', label: 'Delivery', value: 'Express in minutes' },
+    ];
+  } else if (specs.keyFeatures && specs.keyFeatures.length) {
+    items = specs.keyFeatures.slice(0, 6).map((f) => ({
+      icon: f.icon || 'checkCircle',
+      label: f.label === 'Feature' ? 'Highlight' : f.label,
+      value: f.value,
+    }));
+  } else {
+    items = (p.highlights || []).slice(0, 6).map((h) => ({ icon: 'checkCircle', label: 'Highlight', value: h }));
+  }
+  // Dedupe + keep values short enough for a callout label.
+  const seen = new Set();
+  return items.filter((f) => {
+    const k = `${f.label}|${f.value}`.toLowerCase();
+    if (!f.value || seen.has(k)) return false;
+    seen.add(k); return true;
+  }).slice(0, 6).map((f) => {
+    // Callout labels stay short: first clause only, hard cap.
+    let v = String(f.value).replace(/\s*\([^)]*\)/g, '').trim();
+    if (v.length > 27) v = v.split(',')[0].trim();
+    if (v.length > 27) v = `${v.slice(0, 25).trim()}…`;
+    const label = { 'Water resistance': 'Waterproof', 'Harvest / Packed': 'Harvested' }[f.label] || f.label;
+    return { ...f, label, value: v };
+  });
+}
+
+// Sensible anchor point on the product for each kind of feature
+// (percent of the slide), so arrows point at the relevant part.
+function anchorFor(f, i) {
+  const t = `${f.icon} ${f.label}`.toLowerCase();
+  const rules = [
+    [/freshness/, [50, 32]],
+    [/harvest/, [42, 66]],
+    [/pack size/, [58, 74]],
+    [/delivery/, [50, 84]],
+    [/quality/, [45, 48]],
+    [/camera|mic|sound|audio/, [57, 20]],
+    [/monitor|display|screen|tv/, [50, 26]],
+    [/cpu|chip|processor|performance/, [50, 47]],
+    [/battery|playtime|charge/, [50, 73]],
+    [/droplet|water|freshness/, [57, 38]],
+    [/outsole|sole|grip/, [52, 82]],
+    [/shirt|fabric|upper|print|willow/, [45, 34]],
+    [/cushion|midsole/, [50, 64]],
+    [/ruler|size|length|thickness|dimensions/, [58, 76]],
+    [/layers|storage|pack|capacity|set|slots|pages/, [43, 60]],
+    [/activity|health|support|cushion|training|profile/, [50, 56]],
+    [/shield|protection|warranty|tested/, [59, 44]],
+    [/wifi|bluetooth|smart|calling|phone/, [60, 30]],
+    [/bolt|power|motor|gaming|delivery/, [56, 60]],
+    [/book|author|genre/, [50, 40]],
+    [/clock|harvest|packed|wear|use/, [44, 68]],
+    [/box|quantity|unit/, [50, 62]],
+    [/sparkles|active|finish|material|coating/, [42, 32]],
+    [/star|bestseller|rating/, [55, 28]],
+    [/home|gift|cash|refresh|care|check|quality|highlight/, [46, 50]],
+  ];
+  const hit = rules.find(([re]) => re.test(t));
+  const [x, y] = hit ? hit[1] : [50, 30 + i * 9];
+  // Small jitter so two arrows never land on the exact same dot.
+  return [x + ((i % 3) - 1) * 3, Math.min(84, Math.max(16, y + (i % 2) * 4 - 2))];
+}
+
+export function HighlightCallouts({ product, specs }) {
+  const p = product;
+  const items = topHighlights(p, specs)
+    .map((f, i) => ({ ...f, anchor: anchorFor(f, i) }))
+    .sort((a, b) => a.anchor[1] - b.anchor[1]);
+  // Assign each callout to the free left/right slot nearest its anchor
+  // height, so leader lines stay short and rarely cross.
+  const slotTops = items.length <= 4 ? [30, 70] : [24, 52, 80];
+  const free = slotTops.flatMap((top) => [{ side: 'left', top }, { side: 'right', top }]);
+  const placed = items.map((f) => {
+    let best = 0;
+    free.forEach((slot, i) => {
+      if (Math.abs(slot.top - f.anchor[1]) < Math.abs(free[best].top - f.anchor[1])) best = i;
+    });
+    const [slot] = free.splice(best, 1);
+    return { ...f, ...slot };
+  });
   return (
-    <div className={`spec-sheet${compact ? ' compact' : ''}`}>
-      <div className="spec-sheet-head">
-        <div className="spec-sheet-brand">
-          <span className="spec-sheet-logo">Shop<b>Kart</b></span>
-          <span className="spec-sheet-tag">Specifications</span>
+    <div className="callout-slide" role="img"
+      aria-label={`${p.name} key highlights: ${items.map((f) => `${f.label} ${f.value}`).join(', ')}`}>
+      <img className="callout-img" src={p.image} alt="" draggable="false" onError={imgFallback(p.image)} />
+      <svg className="callout-lines" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+        <defs>
+          <marker id="callout-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+            <path d="M0,0 L10,5 L0,10 z" fill="var(--brand)" />
+          </marker>
+        </defs>
+        {placed.map((f, i) => {
+          const x1 = f.side === 'left' ? 26.5 : 73.5;
+          const y1 = f.top;
+          const [x2, y2] = f.anchor;
+          const mx = f.side === 'left' ? Math.min(x2 - 4, 34) : Math.max(x2 + 4, 66);
+          return (
+            <g key={i}>
+              <path d={`M${x1},${y1} L${mx},${y1} L${x2},${y2}`} fill="none"
+                stroke="var(--brand)" strokeWidth="0.45" markerEnd="url(#callout-arrow)" />
+              <circle cx={x2} cy={y2} r="1.15" fill="#fff" stroke="var(--brand)" strokeWidth="0.55" />
+            </g>
+          );
+        })}
+      </svg>
+      {placed.map((f, i) => (
+        <div key={i} className={`callout callout-${f.side}`} style={{ top: `${f.top}%` }}>
+          <span className="callout-icon"><Icon name={f.icon} size={15} /></span>
+          <span className="callout-text"><small>{f.label}</small><b>{f.value}</b></span>
         </div>
-        <h3>{p.name}</h3>
-        <p>{p.brand} · {p.category}</p>
-      </div>
-      {specs.keyFeatures.length > 0 && (
-        <div className="spec-tiles">
-          {specs.keyFeatures.slice(0, 6).map((f, i) => (
-            <div className="spec-tile" key={`${f.label}-${i}`}>
-              <span className="spec-tile-icon"><Icon name={f.icon || 'checkCircle'} size={18} /></span>
-              <small>{f.label}</small>
-              <b>{f.value}</b>
-            </div>
-          ))}
-        </div>
-      )}
-      <div className="spec-groups">
-        {specs.groups.map((g) => (
-          <div className="spec-group" key={g.title}>
-            <h4>{g.title}</h4>
-            <dl>
-              {g.rows.map(([k, v]) => (
-                <div className="spec-row" key={k}><dt>{k}</dt><dd>{v}</dd></div>
-              ))}
-            </dl>
-          </div>
-        ))}
-      </div>
-      <p className="spec-sheet-foot">Sold on ShopKart · 7-day easy returns · Secure payments · Doorstep delivery</p>
+      ))}
+      <p className="callout-foot">Full specifications are listed below this gallery.</p>
     </div>
   );
 }
+
+// Backwards-compatible alias (older imports); renders the highlights
+// infographic, not a full specification sheet.
+export const SpecSheet = HighlightCallouts;
 
 export default function ProductGallery({ product, specs, children }) {
   const p = product;
@@ -69,11 +160,12 @@ export default function ProductGallery({ product, specs, children }) {
     { key: 'right', label: 'Right Side', short: 'Right', src: extra.side || p.image, cls: 'angle-right' },
     { key: 'detail', label: 'Top / Detail', short: 'Detail', src: p.image, cls: 'angle-detail' },
     { key: '360', label: '360° View', short: '360°', src: p.image, cls: 'angle-360' },
-    { key: 'specs', label: 'Specifications', short: 'Specs', src: null, cls: 'angle-specs' },
+    { key: 'highlights', label: 'Key Highlights', short: 'Highlights', src: null, cls: 'angle-highlights' },
   ];
-  // Deep-link support: /product/1?view=specs (or front/back/left/right/detail/360)
+  // Deep-link support: /product/1?view=highlights (specs kept as alias)
   const initialView = () => {
-    const v = new URLSearchParams(window.location.search).get('view');
+    const raw = new URLSearchParams(window.location.search).get('view');
+    const v = raw === 'specs' ? 'highlights' : raw;
     const i = slides.findIndex((s) => s.key === v);
     return i >= 0 ? i : 0;
   };
@@ -85,7 +177,7 @@ export default function ProductGallery({ product, specs, children }) {
   const touch = useRef(null);
   const slide = slides[index];
   const is360 = slide.key === '360';
-  const isSpecs = slide.key === 'specs';
+  const isSpecs = slide.key === 'highlights';
 
   useEffect(() => { setIndex(initialView()); setZoom(false); setAngle(0); setAuto(false); }, [p.id]); // eslint-disable-line
   useEffect(() => {
@@ -145,11 +237,12 @@ export default function ProductGallery({ product, specs, children }) {
         {slides.map((s, i) => (
           <button type="button" key={s.key} role="tab" aria-selected={i === index}
             aria-label={`${s.label} view`} title={s.label}
-            className={`${i === index ? 'on' : ''}${s.key === 'specs' ? ' thumb-specs' : ''}`}
+            className={`${i === index ? 'on' : ''}${s.key === 'highlights' ? ' thumb-specs' : ''}`}
             onClick={() => select(i)}>
-            {s.key === 'specs' ? (
-              <span className="thumb-sheet" aria-hidden="true">
-                <i className="thumb-sheet-head" /><i /><i /><i /><i className="short" />
+            {s.key === 'highlights' ? (
+              <span className="thumb-callout" aria-hidden="true">
+                <img src={p.image} alt="" draggable="false" onError={imgFallback(p.image)} />
+                <i className="tc-dot tc-a" /><i className="tc-dot tc-b" /><i className="tc-dot tc-c" />
               </span>
             ) : (
               <img src={s.src} alt="" draggable="false" onError={imgFallback(p.image)}
@@ -175,15 +268,13 @@ export default function ProductGallery({ product, specs, children }) {
           {children}
           <span className="pgallery-chip">
             {is360 ? <><Icon name="rotate" size={13} /> 360° drag preview · {Math.round(a)}° {sideLabel(a)}</>
-              : isSpecs ? <><Icon name="list" size={13} /> Full specifications</>
+              : isSpecs ? <><Icon name="sparkles" size={13} /> Key highlights</>
               : <><Icon name="eye" size={13} /> {slide.label} view</>}
           </span>
           <span className="pgallery-counter">{index + 1} / {slides.length}</span>
 
           {isSpecs ? (
-            <div className="pgallery-specscroll">
-              <SpecSheet product={p} specs={specs} compact />
-            </div>
+            <HighlightCallouts product={p} specs={specs} />
           ) : (
             <>
               <div className="pgallery-stage" style={{ transform: `scale(${zoom ? 1.9 : 1})`, transformOrigin: origin }}>
@@ -231,10 +322,10 @@ export default function ProductGallery({ product, specs, children }) {
             </button>
           )}
           <button type="button" className="btn btn-small pgallery-specs-btn" onClick={() => select(slides.length - 1)}>
-            <Icon name="list" size={14} /> Specifications
+            <Icon name="sparkles" size={14} /> Key Highlights
           </button>
         </div>
-        <p className="pgallery-note">See the product from every angle — Front, Back, Left, Right, Top / Detail and 360°. The last image has the full specifications.</p>
+        <p className="pgallery-note">See the product from every angle — Front, Back, Left, Right, Top / Detail and 360°. The last image shows the key highlights with arrows — full specifications are in the table below.</p>
       </div>
     </div>
   );

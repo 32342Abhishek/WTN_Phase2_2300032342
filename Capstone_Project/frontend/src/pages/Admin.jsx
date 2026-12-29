@@ -517,7 +517,7 @@ export default function Admin() {
               <label className="field">Description
                 <textarea rows={3} value={form.description || ''} placeholder="Describe the product…"
                   onChange={(e) => setForm({ ...form, description: e.target.value })} /></label>
-              <label className="field">Specifications (JSON — shown as the last gallery image and the Specifications table)
+              <label className="field">Specifications (JSON — key features appear as arrow highlights on the last gallery image; full specs in the table below)
                 <textarea rows={7} value={form.specifications || ''} spellCheck="false"
                   placeholder={'{"about":"...","keyFeatures":[{"icon":"battery","label":"Battery","value":"5000 mAh"}],"groups":[{"title":"Display","rows":[["Screen","6.1 inch"]]}]}'}
                   onChange={(e) => setForm({ ...form, specifications: e.target.value })} />
