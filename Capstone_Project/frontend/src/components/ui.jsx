@@ -735,6 +735,77 @@ function Newsletter() {
   );
 }
 
+/* Minimal top bar for login/register/forgot-password only (user
+   reference 2026-12-29): logo left, search centre, Login/Sign Up/
+   More/Cart right. No service tabs, location row or category strip. */
+export function AuthHeader() {
+  const { cartCount, user } = useStore();
+  const [q, setQ] = useState('');
+  const [moreOpen, setMoreOpen] = useState(false);
+  const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const moreRef = useRef(null);
+  useEffect(() => { setMoreOpen(false); }, [pathname]);
+  useEffect(() => {
+    const close = (e) => { if (!moreRef.current?.contains(e.target)) setMoreOpen(false); };
+    const onKey = (e) => { if (e.key === 'Escape') setMoreOpen(false); };
+    document.addEventListener('mousedown', close);
+    document.addEventListener('keydown', onKey);
+    return () => { document.removeEventListener('mousedown', close); document.removeEventListener('keydown', onKey); };
+  }, []);
+  const search = (e) => {
+    e.preventDefault();
+    navigate(`/products${q.trim() ? `?q=${encodeURIComponent(q.trim())}` : ''}`);
+  };
+  return (
+    <header className="auth-header">
+      <div className="auth-header-inner">
+        <Link to="/" className="auth-logo" aria-label="ShopKart home">
+          <LogoMark size={34} /><span>Shop<em>Kart</em></span>
+        </Link>
+        <form className="auth-search" onSubmit={search} role="search">
+          <span aria-hidden="true"><Icon name="search" size={17} /></span>
+          <input value={q} onChange={(e) => setQ(e.target.value)}
+            placeholder="Search for Products, Brands and More" aria-label="Search products" />
+        </form>
+        <nav className="auth-header-nav" aria-label="Login, sign up and cart">
+          {user ? (
+            <Link className="auth-nav-btn" to="/account">
+              <Icon name="user" size={18} /><span>{user.name.split(' ')[0]}</span>
+            </Link>
+          ) : (
+            <>
+              <Link className={`auth-nav-btn${pathname === '/login' ? ' on' : ''}`} to="/login">
+                <Icon name="user" size={18} /><span>Login</span><Icon name="chevronDown" size={13} className="hide-sm" />
+              </Link>
+              <Link className={`auth-nav-btn auth-signup hide-sm${pathname === '/register' ? ' on' : ''}`} to="/register">Sign Up</Link>
+            </>
+          )}
+          <div className="account more-wrap" ref={moreRef}>
+            <button type="button" className="auth-nav-btn" onClick={() => setMoreOpen((m) => !m)}
+              aria-expanded={moreOpen} aria-haspopup="true">
+              <span>More</span><Icon name="chevronDown" size={13} />
+            </button>
+            {moreOpen && (
+              <div className="dropdown more-dropdown">
+                <Link to="/deals" onClick={() => setMoreOpen(false)}><Icon name="percent" size={15} /> Deals of the Day</Link>
+                <Link to="/express" onClick={() => setMoreOpen(false)}><Icon name="bolt" size={15} /> ShopKart Express Grocery</Link>
+                <Link to="/orders" onClick={() => setMoreOpen(false)}><Icon name="truck" size={15} /> Track Order</Link>
+                <Link to="/help" onClick={() => setMoreOpen(false)}><Icon name="info" size={15} /> Help Centre</Link>
+                <Link to="/contact" onClick={() => setMoreOpen(false)}><Icon name="phone" size={15} /> 24x7 Customer Care</Link>
+              </div>
+            )}
+          </div>
+          <Link className="auth-nav-btn nav-cart" to="/cart">
+            <Icon name="cart" size={20} /><span className="hide-sm">Cart</span>
+            {cartCount > 0 && <em key={cartCount} className="count badge-bounce">{cartCount}</em>}
+          </Link>
+        </nav>
+      </div>
+    </header>
+  );
+}
+
 export function Footer() {
   const { categoriesList, online, toast } = useStore();
   return (

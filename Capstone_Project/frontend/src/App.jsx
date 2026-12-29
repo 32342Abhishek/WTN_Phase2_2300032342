@@ -1,7 +1,7 @@
 import React, { useEffect, useLayoutEffect } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { StoreProvider } from './context/StoreContext.jsx';
-import { BackToTop, BottomNav, Footer, Header, Toasts } from './components/ui.jsx';
+import { AuthHeader, BackToTop, BottomNav, Footer, Header, Toasts } from './components/ui.jsx';
 import Home from './pages/Home.jsx';
 import Play from './pages/Play.jsx';
 import Categories from './pages/Categories.jsx';
@@ -93,10 +93,11 @@ function Shell() {
     }), 1600);
     return () => { io.disconnect(); clearTimeout(t); };
   }, [location.pathname]);
+  const isAuthPage = /^\/(login|register|forgot-password)/.test(location.pathname);
   return (
     <>
       <ScrollToTop />
-      <Header />
+      {isAuthPage ? <AuthHeader /> : <Header />}
       {/* key by path: each page fades/slides in on navigation */}
       <div key={location.pathname} className="page-transition">
         <Routes location={location}>
@@ -140,8 +141,8 @@ function Shell() {
           <Route path="*" element={<NotFound />} />
         </Routes>
       </div>
-      <Footer />
-      <BottomNav />
+      {!isAuthPage && <Footer />}
+      {!isAuthPage && <BottomNav />}
       <Toasts />
       <BackToTop />
       <CompareTray />

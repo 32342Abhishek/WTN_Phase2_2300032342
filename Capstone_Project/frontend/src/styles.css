@@ -3554,3 +3554,43 @@ html,body{overflow-anchor:none}
   .page.auth-page>.auth-split,.page.auth-page>.auth-split-wide{
     width:100%;max-width:520px}
 }
+
+/* Auth pages: simple top bar only (user reference 2026-12-29) —
+   logo left, search centre, Login/Sign Up/More/Cart right, then the
+   centered card on a subtle background. No service tabs, location
+   row, category strip, footer or bottom nav on auth pages. */
+.auth-header{position:sticky;top:0;z-index:80;background:#fff;
+  border-bottom:1px solid #e6ece9;box-shadow:0 1px 8px rgba(6,46,40,.06)}
+.auth-header-inner{display:flex;align-items:center;gap:28px;
+  width:min(1500px,94vw);margin:0 auto;padding:12px 0}
+.auth-logo{display:inline-flex;align-items:center;gap:9px;flex:none;
+  background:linear-gradient(135deg,#f7b733,#f2a007);border-radius:12px;
+  padding:7px 16px 7px 9px;color:#073f35;font-size:20px;font-weight:800;
+  font-style:italic;letter-spacing:-.3px}
+.auth-logo:hover{text-decoration:none}
+.auth-logo em{font-style:italic;color:#0a5c4b}
+.auth-search{flex:1 1 auto;min-width:0;max-width:860px;margin:0 auto;
+  display:flex;align-items:center;gap:10px;background:#f4f8f6;
+  border:1.5px solid #cfe3da;border-radius:12px;padding:0 16px;height:48px;color:#0a5c4b}
+.auth-search:focus-within{border-color:#0a5c4b;background:#fff;
+  box-shadow:0 0 0 3px rgba(10,92,75,.12)}
+.auth-search input{flex:1;min-width:0;border:0;outline:0;background:transparent;
+  font:inherit;font-size:16px;color:#17352e}
+.auth-header-nav{display:flex;align-items:center;gap:6px;flex:none;margin-left:auto}
+.auth-nav-btn{position:relative;display:inline-flex;align-items:center;gap:7px;
+  padding:9px 13px;border-radius:10px;border:0;background:transparent;
+  color:#17352e;font:inherit;font-size:16px;font-weight:600;cursor:pointer;white-space:nowrap}
+.auth-nav-btn:hover{background:#eef6f2;text-decoration:none}
+.auth-nav-btn.on{color:#0a5c4b}
+.auth-signup{border:1.5px solid #0a5c4b;color:#0a5c4b;border-radius:999px;padding:8px 18px}
+.auth-signup:hover{background:#0a5c4b;color:#fff}
+/* Card fills the space under the slim bar, still exactly centered */
+.page.auth-page{min-height:calc(100dvh - 74px)}
+@media(max-width:760px){
+  .auth-header-inner{gap:10px;padding:10px 0;flex-wrap:wrap}
+  .auth-logo{font-size:17px;padding:5px 12px 5px 7px}
+  .auth-search{order:3;flex-basis:100%;max-width:none;height:44px}
+  .auth-search input{font-size:15px}
+  .auth-nav-btn{padding:8px 9px;font-size:15px}
+  .page.auth-page{min-height:0}
+}
