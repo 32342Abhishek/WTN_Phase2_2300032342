@@ -1,0 +1,64 @@
+name: Deploy ShopKart UI to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'Capstone_Project/frontend/**'
+      - '.github/workflows/deploy-shopkart-pages.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: Capstone_Project/frontend/package-lock.json
+      - name: Install dependencies
+        working-directory: Capstone_Project/frontend
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci
+          else
+            npm install
+          fi
+      - name: Build ShopKart frontend for GitHub Pages
+        working-directory: Capstone_Project/frontend
+        env:
+          VITE_BASE_PATH: /WTN_Phase2_2300032342/
+        run: npm run build
+      - name: SPA fallback
+        run: cp Capstone_Project/frontend/dist/index.html Capstone_Project/frontend/dist/404.html
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+        with:
+          enablement: true
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: Capstone_Project/frontend/dist
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
