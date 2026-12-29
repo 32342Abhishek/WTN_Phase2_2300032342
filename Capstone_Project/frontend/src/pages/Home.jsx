@@ -71,10 +71,10 @@ function SectionHead({ title, sub, to, children }) {
   );
 }
 
-function Rail({ title, sub, items, to }) {
+function Rail({ title, sub, items, to, className = '' }) {
   if (!items.length) return null;
   return (
-    <section className="section">
+    <section className={`section ${className}`}>
       <SectionHead title={title} sub={sub} to={to} />
       <ScrollRail>{items.map((p) => <ProductTile key={p.id} p={p} />)}</ScrollRail>
     </section>
@@ -83,7 +83,7 @@ function Rail({ title, sub, items, to }) {
 
 // Masonry feed card: varied image aspect by position, rating pill, 2-line
 // title, price block, bank-offer line, Assured badge, wishlist heart.
-const ASPECTS = ['1 / 1', '4 / 5', '1 / 1', '3 / 4', '4 / 3', '1 / 1', '3 / 4', '4 / 5'];
+const ASPECTS = ['3 / 4', '4 / 5', '3 / 4', '2 / 3', '4 / 5', '3 / 4', '3 / 4', '4 / 5'];
 export function MasonryCard({ p, index = 0 }) {
   const { toggleWishlist, inWishlist } = useStore();
   const wished = inWishlist(p.id);
@@ -95,7 +95,7 @@ export function MasonryCard({ p, index = 0 }) {
         aria-label={wished ? 'Remove from wishlist' : 'Add to wishlist'}>
         <Icon name="heart" size={17} filled={wished} />
       </button>
-      {p.badge && <span className="badge-best m-badge">{p.badge}</span>}
+      <span className="badge-best m-badge">Value Deals</span>
       <Link to={`/product/${p.id}`} className="m-img" style={{ aspectRatio: ASPECTS[index % ASPECTS.length] }}>
         <ProductImg p={p} loading="lazy" />
       </Link>
@@ -103,18 +103,31 @@ export function MasonryCard({ p, index = 0 }) {
         <div className="m-rating">
           <RatingPill rating={p.rating} />
           <span className="muted">({Number(p.ratingCount).toLocaleString('en-IN')})</span>
-          {p.assured && <Assured compact />}
         </div>
         <Link to={`/product/${p.id}`} className="m-name" title={p.name}>{p.name}</Link>
         <Price p={p} />
         <div className="m-bank">{formatINR(bankPrice)} with Bank offer</div>
-        <div className="m-meta">
-          {p.price >= 499 ? <span className="green">Free delivery</span> : <span>Delivery {formatINR(49)}</span>}
-          {p.stock > 0 && p.stock < 30 && <span className="m-low">Only {p.stock} left</span>}
-          {p.stock <= 0 && <span className="m-low">Out of stock</span>}
-        </div>
+        {p.stock <= 0 && <div className="m-low">Out of stock</div>}
       </div>
     </article>
+  );
+}
+
+function ColorRail({ title, items, labels, className, to }) {
+  if (!items.length) return null;
+  return (
+    <section className={`section color-rail ${className}`}>
+      <div className="color-rail-head"><h2>{title}</h2>{to && <Link to={to} className="color-rail-all">View All <Icon name="chevronRight" size={14} /></Link>}</div>
+      <ScrollRail>
+        {items.map((p, i) => (
+          <Link key={p.id} to={`/product/${p.id}`} className="color-card" title={p.name}>
+            <span className="color-card-img"><ProductImg p={p} loading="lazy" /></span>
+            <span className="color-card-label">{labels ? labels[i % labels.length] : p.brand}</span>
+            <span className="color-card-offer">{discountPct(p)}% off · {formatINR(p.price)}</span>
+          </Link>
+        ))}
+      </ScrollRail>
+    </section>
   );
 }
 
@@ -259,15 +272,15 @@ export default function Home() {
   // wishlisted first, then popular + well-rated picks. Category tabs
   // filter the same feed in place; Top Rated / Deals re-sort it.
   const feedItems = useMemo(() => {
-    if (feedTab === 'Top Rated') return [...products].sort((a, b) => b.rating - a.rating || b.ratingCount - a.ratingCount).slice(0, 12);
-    if (feedTab === 'Deals') return [...products].sort((a, b) => discountPct(b) - discountPct(a)).slice(0, 12);
-    if (feedTab !== 'For You') return products.filter((p) => p.category === feedTab).slice(0, 12);
+    if (feedTab === 'Top Rated') return [...products].sort((a, b) => b.rating - a.rating || b.ratingCount - a.ratingCount).slice(0, 15);
+    if (feedTab === 'Deals') return [...products].sort((a, b) => discountPct(b) - discountPct(a)).slice(0, 15);
+    if (feedTab !== 'For You') return products.filter((p) => p.category === feedTab).slice(0, 15);
     const seen = [...recentItems, ...wishlistItems];
     const cats = new Set(seen.map((p) => p.category));
     const brands = new Set(seen.map((p) => p.brand));
     const score = (p) => (cats.has(p.category) ? 2 : 0) + (brands.has(p.brand) ? 2 : 0)
       + p.rating + Math.min(2, p.ratingCount / 20000);
-    return [...products].sort((a, b) => score(b) - score(a)).slice(0, 12);
+    return [...products].sort((a, b) => score(b) - score(a)).slice(0, 15);
   }, [feedTab, products, recentItems, wishlistItems]);
 
   const suggested = useMemo(() => {
@@ -342,17 +355,25 @@ export default function Home() {
 
   return (
     <main className="page home-page">
-      {/* Category icon row */}
-      <nav className="feed-tabs" aria-label="Shop by category">
-        {FEED_TABS.map((t) => (
-          <button key={t.key} type="button" onClick={() => pickTab(t.key)}
-            className={`feed-tab${feedTab === t.key ? ' on' : ''}`}
-            aria-pressed={feedTab === t.key}>
-            <span className="feed-tab-icon"><Icon name={t.icon} size={21} /></span>
-            <span className="feed-tab-label">{t.label}</span>
-          </button>
-        ))}
-      </nav>
+      {loadingProducts ? (
+        <section className="section"><SectionHead title="Loading products…" /><SkeletonGrid /></section>
+      ) : (
+        <>
+          {/* Masonry product feed */}
+          <section className="section feed-section feed-first" ref={feedRef}>
+            <SectionHead title={feedTitle}
+              sub={feedTab === 'For You' ? 'Based on what you viewed and loved' : 'Fresh picks, honest prices'}
+              to={feedTo} />
+            <div className="masonry">
+              {feedItems.map((p, i) => <MasonryCard key={p.id} p={p} index={i} />)}
+            </div>
+            {feedItems.length === 0 && <p className="muted">No products in this category yet.</p>}
+          </section>
+
+          {/* Still looking for these? */}
+          <Rail className="still-rail"
+            title={firstName ? `${firstName}, still looking for these?` : 'Still looking for these?'}
+            items={stillLooking} to="/products" />
 
       {/* Hero sale banner carousel */}
       <section className="hero"
@@ -398,26 +419,7 @@ export default function Home() {
         <span><Icon name="truck" size={16} />Free delivery above {formatINR(499)}</span>
       </div>
 
-      {loadingProducts ? (
-        <section className="section"><SectionHead title="Loading products…" /><SkeletonGrid /></section>
-      ) : (
-        <>
-          {/* Masonry product feed */}
-          <section className="section feed-section" ref={feedRef}>
-            <SectionHead title={feedTitle}
-              sub={feedTab === 'For You' ? 'Based on what you viewed and loved' : 'Fresh picks, honest prices'}
-              to={feedTo} />
-            <div className="masonry">
-              {feedItems.map((p, i) => <MasonryCard key={p.id} p={p} index={i} />)}
-            </div>
-            {feedItems.length === 0 && <p className="muted">No products in this category yet.</p>}
-          </section>
 
-          {/* Still looking for these? */}
-          <Rail
-            title={firstName ? `${firstName}, still looking for these?` : 'Still looking for these?'}
-            sub="Pick up right where you left off"
-            items={stillLooking} to="/products" />
 
           {/* Deals countdown rail */}
           <section className="section">
@@ -435,6 +437,10 @@ export default function Home() {
               {deals.map((p) => <ProductCard key={p.id} p={p} showClaimed />)}
             </ScrollRail>
           </section>
+
+          <ColorRail title="Beauty Picks" className="rail-beauty" to="/products?cat=Beauty"
+            labels={['Foundation', 'Concealer', 'Kajal', 'Eye Shadow', 'Lipstick', 'Serum']}
+            items={products.filter((p) => p.category === 'Beauty').concat(products.filter((p) => p.category === 'Fashion')).slice(0, 8)} />
 
           {/* Suggested for you */}
           <section className="section feed-section">
@@ -458,6 +464,17 @@ export default function Home() {
               ))}
             </div>
           </section>
+
+          <ColorRail title="Appliances for your home" className="rail-appliances" to="/products?cat=Home%20%26%20Kitchen"
+            labels={['Air Fryer', 'Mixer Grinder', 'Cookware', 'Office Chair', 'Bedsheet', 'Kitchen']}
+            items={products.filter((p) => p.category === 'Home & Kitchen').slice(0, 8)} />
+          <div className="mint-tiles" aria-label="Appliance categories">
+            {['Televisions', 'Laundry', 'Fridges', 'Kitchen', 'Home', 'Power Backup', 'Stabilizers', 'Geysers', 'Heating', 'ACs', 'Microwaves', 'Fans'].map((t) => (
+              <Link key={t} to="/products?cat=Home%20%26%20Kitchen" className="mint-tile"><Icon name="bolt" size={18} /><span>{t}</span></Link>
+            ))}
+          </div>
+          <ColorRail title="Exchange offers" className="rail-exchange" to="/products?sort=discount"
+            items={deals.slice(0, 8)} />
 
           {/* Recently viewed stores */}
           <section className="section">
@@ -510,6 +527,10 @@ export default function Home() {
             </div>
           </section>
 
+          <Link to="/products?sort=discount" className="great-prices">
+            <span><b>Great prices, greater savings</b><small>Bank offers, exchange bonus and Value Deals on top brands</small></span>
+            <span className="great-prices-cta">Shop now <Icon name="chevronRight" size={15} /></span>
+          </Link>
           <div className="trust-strip" aria-label="Why shop on ShopKart">
             {[
               ['truck', 'Free Delivery', 'On all orders above ₹499'],

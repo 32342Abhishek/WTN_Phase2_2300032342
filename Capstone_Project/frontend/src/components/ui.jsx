@@ -207,12 +207,11 @@ export function ProductCard({ p, showClaimed = false }) {
         aria-label={wished ? 'Remove from wishlist' : 'Add to wishlist'}>
         <Icon name="heart" size={18} filled={wished} />
       </button>
-      {p.badge && <span className="badge-best">{p.badge}</span>}
+      <span className="badge-best">Value Deals</span>
       <div className="card-img-wrap">
         <Link to={`/product/${p.id}`} className="card-img"><ProductImg p={p} loading="lazy" /></Link>
       </div>
       <div className="card-body">
-        <div className="card-brand">{p.brand}</div>
         <Link to={`/product/${p.id}`} className="card-name" title={p.name}>{p.name}</Link>
         <div className="card-rating">
           <RatingPill rating={p.rating} />
@@ -220,12 +219,7 @@ export function ProductCard({ p, showClaimed = false }) {
           {p.assured && <Assured compact />}
         </div>
         <Price p={p} />
-        <div className="card-meta">
-          {p.price >= 499
-            ? <span className="green">Free delivery</span>
-            : <span>Delivery {formatINR(49)}</span>}
-          <span className="muted"> by {deliveryDateShort()}</span>
-        </div>
+        <div className="card-bank">{formatINR(Math.round(p.price * 0.9))} with Bank offer</div>
         {p.stock <= 0
           ? <div className="stock out">Out of stock</div>
           : p.stock < 30 && <div className="stock low">Only {p.stock} left</div>}
@@ -289,12 +283,29 @@ export function EmptyState({ icon = 'box', title, children }) {
   );
 }
 
+const STRIP = [
+  { label: 'For You', icon: 'sparkles', to: '/' },
+  { label: 'Fashion', icon: 'shirt', to: '/products?cat=Fashion', cat: 'Fashion' },
+  { label: 'Mobiles', icon: 'smartphone', to: '/products?cat=Electronics', cat: 'Electronics' },
+  { label: 'Electronics', icon: 'bolt', to: '/products?cat=Electronics', cat: 'Electronics' },
+  { label: 'Beauty', icon: 'gift', to: '/products?cat=Beauty', cat: 'Beauty' },
+  { label: 'Home', icon: 'home', to: '/products?cat=Home%20%26%20Kitchen', cat: 'Home & Kitchen' },
+  { label: 'Appliances', icon: 'refresh', to: '/products?cat=Home%20%26%20Kitchen', cat: 'Home & Kitchen' },
+  { label: 'Toys', icon: 'play', to: '/products?q=toys', q: 'toys' },
+  { label: 'Food', icon: 'tag', to: '/products?q=food', q: 'food' },
+  { label: 'Auto', icon: 'truck', to: '/products?q=auto', q: 'auto' },
+  { label: 'Sports', icon: 'activity', to: '/products?cat=Sports', cat: 'Sports' },
+  { label: 'Furniture', icon: 'layers', to: '/products?cat=Home%20%26%20Kitchen', cat: 'Home & Kitchen' },
+  { label: 'Books', icon: 'book', to: '/products?cat=Books', cat: 'Books' },
+  { label: '2 Wheelers', icon: 'activity', to: '/products?q=bike', q: 'bike' },
+];
+
 export function Header() {
   const { cartCount, wishlist, user, logout, online, products, categoriesList, location, setLocation, myOrders, toast } = useStore();
   const [q, setQ] = useState('');
   const [showSug, setShowSug] = useState(false);
   const [menu, setMenu] = useState(false);
-  const [catOpen, setCatOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
   const [locOpen, setLocOpen] = useState(false);
   const [pin, setPin] = useState('');
   const [city, setCity] = useState('');
@@ -314,7 +325,6 @@ export function Header() {
   const sortParam = new URLSearchParams(locSearch).get('sort');
   const boxRef = useRef(null);
   const locRef = useRef(null);
-  const catRef = useRef(null);
   const activeOrders = myOrders.filter((o) => !['DELIVERED', 'CANCELLED'].includes(o.status)).length;
   const hasLocation = Boolean(location?.pincode);
   const isAdmin = user?.role === 'ADMIN';
@@ -335,10 +345,10 @@ export function Header() {
     const close = (e) => {
       if (!boxRef.current?.contains(e.target)) { setShowSug(false); setMenu(false); }
       if (!locRef.current?.contains(e.target)) setLocOpen(false);
-      if (!catRef.current?.contains(e.target)) setCatOpen(false);
+      
     };
     const onKey = (e) => {
-      if (e.key === 'Escape') { setShowSug(false); setMenu(false); setLocOpen(false); setCatOpen(false); }
+      if (e.key === 'Escape') { setShowSug(false); setMenu(false); setLocOpen(false); setMoreOpen(false); }
     };
     document.addEventListener('mousedown', close);
     document.addEventListener('keydown', onKey);
@@ -350,7 +360,7 @@ export function Header() {
 
   // Close every popover whenever the route changes.
   useEffect(() => {
-    setShowSug(false); setMenu(false); setLocOpen(false); setCatOpen(false); setScanOpen(false);
+    setShowSug(false); setMenu(false); setLocOpen(false); setMoreOpen(false); setScanOpen(false);
   }, [pathname, locSearch]);
 
   const search = (e) => {
@@ -421,7 +431,7 @@ export function Header() {
   const navLink = (active) => `main-nav-link${active ? ' active' : ''}`;
 
   return (
-    <header className={`header ${scrolled ? 'header-scrolled' : ''}`}>
+    <header className={`header hdr-${pathname.split('/')[1] || 'home'} ${scrolled ? 'header-scrolled' : ''}`}>
       <nav className="svc-tabs" aria-label="ShopKart services">
         <div className="svc-tabs-inner">
           <Link to="/" className={`svc-tab svc-tab-home${pathname.startsWith('/services') ? '' : ' on'}`}
@@ -440,14 +450,32 @@ export function Header() {
             <span className="svc-tab-icon"><Icon name="percent" size={17} /></span>
             <span>Value Deals<small>Coupons &amp; offers</small></span>
           </Link>
+          <span className="loc-wrap hdr-loc" ref={locRef}>
+            <button type="button" className="loc-btn" onClick={toggleLocation} aria-expanded={locOpen} aria-haspopup="true">
+              <Icon name="location" size={14} />
+              <span className="loc-text">{hasLocation
+                ? <><b>HOME</b> {location.city ? `${location.city} ` : ''}{location.pincode}</>
+                : <>Location not set&nbsp;<b className="loc-select">Select delivery location</b></>}</span>
+              <Icon name="chevronRight" size={13} />
+            </button>
+            {locOpen && (
+              <div className="dropdown loc-pop">
+                <b>Choose delivery location</b>
+                <p className="muted small">Enter a pincode to see delivery dates for your area.</p>
+                <label className="field">City (optional)
+                  <input value={city} onChange={(e) => setCity(e.target.value)} placeholder="Your city" /></label>
+                <label className="field">Pincode (6 digits)
+                  <input value={pin} maxLength={6} inputMode="numeric" placeholder="Enter pincode"
+                    onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))} /></label>
+                <button type="button" className="btn btn-primary full" onClick={saveLocation} disabled={!/^\d{6}$/.test(pin)}>Deliver here</button>
+              </div>
+            )}
+          </span>
         </div>
       </nav>
       <div className="header-inner" ref={boxRef}>
-        <Link to="/" className="logo" aria-label="ShopKart home">
-          <Logo />
-        </Link>
-
         <form className="search" onSubmit={search} role="search">
+          <span className="search-lead" aria-hidden="true"><Icon name="search" size={17} /></span>
           <input value={q} onChange={(e) => { setQ(e.target.value); setShowSug(true); }} onFocus={() => setShowSug(true)}
             placeholder="Search for Products, Brands and More" aria-label="Search products" />
           <button type="button" className={`search-icon-btn${listening ? ' listening' : ''}`}
@@ -458,7 +486,7 @@ export function Header() {
             aria-label="Scan a product barcode" title="Scan barcode">
             <Icon name="scan" size={18} />
           </button>
-          <button type="submit" className="search-submit" aria-label="Search"><Icon name="search" size={18} /><span className="hide-md">Search</span></button>
+          <button type="submit" className="search-submit" aria-label="Search"><Icon name="search" size={17} /></button>
           {showSug && suggestions.length > 0 && (
             <div className="suggestions">
               {q.trim().length < 2 && <div className="sug-head">Trending on ShopKart</div>}
@@ -506,12 +534,43 @@ export function Header() {
               )}
             </div>
           ) : (
-            <Link className="btn btn-login" to="/login"><Icon name="user" size={17} /> Login</Link>
+            <div className="account">
+              <button type="button" className="nav-btn account-btn" onClick={() => { setMenu((m) => !m); setMoreOpen(false); }} aria-expanded={menu} aria-haspopup="true">
+                <Icon name="user" size={18} /><span>Login</span><Icon name="chevronDown" size={13} />
+              </button>
+              {menu && (
+                <div className="dropdown login-dropdown">
+                  <div className="dropdown-login-row">
+                    <span>New customer?</span>
+                    <Link to="/register" onClick={() => setMenu(false)}>Sign Up</Link>
+                  </div>
+                  <Link className="dropdown-login-btn" to="/login" onClick={() => setMenu(false)}>Login</Link>
+                  <Link to="/account" onClick={() => setMenu(false)}><Icon name="user" size={15} /> My Profile</Link>
+                  <Link to="/account/orders" onClick={() => setMenu(false)}><Icon name="box" size={15} /> Orders</Link>
+                  <Link to="/account/wishlist" onClick={() => setMenu(false)}><Icon name="heart" size={15} /> Wishlist</Link>
+                  <Link to="/services/value" onClick={() => setMenu(false)}><Icon name="star" size={15} /> Rewards</Link>
+                  <Link to="/services/value" onClick={() => setMenu(false)}><Icon name="gift" size={15} /> Gift Cards</Link>
+                  <button type="button" onClick={() => { setMenu(false); toast('No new notifications. Offers will appear here.', 'info'); }}><Icon name="info" size={15} /> Notifications</button>
+                  <button type="button" onClick={() => { setMenu(false); toast('24x7 Customer Care: 1800 419 0000 (toll-free)', 'info'); }}><Icon name="phone" size={15} /> 24x7 Customer Care</button>
+                </div>
+              )}
+            </div>
           )}
-          <Link className="nav-btn hide-sm" to="/wishlist">
-            <Icon name="heart" size={20} /><span>Wishlist</span>
-            {wishlist.length > 0 && <em key={wishlist.length} className="count badge-bounce">{wishlist.length}</em>}
-          </Link>
+          <div className="account more-wrap">
+            <button type="button" className="nav-btn" onClick={() => { setMoreOpen((m) => !m); setMenu(false); }} aria-expanded={moreOpen} aria-haspopup="true">
+              <span>More</span><Icon name="chevronDown" size={13} />
+            </button>
+            {moreOpen && (
+              <div className="dropdown more-dropdown">
+                <Link to={isAdmin ? '/admin' : '/register'} onClick={() => setMoreOpen(false)}><Icon name="store" size={15} /> {isAdmin ? 'Admin Dashboard' : 'Become a Seller'}</Link>
+                <button type="button" onClick={() => { setMoreOpen(false); toast('Notification settings saved for this device.', 'info'); }}><Icon name="info" size={15} /> Notification Settings</button>
+                <button type="button" onClick={() => { setMoreOpen(false); toast('24x7 Customer Care: 1800 419 0000 (toll-free)', 'info'); }}><Icon name="phone" size={15} /> 24x7 Customer Care</button>
+                <button type="button" onClick={() => { setMoreOpen(false); toast('Advertise on ShopKart — write to support@shopkart.in', 'info'); }}><Icon name="chart" size={15} /> Advertise</button>
+                <Link to="/orders" onClick={() => setMoreOpen(false)}><Icon name="truck" size={15} /> Track Order</Link>
+                <Link to="/products?sort=discount" onClick={() => setMoreOpen(false)}><Icon name="percent" size={15} /> Deals</Link>
+              </div>
+            )}
+          </div>
           <Link className="nav-btn nav-cart" to="/cart">
             <Icon name="cart" size={20} /><span className="hide-sm">Cart</span>
             {cartCount > 0 && <em key={cartCount} className="count badge-bounce">{cartCount}</em>}
@@ -519,80 +578,16 @@ export function Header() {
         </nav>
       </div>
 
-      <div className="loc-bar">
-        <div className="loc-bar-inner">
-          <span className="loc-wrap" ref={locRef}>
-            <button type="button" className="loc-btn" onClick={toggleLocation} aria-expanded={locOpen} aria-haspopup="true">
-              <Icon name="location" size={16} />
-              <span><b>HOME</b> · {hasLocation
-                ? <>{location.city ? `${location.city} ` : ''}{location.pincode}</>
-                : 'Enter pincode'}</span>
-              <Icon name="chevronDown" size={13} />
-            </button>
-            {locOpen && (
-              <div className="dropdown loc-pop">
-                <b>Choose delivery location</b>
-                <p className="muted small">Enter a pincode to see delivery dates for your area.</p>
-                <label className="field">City (optional)
-                  <input value={city} onChange={(e) => setCity(e.target.value)} placeholder="Your city" /></label>
-                <label className="field">Pincode (6 digits)
-                  <input value={pin} maxLength={6} inputMode="numeric" placeholder="Enter pincode"
-                    onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))} /></label>
-                <button type="button" className="btn btn-primary full" onClick={saveLocation} disabled={!/^\d{6}$/.test(pin)}>Deliver here</button>
-              </div>
-            )}
-          </span>
-          <span className="loc-note hide-sm">
-            <Icon name="truck" size={14} /> Free delivery above {formatINR(499)}
-            <span className="loc-dot" aria-hidden="true" />
-            <Icon name="refresh" size={14} /> Easy 7-day returns
-          </span>
-        </div>
-      </div>
-
-      <nav className="main-nav" aria-label="Main">
-        <div className="main-nav-inner">
-          <Link to="/" className={navLink(pathname === '/')}>Home</Link>
-          <Link to="/products" className={navLink(onProducts && !catParam && sortParam !== 'discount' && sortParam !== 'rating')}>Shop</Link>
-          <div className={`main-nav-dropdown${catOpen ? ' open' : ''}`} ref={catRef}>
-            <button type="button" className={navLink(onProducts && Boolean(catParam))}
-              onClick={() => setCatOpen((v) => !v)} aria-expanded={catOpen} aria-haspopup="true">
-              Categories <Icon name="chevronDown" size={14} className="main-nav-chevron" />
-            </button>
-            {catOpen && (
-              <div className="main-nav-dropdown-panel">
-                <Link to="/products" className={`main-nav-cat-link${onProducts && !catParam ? ' active' : ''}`}
-                  onClick={() => setCatOpen(false)}>
-                  <span className="main-nav-cat-name"><Icon name="grid" size={16} /> All Products</span>
-                  <span className="main-nav-cat-count">{products.length}</span>
-                </Link>
-                {categoriesList.map((c) => (
-                  <Link key={c.id} to={`/products?cat=${encodeURIComponent(c.name)}`}
-                    className={`main-nav-cat-link${onProducts && catParam === c.name ? ' active' : ''}`}
-                    onClick={() => setCatOpen(false)}>
-                    <span className="main-nav-cat-name">{c.name}</span>
-                    <span className="main-nav-cat-count">{catCounts[c.name] || 0}</span>
-                  </Link>
-                ))}
-              </div>
-            )}
-          </div>
-          <Link to="/products?sort=discount" className={navLink(onProducts && sortParam === 'discount')}>
-            <Icon name="percent" size={15} /> Deals
-          </Link>
-          <Link to="/products?sort=rating" className={navLink(onProducts && sortParam === 'rating')}>
-            <Icon name="star" size={15} /> Top Rated
-          </Link>
-          <Link to="/orders" className={navLink(pathname.startsWith('/orders'))}>
-            <Icon name="box" size={15} /> Track Order
-          </Link>
-
-          <div className="main-nav-right">
-            <Link className="main-nav-link main-nav-seller" to={isAdmin ? '/admin' : '/register'}>
-              <Icon name="store" size={15} /> {isAdmin ? 'Admin' : 'Become a Seller'}
+      <nav className="cat-strip14" aria-label="Shop by category">
+        {STRIP.map((c) => {
+          const active = c.to === '/' ? pathname === '/' : (onProducts && (catParam === c.cat || (!c.cat && new URLSearchParams(locSearch).get('q') === c.q)));
+          return (
+            <Link key={c.label} to={c.to} className={`strip-item${active ? ' on' : ''}`} aria-current={active ? 'page' : undefined}>
+              <span className="strip-icon"><Icon name={c.icon} size={20} strokeWidth={1.7} /></span>
+              <span className="strip-label">{c.label}</span>
             </Link>
-          </div>
-        </div>
+          );
+        })}
       </nav>
       {scanOpen && (
         <div className="scan-backdrop" role="dialog" aria-modal="true" aria-label="Scan a product barcode"
@@ -662,84 +657,61 @@ function Newsletter() {
 
 export function Footer() {
   const { categoriesList, online, toast } = useStore();
-  const appSoon = (store) => toast(`ShopKart app on ${store} — coming soon. Shop on the web meanwhile.`, 'info');
   return (
     <footer className="footer">
       <div className="footer-grid">
-        <div className="footer-brand">
-          <Logo light markSize={34} />
-          <p className="footer-tagline">Quality products, honest prices and fast delivery — shopping made simple for every home in India.</p>
-          <Newsletter />
-          <div className="footer-brand-row">
-            <span className="footer-social" aria-label="ShopKart on social media">
-              {SOCIALS.map((s) => (
-                <a key={s.name} href="#" aria-label={`ShopKart on ${s.name}`} title={s.name}
-                  onClick={(e) => { e.preventDefault(); toast(`Follow ShopKart on ${s.name} — @shopkart`, 'info'); }}>
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d={s.path} /></svg>
-                </a>
-              ))}
-            </span>
-            <span className="app-badges">
-              <button type="button" className="app-badge" onClick={() => appSoon('Google Play')} aria-label="Get the ShopKart app on Google Play">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M4 2.5v19l11-9.5L4 2.5zm12.6 8L8.9 4.1l9.7 5.5c.8.5.8 1.3 0 1.8l-2 .1zm0 3L18.6 15c.8.5.8 1.3 0 1.8l-9.7 3.1 7.7-6.4z" /></svg>
-                <span><small>GET IT ON</small>Google Play</span>
-              </button>
-              <button type="button" className="app-badge" onClick={() => appSoon('the App Store')} aria-label="Download the ShopKart app on the App Store">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16.7 12.9c0-2.4 2-3.6 2.1-3.7-1.1-1.7-2.9-1.9-3.5-1.9-1.5-.2-2.9.9-3.7.9-.8 0-1.9-.9-3.2-.9-1.6 0-3.1 1-4 2.4-1.7 2.9-.4 7.3 1.2 9.7.8 1.2 1.8 2.5 3 2.4 1.2 0 1.7-.8 3.1-.8s1.9.8 3.2.8c1.3 0 2.2-1.2 3-2.4.9-1.4 1.3-2.7 1.3-2.8-.1 0-2.5-1-2.5-3.7zM14.2 5.6c.7-.8 1.1-1.9 1-3-1 0-2.1.6-2.8 1.4-.6.7-1.2 1.9-1 3 1 .1 2.1-.6 2.8-1.4z" /></svg>
-                <span><small>Download on the</small>App Store</span>
-              </button>
-            </span>
-          </div>
-        </div>
         <nav className="footer-col" aria-label="About ShopKart">
           <h4>About</h4>
-          <Link to="/products">Shop all products</Link>
-          <Link to="/account">Your account</Link>
-          <Link to="/account/orders">Your orders</Link>
-          <Link to="/orders">Track your order</Link>
-          <Link to="/account/wishlist">Your wishlist</Link>
-          <Link to="/cart">Your cart</Link>
+          <Link to="/products">Contact Us</Link>
+          <Link to="/account">About Us</Link>
+          <Link to="/account/orders">Your Orders</Link>
+          <Link to="/orders">Track Order</Link>
           <Link to="/register">Become a Seller</Link>
-          <Link to="/products?sort=discount">Today's offers</Link>
+          <Link to="/products?sort=discount">Today's Offers</Link>
+          <Link to="/cart">Your Cart</Link>
         </nav>
-        <nav className="footer-col" aria-label="Categories">
-          <h4>Categories</h4>
+        <nav className="footer-col" aria-label="Our brands and categories">
+          <h4>Our Brands</h4>
           {categoriesList.map((c) => <Link key={c.id} to={`/products?cat=${encodeURIComponent(c.name)}`}>{c.name}</Link>)}
+          <Link to="/services/travel">ShopKart Travel</Link>
+          <Link to="/services/loans">ShopKart Loans</Link>
         </nav>
         <div className="footer-col">
           <h4>Help</h4>
-          <span>Payments: UPI, Cards, Netbanking, Wallets, COD</span>
-          <span>Easy 7-day returns</span>
-          <span>Free delivery above {formatINR(499)}</span>
-          <span>Coupons: FIRST10, FESTIVE20, FREESHIP</span>
-          <span>EMI &amp; exchange offers*</span>
+          <span>Payments</span><span>Shipping</span><span>Cancellation &amp; Returns</span>
+          <span>FAQ</span><span>Report Infringement</span>
+          <span>UPI, Cards, Netbanking, COD</span>
         </div>
         <div className="footer-col">
           <h4>Consumer Policy</h4>
-          <span>Return Policy</span>
-          <span>Terms of Use</span>
-          <span>Privacy Policy</span>
-          <span>Security</span>
-          <span>Grievance Redressal</span>
+          <span>Cancellation &amp; Returns</span><span>Terms Of Use</span><span>Security</span>
+          <span>Privacy</span><span>Sitemap</span><span>Grievance Redressal</span>
         </div>
         <div className="footer-col footer-contact">
-          <h4>Contact</h4>
+          <h4>Mail Us</h4>
           <p>ShopKart Internet Pvt. Ltd.<br />Outer Ring Road, Bengaluru,<br />Karnataka 560103, India</p>
-          <p className="footer-contact-line"><Icon name="mail" size={13} /> support@shopkart.in</p>
-          <p className="footer-contact-line"><Icon name="phone" size={13} /> 1800 419 0000 (toll-free)</p>
-          <p className="footer-note">GSTIN: 29AAKCS1234F1Z5 · Prices in INR, inclusive of all taxes.</p>
+          <p className="footer-contact-line"><Icon name="mail" size={12} /> support@shopkart.in</p>
+          <Newsletter />
+        </div>
+        <div className="footer-col footer-contact">
+          <h4>Registered Office Address</h4>
+          <p>ShopKart Internet Pvt. Ltd.<br />Outer Ring Road, Bengaluru,<br />Karnataka 560103, India<br />CIN: U52100KA2026PTC000001<br />Telephone: 1800 419 0000</p>
+          <span className="footer-social" aria-label="ShopKart on social media">
+            {SOCIALS.map((x) => (
+              <a key={x.name} href="#" aria-label={`ShopKart on ${x.name}`} title={x.name}
+                onClick={(e) => { e.preventDefault(); toast(`Follow ShopKart on ${x.name} — @shopkart`, 'info'); }}>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d={x.path} /></svg>
+              </a>
+            ))}
+          </span>
         </div>
       </div>
-      <div className="footer-trust-row">
-        <span><Icon name="truck" size={15} /> Free delivery above {formatINR(499)}</span>
-        <span><Icon name="refresh" size={15} /> Easy 7-day returns</span>
-        <span><Icon name="shield" size={15} /> Secure payments</span>
-        <span><Icon name="checkCircle" size={15} /> 100% genuine products</span>
-      </div>
       <div className="footer-bar">
-        <span className="pay-badges" aria-label="Accepted payments">
-          <b>UPI</b><b>VISA</b><b>Mastercard</b><b>RuPay</b><b>Net Banking</b><b>COD</b>
-        </span>
+        <span><Icon name="store" size={13} /> Become a Seller</span>
+        <span><Icon name="star" size={13} /> Advertise</span>
+        <span><Icon name="gift" size={13} /> Gift Cards</span>
+        <span><Icon name="phone" size={13} /> Help Centre</span>
+        <span className="pay-badges" aria-label="Accepted payments"><b>UPI</b><b>VISA</b><b>Mastercard</b><b>RuPay</b><b>COD</b></span>
         <span className="footer-copy">© 2026 ShopKart · Shop smart, live better</span>
         <span className="footer-status" title="Backend connection status">
           <i className={online === null ? 'dot checking' : online ? 'dot on' : 'dot off'} />

@@ -137,10 +137,6 @@ export default function Play() {
   return (
     <main className="play-page">
       <div className="play-head">
-        <div>
-          <h1><span className="play-head-icon"><Icon name="play" size={18} filled /></span> ShopKart Play</h1>
-          <p>Watch deal shows from brand stores, then shop in one tap.</p>
-        </div>
         <div className="play-tabs" role="tablist" aria-label="Play feed">
           <button type="button" role="tab" aria-selected={tab === 'explore'}
             className={tab === 'explore' ? 'on' : ''} onClick={() => setTab('explore')}>
@@ -159,6 +155,15 @@ export default function Play() {
         </p>
       )}
 
+      <div className="play-live-rail" aria-label="Live shows">
+        {liveDeals.slice(0, 6).map((p) => (
+          <button key={p.id} type="button" className="play-live-tile" onClick={() => setOpen({ p, live: true })}>
+            <span className="play-live-img"><ProductImg p={p} loading="lazy" /><em>LIVE</em></span>
+            <small>{p.brand} Live</small>
+          </button>
+        ))}
+      </div>
+      <h2 className="play-videos-head">Videos for you</h2>
       {loadingProducts && !products.length ? (
         <p className="play-empty">Loading deal shows…</p>
       ) : (

@@ -142,8 +142,8 @@ function CartContent({ embedded = false }) {
   const Heading = embedded ? 'h2' : 'h1';
   const tabs = [
     ['shopkart', `ShopKart (${itemCount})`],
-    ['essentials', 'Daily Essentials'],
-    ['express', 'Express'],
+    ['essentials', 'Grocery'],
+    ['express', 'Minutes'],
   ];
 
   return (
@@ -168,10 +168,16 @@ function CartContent({ embedded = false }) {
           </div>
         </EmptyState>
       ) : !cartDetailed.length ? (
-        <EmptyState icon="cart" title="Your cart is empty">
-          <p>Add items to it now and they will show up here with delivery dates and offers.</p>
-          <Link className="btn btn-primary" to="/products">Shop Now</Link>
-        </EmptyState>
+        <div className="empty missing-cart">
+          <div className="missing-cart-art" aria-hidden="true"><Icon name="cart" size={64} strokeWidth={1.1} /><span className="missing-cart-dot" /></div>
+          <h2>Missing Cart items?</h2>
+          {user
+            ? <><p>Add items to your cart and they will show up here.</p>
+              <Link className="btn btn-primary missing-login" to="/products">Shop Now</Link></>
+            : <><p>Login to see the items you added previously</p>
+              <Link className="btn btn-primary missing-login" to="/login">Login</Link></>}
+          <Link className="missing-continue" to="/products">Continue Shopping</Link>
+        </div>
       ) : (
         <>
           <div className="vlb-deliver-bar">

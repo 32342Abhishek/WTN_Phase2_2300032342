@@ -128,6 +128,19 @@ function Travel() {
   const { toast } = useStore();
   const navigate = useNavigate();
   const [query, setQuery] = useState('');
+  const [mode, setMode] = useState('Flights');
+  const [trip, setTrip] = useState('One Way');
+  const [from, setFrom] = useState('Delhi');
+  const [toCity, setToCity] = useState('Goa');
+  const [depart, setDepart] = useState(() => new Date(Date.now() + 864e5).toISOString().slice(0, 10));
+  const [ret, setRet] = useState('');
+  const [travellers, setTravellers] = useState('1 Adult');
+  const searchFlights = (e) => {
+    e.preventDefault();
+    if (!from.trim() || !toCity.trim()) { toast('Enter From and To cities to search flights', 'error'); return; }
+    toast(`${mode}: ${from} to ${toCity} (${trip}, ${travellers}) — lowest fares from ${formatINR(3499)}. Gear up for the trip on ShopKart.`);
+    setQuery(toCity.trim());
+  };
   const [saved, setSaved] = useState(() => {
     try { return JSON.parse(localStorage.getItem('sk_travel_wishlist') || '[]'); } catch { return []; }
   });
@@ -146,23 +159,53 @@ function Travel() {
 
   return (
     <>
-      <section className="svc-hero svc-hero-travel">
-        <div className="svc-hero-text">
-          <span className="svc-hero-tag"><Icon name="plane" size={14} /> ShopKart Travel</span>
-          <h1>Trips worth packing for</h1>
-          <p>Handpicked Indian getaways with honest starting prices. Save a destination, then gear up for the journey.</p>
-          <form className="svc-search" onSubmit={(e) => e.preventDefault()} role="search">
-            <Icon name="search" size={17} />
-            <input value={query} onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search destinations — Goa, Manali, Jaipur…" aria-label="Search destinations" />
-            {query && (
-              <button type="button" aria-label="Clear search" onClick={() => setQuery('')}>
-                <Icon name="x" size={16} />
-              </button>
-            )}
-          </form>
-        </div>
+      <section className="fare-banner">
+        <span className="fare-badge">5X<small>REFUND</small></span>
+        <div><h1>Get lowest fares or 5X Refund*</h1><p>Flights, hotels and buses with easy payments and 24x7 support.</p></div>
+        <Icon name="plane" size={44} className="fare-plane" />
       </section>
+      <form className="flight-card" onSubmit={searchFlights} aria-label="Search flights">
+        <div className="flight-tabs" role="tablist" aria-label="Travel type">
+          {[['Flights','plane'],['Hotels','home'],['Buses','truck']].map(([m,ic]) => (
+            <button key={m} type="button" role="tab" aria-selected={mode===m}
+              className={mode===m?'on':''} onClick={() => setMode(m)}><Icon name={ic} size={15} /> {m}</button>
+          ))}
+        </div>
+        <div className="flight-trip">
+          {['One Way','Round Trip'].map((t) => (
+            <label key={t}><input type="radio" name="trip" checked={trip===t} onChange={() => setTrip(t)} /> {t}</label>
+          ))}
+        </div>
+        <div className="flight-fields">
+          <label>From<input value={from} onChange={(e)=>setFrom(e.target.value)} placeholder="City or airport" /></label>
+          <label>To<input value={toCity} onChange={(e)=>setToCity(e.target.value)} placeholder="City or airport" /></label>
+          <label>Departure<input type="date" value={depart} onChange={(e)=>setDepart(e.target.value)} /></label>
+          <label>Return<input type="date" value={ret} disabled={trip==='One Way'} onChange={(e)=>setRet(e.target.value)} placeholder="Add return" /></label>
+          <label>Travellers &amp; Class
+            <select value={travellers} onChange={(e)=>setTravellers(e.target.value)}>
+              <option>1 Adult</option><option>2 Adults</option><option>2 Adults, 1 Child</option><option>4 Adults</option>
+            </select></label>
+        </div>
+        <div className="flight-foot">
+          <span className="flight-fares">
+            <label><input type="checkbox" /> Save additional 10% if you are travelling for work</label>
+            <span>Student · Senior Citizen · Armed Forces fares available</span>
+          </span>
+          <button type="submit" className="flight-search-btn">Search {mode.toLowerCase()}</button>
+        </div>
+        <label className="flight-dest">Search destinations
+          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Goa, Manali, Jaipur…" aria-label="Search destinations" />
+        </label>
+      </form>
+      <div className="travel-offer-tiles">
+        {[['wallet','Easy payments'],['card','Easy EMI options'],['phone','24/7 customer support'],['star','Extra discount with ShopKart Coins'],['percent','Lowest fare promise']].map(([ic,t]) => (
+          <div key={t} className="travel-offer-tile"><Icon name={ic} size={26} /><span>{t}</span></div>
+        ))}
+      </div>
+      <div className="travel-support">
+        <span><b>Need support? Reach out to us</b><small>Call us: 1800 419 0000 · Email us: support@shopkart.in</small></span>
+        <a className="btn" href="tel:18004190000"><Icon name="phone" size={15} /> Call Expert</a>
+      </div>
 
       <section className="section">
         <div className="section-head">

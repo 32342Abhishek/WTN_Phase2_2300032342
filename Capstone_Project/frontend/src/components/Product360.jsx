@@ -189,7 +189,7 @@ export default function Product360({ product, children }) {
       <input className="p360-range" type="range" min="0" max="360" value={Math.round(a)} aria-label="Rotation angle"
         onChange={(e) => { stopAnim(); setAuto(false); setDetailMode(false); setAngle(+e.target.value); }} />
       </div>
-      <p className="p360-note">360° preview simulated from product photos — drag to see front, sides &amp; back.</p>
+      <p className="p360-note">360° view — drag to see front, sides &amp; back.</p>
     </div>
   );
 }
