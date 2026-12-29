@@ -8,6 +8,7 @@ spring:
           '[/**]':
             allowedOrigins:
               - "http://localhost:5173"
+              - "https://32342abhishek.github.io"
             allowedMethods:
               - GET
               - POST
