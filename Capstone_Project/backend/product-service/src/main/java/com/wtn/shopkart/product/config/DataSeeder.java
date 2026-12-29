@@ -82,6 +82,9 @@ public class DataSeeder {
         products.add(new Product("JBL Flip 6 Bluetooth Speaker", "JBL", "Electronics", 8999, 11999, 4.4, 14230, 160, "JBL PartyBoost, IP67 waterproof, 12 hours playtime. JBL Flip 6 Bluetooth Speaker - a popular Electronics pick on ShopKart with quality checks, easy returns and fast delivery.", "JBL PartyBoost, IP67 waterproof, 12 hours playtime", "https://content.abt.com/image.php/c219db7905fb95f1bf5d2dfc4eb73588?image=/images/products/BDP_Images/JBL-Flip-6-Black-Portable-Waterproof-Speaker-JBLFLIP6BLKAM-Front-View.jpg&ck=2", "Great Deal"));
         products.add(new Product("Philips HL7756 Mixer Grinder 750W (3 Jars)", "Philips", "Home & Kitchen", 3299, 7499, 4.5, 7650, 85, "750W motor, 3 stainless-steel jars, 2-year warranty. Philips HL7756 Mixer Grinder 750W (3 Jars) - a popular Home & Kitchen pick on ShopKart with quality checks, easy returns and fast delivery.", "750W motor, 3 stainless-steel jars, 2-year warranty", "https://rukminim2.flixcart.com/image/1600/2130/xif0q/mixer-grinder-juicer/r/7/i/hl7756-03-philips-original-imaheqngksjezgyw.jpeg?q=80", "Great Deal"));
         products.add(new Product("Levi's Denim Jacket Classic Fit", "Levi's", "Fashion", 2799, 4999, 4.2, 4980, 110, "Classic fit, stretch denim, button closure. Levi's Denim Jacket Classic Fit - a popular Fashion pick on ShopKart with quality checks, easy returns and fast delivery.", "Classic fit, stretch denim, button closure", "https://merci-merci.com/cdn/shop/files/Levis_A17430176_Veste_Seule_e687ae6b-eb80-474b-9090-f27ba1217984.jpg?v=1792414664&width=1080", ""));
+        for (int i = 0; i < products.size() && i < ProductSpecifications.SPECS.length; i++) {
+            products.get(i).setSpecifications(ProductSpecifications.SPECS[i]);
+        }
         return products;
     }
 
@@ -144,6 +147,7 @@ public class DataSeeder {
             match.setHighlights(seed.getHighlights());
             match.setDescription(seed.getDescription());
             match.setImageUrl(seed.getImageUrl());
+            match.setSpecifications(seed.getSpecifications());
             toSave.add(match);
         }
         productRepository.saveAll(toSave);

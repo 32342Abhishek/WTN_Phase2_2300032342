@@ -27,7 +27,7 @@ const TAB_SUBTITLES = {
 };
 const blankProduct = {
   id: '', name: '', category: 'Electronics', brand: '', price: '', mrp: '', stock: '',
-  rating: 4.2, ratingCount: 100, image: '', description: '', highlights: '',
+  rating: 4.2, ratingCount: 100, image: '', description: '', highlights: '', specifications: '',
 };
 
 const asList = (d) => (Array.isArray(d) ? d : d?.content || d?.items || []);
@@ -212,6 +212,11 @@ export default function Admin() {
   const submitProduct = (e) => {
     e.preventDefault();
     if (!form.name.trim() || !form.brand.trim() || +form.price <= 0) { toast('Fill name, brand and a valid price', 'error'); return; }
+    if (form.specifications && form.specifications.trim()) {
+      try { JSON.parse(form.specifications); } catch {
+        toast('Specifications must be valid JSON (or leave empty for automatic specs)', 'error'); return;
+      }
+    }
     saveProduct({
       ...form,
       id: form.id || '',
@@ -224,7 +229,10 @@ export default function Admin() {
     setForm(blankProduct); setEditing(false);
   };
   const editProduct = (p) => {
-    setForm({ ...blankProduct, ...p, highlights: Array.isArray(p.highlights) ? p.highlights.join(', ') : p.highlights || '' });
+    setForm({ ...blankProduct, ...p,
+      highlights: Array.isArray(p.highlights) ? p.highlights.join(', ') : p.highlights || '',
+      specifications: typeof p.specifications === 'string' ? p.specifications
+        : p.specifications ? JSON.stringify(p.specifications, null, 2) : '' });
     setEditing(true); window.scrollTo(0, 0);
   };
   const pf = (label, key, props = {}) => (
@@ -509,6 +517,12 @@ export default function Admin() {
               <label className="field">Description
                 <textarea rows={3} value={form.description || ''} placeholder="Describe the product…"
                   onChange={(e) => setForm({ ...form, description: e.target.value })} /></label>
+              <label className="field">Specifications (JSON — shown as the last gallery image and the Specifications table)
+                <textarea rows={7} value={form.specifications || ''} spellCheck="false"
+                  placeholder={'{"about":"...","keyFeatures":[{"icon":"battery","label":"Battery","value":"5000 mAh"}],"groups":[{"title":"Display","rows":[["Screen","6.1 inch"]]}]}'}
+                  onChange={(e) => setForm({ ...form, specifications: e.target.value })} />
+                <small className="field-hint">Leave empty to use the automatic specifications. Icons: monitor, camera, cpu, battery, layers, shield, wifi, droplet, activity, shirt, book, sparkles.</small>
+              </label>
               <div className="row">
                 <button className="btn btn-primary" type="submit">{editing ? 'Save Changes' : 'Add Product'}</button>
                 {editing && <button className="btn" type="button" onClick={() => { setForm(blankProduct); setEditing(false); }}>Cancel</button>}

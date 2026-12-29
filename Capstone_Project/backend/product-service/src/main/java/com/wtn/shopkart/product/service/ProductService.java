@@ -89,6 +89,9 @@ public class ProductService {
         product.setHighlights(r.highlights());
         product.setImageUrl(r.imageUrl());
         product.setBadge(r.badge());
+        if (r.specifications() != null) {
+            product.setSpecifications(r.specifications());
+        }
     }
 
     public List<Category> getCategories() {

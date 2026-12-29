@@ -2,9 +2,10 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { loadLocal, reviewKey, useStore } from '../context/StoreContext.jsx';
 import { Assured, EmptyState, Icon, Price, ProductCard, RatingPill, ScrollRail, SkeletonGrid, Stars } from '../components/ui.jsx';
-import Product360 from '../components/Product360.jsx';
+import ProductGallery from '../components/ProductGallery.jsx';
+import { specsForProduct } from '../data/specs.js';
 import api from '../api.js';
-import { deliveryDate, discountPct, emiPerMonth, formatINR, matchesQuery } from '../data/catalog.js';
+import { catalogById, deliveryDate, discountPct, emiPerMonth, formatINR, matchesQuery } from '../data/catalog.js';
 
 // Keep stock/prices fresh without a reload: refresh on mount, when the
 // tab regains focus/visibility, and on a light 30s interval while visible.
@@ -324,6 +325,7 @@ export function ProductDetail() {
   const allReviews = [...extraReviews, ...baseReviews].filter((r) => !hiddenReviews.includes(reviewKey(p.id, r)));
   const eta = deliveryDate(3);
   const wished = inWishlist(p.id);
+  const specs = specsForProduct(p, catalogById[String(p.id)]?.brand);
 
   const checkPin = () => {
     if (!/^\d{6}$/.test(pincode)) { setPinMsg('Please enter a valid 6-digit pincode.'); return; }
@@ -358,12 +360,12 @@ export function ProductDetail() {
       <p className="breadcrumb"><Link to="/">Home</Link> › <Link to="/products">Shop</Link> › <Link to={`/products?cat=${encodeURIComponent(p.category)}`}>{p.category}</Link> › <Link to={`/products?brand=${encodeURIComponent(p.brand)}`}>{p.brand}</Link> › <span>{p.name}</span></p>
       <section className="detail">
         <div className="gallery">
-          <Product360 product={p}>
+          <ProductGallery product={p} specs={specs}>
             {p.badge && <span className="badge-best">{p.badge}</span>}
             <button className={`heart ${wished ? 'active' : ''}`} aria-label="Toggle wishlist"
               onClick={(e) => { e.stopPropagation(); toggleWishlist(p.id); }}
               onMouseDown={(e) => e.stopPropagation()}><Icon name="heart" size={18} filled={wished} /></button>
-          </Product360>
+          </ProductGallery>
           <div className="gallery-actions">
             <div className="detail-actions">
               <button type="button" className="btn btn-cart big" disabled={p.stock <= 0} onClick={() => addToCart(p.id, qty)}>
@@ -435,18 +437,80 @@ export function ProductDetail() {
           </div>
 
           <h3>Highlights</h3>
-          <ul className="highlights">{(p.highlights || []).map((h) => <li key={h}>{h}</li>)}</ul>
-          <h3>Description</h3><p>{p.description}</p>
-          <h3>Specifications</h3>
-          <table className="specs"><tbody>
-            <tr><td>Brand</td><td>{p.brand}</td></tr><tr><td>Category</td><td>{p.category}</td></tr>
-            <tr><td>Model / SKU</td><td>SK-{String(p.id).padStart(4, '0')}</td></tr>
-            {(p.highlights || []).map((h, i) => <tr key={h}><td>Feature {i + 1}</td><td>{h}</td></tr>)}
-            <tr><td>Seller</td><td>{p.seller || 'ShopKart Retail'}</td></tr>
-            <tr><td>Warranty</td><td>1 year brand warranty</td></tr><tr><td>Returns</td><td>7-day easy returns</td></tr>
-          </tbody></table>
+          <ul className="detail-keypoints">
+            {(p.highlights || []).map((h) => (
+              <li key={h}><Icon name="checkCircle" size={16} /><span>{h}</span></li>
+            ))}
+          </ul>
+          <a className="specs-link" href="#specifications">
+            <Icon name="list" size={16} /> View full specifications
+          </a>
+          <p className="muted small">Tip: the last gallery image is the complete specification sheet.</p>
         </div>
       </section>
+
+      <div className="detail-sections">
+        <section className="detail-card">
+          <h2><Icon name="sparkles" size={20} /> Highlights</h2>
+          {specs.keyFeatures.length > 0 && (
+            <div className="key-feature-grid">
+              {specs.keyFeatures.slice(0, 6).map((f, i) => (
+                <div className="spec-tile" key={`${f.label}-${i}`}>
+                  <span className="spec-tile-icon"><Icon name={f.icon || 'checkCircle'} size={19} /></span>
+                  <small>{f.label}</small><b>{f.value}</b>
+                </div>
+              ))}
+            </div>
+          )}
+          <ul className="highlights-grid">
+            {(p.highlights || []).map((h) => (
+              <li key={h}><Icon name="check" size={16} strokeWidth={3} /><span>{h}</span></li>
+            ))}
+          </ul>
+        </section>
+
+        <section className="detail-card" id="specifications">
+          <h2><Icon name="list" size={20} /> Specifications</h2>
+          <div className="spec-table-wrap">
+            {specs.groups.map((g) => (
+              <div className="spec-table-group" key={g.title}>
+                <h3>{g.title}</h3>
+                <table className="spec-table"><tbody>
+                  {g.rows.map(([k, v]) => <tr key={k}><td>{k}</td><td>{v}</td></tr>)}
+                </tbody></table>
+              </div>
+            ))}
+            <div className="spec-table-group">
+              <h3>General</h3>
+              <table className="spec-table"><tbody>
+                <tr><td>Brand</td><td>{p.brand}</td></tr>
+                <tr><td>Category</td><td>{p.category}</td></tr>
+                <tr><td>Model / SKU</td><td>SK-{String(p.id).padStart(4, '0')}</td></tr>
+                <tr><td>Seller</td><td>{p.seller || 'ShopKart Retail'}</td></tr>
+              </tbody></table>
+            </div>
+          </div>
+        </section>
+
+        <section className="detail-card">
+          <h2><Icon name="info" size={20} /> About this product</h2>
+          <p className="about-text">{specs.about || p.description}</p>
+        </section>
+
+        <section className="detail-card">
+          <h2><Icon name="shield" size={20} /> Warranty, Delivery &amp; Returns</h2>
+          <div className="warranty-grid">
+            <div className="warranty-card"><Icon name="shield" size={26} /><b>Brand Warranty</b>
+              <p>{(specs.groups.flatMap((g) => g.rows).find(([k]) => k === 'Warranty') || [])[1] || 'Brand warranty as applicable, with ShopKart quality checks.'}</p></div>
+            <div className="warranty-card"><Icon name="truck" size={26} /><b>Fast Delivery</b>
+              <p>Delivery by {eta}. {p.price >= 499 ? 'Free delivery on this product.' : 'Delivery charge ₹49.'} Cash on Delivery available.</p></div>
+            <div className="warranty-card"><Icon name="refresh" size={26} /><b>7-Day Easy Returns</b>
+              <p>Changed your mind? Return within 7 days for a refund or replacement.</p></div>
+            <div className="warranty-card"><Icon name="lock" size={26} /><b>Secure Payments</b>
+              <p>Pay safely by card, UPI, net banking or Cash on Delivery.</p></div>
+          </div>
+        </section>
+      </div>
 
       <section className="section">
         <h2>Ratings &amp; Reviews</h2>

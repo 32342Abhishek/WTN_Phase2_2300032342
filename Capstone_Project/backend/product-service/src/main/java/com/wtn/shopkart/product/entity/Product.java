@@ -34,6 +34,12 @@ public class Product {
     private String imageUrl;
     private String badge;
 
+    // Full specifications as JSON ({about, keyFeatures, groups}); nullable so
+    // rows created before this column existed keep working (the frontend
+    // merges bundled specs for seeded products when this is null).
+    @Column(length = 20000)
+    private String specifications;
+
     public Product() {
     }
 
@@ -92,4 +98,6 @@ public class Product {
     public void setImageUrl(String imageUrl) { this.imageUrl = imageUrl; }
     public String getBadge() { return badge; }
     public void setBadge(String badge) { this.badge = badge; }
+    public String getSpecifications() { return specifications; }
+    public void setSpecifications(String specifications) { this.specifications = specifications; }
 }

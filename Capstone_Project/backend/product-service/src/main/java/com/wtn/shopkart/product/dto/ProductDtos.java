@@ -22,7 +22,8 @@ public final class ProductDtos {
             String description,
             String highlights,
             String imageUrl,
-            String badge) {
+            String badge,
+            String specifications) {
     }
 
     public record CategoryRequest(

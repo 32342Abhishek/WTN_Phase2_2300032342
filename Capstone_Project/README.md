@@ -47,10 +47,16 @@ Flipkart, Amazon, or any product brand** shown. Image credits:
 - Product detail with real matching product photos, offers, highlights,
   specifications, pincode delivery check, ratings & reviews, similar and
   recently-viewed products.
-- **360° product view:** drag left/right to rotate through Front / Right
-  side / Back / Left side, with auto-rotate, zoom/pan and
-  Front/Side/Back/Detail thumbnails (simulated from product photos — see
-  Limitations).
+- **All-angles product gallery:** Front / Back / Left Side / Right Side /
+  Top-Detail / 360° drag preview thumbnails with swipe, arrows, keyboard,
+  hover/tap zoom and an angle counter (simulated from product photos — see
+  Limitations). The **last gallery image is a designed specification
+  sheet** (brand header, key-feature tiles, grouped specs — e.g. phone
+  display/camera/battery/chip), also reachable from the "Specs" thumbnail;
+  the same full specifications, About and warranty/delivery/returns appear
+  below the gallery. Specs for all 24 products are stored as JSON in
+  `product_products.specifications` (seeded on startup, editable in Admin)
+  with a bundled frontend fallback for older database rows.
 
 **Shopping**
 

@@ -1,3 +1,5 @@
+import { productSpecs } from './specs.js';
+
 // Bundled catalog of real-brand products (ids 1-24) — used when the backend
 // API is unreachable and to de-stale old seeded rows.
 // When GET /api/products succeeds, API products replace this list.
@@ -113,6 +115,8 @@ export const catalog = raw.map(([id, name, category, brand, price, mrp, rating, 
   seller: 'ShopKart Retail',
   badge: ratingCount > 20000 ? 'Bestseller' : null,
   description: `${name} by ${brand}. ${highlights}. Shop genuine ${brand} ${category.toLowerCase()} on ShopKart with easy returns, secure payments and doorstep delivery across India.`,
+  specifications: productSpecs[id] || null,
+  about: productSpecs[id]?.about || '',
   reviews: reviewers.map(([author, text], i) => ({
     author, text, rating: Math.min(5, Math.round(rating) - (i === 2 ? 1 : 0)),
     date: `2026-1${i}-1${i + 2}`,

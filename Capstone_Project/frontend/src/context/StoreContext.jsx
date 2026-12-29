@@ -1,6 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import api, { probeBackend } from '../api.js';
 import { buildViews, catalog, categories as staticCategories, demoTrioIds, OLD_FAKE_BRANDS, OLD_FAKE_NAMES } from '../data/catalog.js';
+import { parseSpecifications } from '../data/specs.js';
 
 const StoreCtx = createContext(null);
 
@@ -182,6 +183,11 @@ function normalizeProduct(p) {
       : typeof p.highlights === 'string' && p.highlights.trim() ? p.highlights.split(',').map((h) => h.trim()).filter(Boolean)
       : (base.highlights || ['Quality assured by ShopKart']),
     description: p.description || base.description || '',
+    // Specifications: stored JSON from the backend/admin wins; otherwise the
+    // bundled full specs for seeded products 1-24 (existing DB rows that
+    // predate the specifications column still show complete specs).
+    specifications: parseSpecifications(p.specifications) || base.specifications || null,
+    about: p.about || base.about || '',
     reviews: Array.isArray(p.reviews) ? p.reviews : (base.reviews || []),
     badge: p.badge || base.badge || null,
   };
@@ -941,6 +947,8 @@ export function StoreProvider({ children }) {
       stock: Number(record.stock || 0), description: record.description || '',
       highlights: Array.isArray(record.highlights) ? record.highlights.join(', ') : (record.highlights || ''),
       imageUrl: record.image, badge: record.badge || null,
+      specifications: typeof record.specifications === 'string' ? record.specifications
+        : record.specifications ? JSON.stringify(record.specifications) : null,
     };
     if (online && user) {
       const call = isNew ? api.post('/api/products', payload)
