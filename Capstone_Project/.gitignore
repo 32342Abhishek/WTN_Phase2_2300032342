@@ -2,6 +2,7 @@ node_modules/
 dist/
 target/
 *.log
+logs/
 .env
 .idea/
 *.iml

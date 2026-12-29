@@ -224,7 +224,8 @@ Capstone_Project/
     delivery-service/        Shipments + tracking stages (8087)
   database/                  MySQL init + schema documentation
   documentation/             Architecture, API list, Postman, otp-setup.md
-  build-all.ps1 / run-all.ps1    Windows build + run scripts
+  start-shopkart.ps1 / stop-shopkart.ps1  ONE-command start/stop (recommended)
+  build-all.ps1 / run-all.ps1    Windows build + run scripts (manual route)
   build-all.sh  / run-all.sh     Linux/macOS equivalents
   docker-compose.yml         Optional Docker run
 ```
@@ -238,6 +239,33 @@ Capstone_Project/
 - Git, and internet for the first Maven/npm dependency download
 
 ## How to run (Windows)
+
+### Quick start — ONE command (recommended)
+
+From the `Capstone_Project` folder, in PowerShell:
+
+```powershell
+.\start-shopkart.ps1
+```
+
+That single command does everything: checks MySQL and tools, stops old
+ShopKart processes, builds only what changed, starts Eureka, all 7
+services, the gateway and the frontend (hidden, logs in `logs\`), waits
+until every service is healthy, verifies the product API through the
+gateway, prints an UP/DOWN status table and opens
+**http://localhost:5173** in the browser. Repeat runs are fast because
+unchanged jars and installed frontend dependencies are reused.
+
+Stop everything with:
+
+```powershell
+.\stop-shopkart.ps1
+```
+
+One-time prerequisites: Java 17, Maven, Node.js, MySQL running, and
+`DB_PASSWORD` set (step 1 below). If PowerShell blocks the script once,
+run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`. The manual
+step-by-step route below still works if you prefer it.
 
 ### 0. Get the code
 
