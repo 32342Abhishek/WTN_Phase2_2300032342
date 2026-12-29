@@ -359,6 +359,101 @@ export default function Home() {
         <section className="section"><SectionHead title="Loading products…" /><SkeletonGrid /></section>
       ) : (
         <>
+          {/* Banner carousel first (laptop video): 3 promo banners + dots */}
+          <section className="banner-carousel"
+            onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)}
+            onFocus={() => setPaused(true)} onBlur={() => setPaused(false)}
+            aria-roledescription="carousel" aria-label="Featured offers">
+            <div className="banner-track">
+              {[0, 1, 2].map((off) => {
+                const i = (slide + off) % slides.length;
+                const sl = slides[i];
+                return (
+                  <Link key={`${sl.tag}-${off}`} to={sl.to} className="promo-banner" aria-label={`${sl.tag}: ${sl.title}`}>
+                    <img className="promo-banner-bg" alt="" aria-hidden="true" src={slideBg(i)}
+                      onError={(e) => { e.currentTarget.style.display = 'none'; }} />
+                    <span className="promo-banner-shade" aria-hidden="true" />
+                    <span className="promo-banner-text">
+                      <span className="hero-tag">{sl.tag}</span>
+                      <b>{sl.title}</b>
+                      <small>{sl.sub}</small>
+                      <span className="promo-banner-price">{sl.price}</span>
+                    </span>
+                  </Link>
+                );
+              })}
+            </div>
+            <div className="banner-dots" role="tablist" aria-label="Offer slides">
+              {slides.map((sl, i) => (
+                <button key={sl.tag} type="button" role="tab" aria-selected={i === slide}
+                  className={i === slide ? 'on' : ''} onClick={() => setSlide(i)}
+                  aria-label={`Slide ${i + 1}: ${sl.tag}`} />
+              ))}
+            </div>
+          </section>
+
+          {/* On everybody's list (pink section, 4 offer cards) */}
+          <section className="everybody-list" aria-label="On everybody's list">
+            <h2>On everybody&apos;s list</h2>
+            <div className="everybody-panel">
+              {[
+                ['Comfy Feels', 'From ₹199', '/products?cat=Fashion'],
+                ['Top 10 Brands', 'Min. 50% Off', '/products?sort=discount'],
+                ['Top Collection', 'Special offer', '/products?sort=rating'],
+                ['Best Deal', 'Under ₹499', '/products?sort=discount'],
+              ].map(([label, offer, to], i) => {
+                const cover = [stillLooking, deals, topRated, suggested][i]?.[0] || products[i];
+                return (
+                  <Link key={label} to={to} className="everybody-card">
+                    <span className="everybody-img">{cover && <ProductImg p={cover} loading="lazy" />}</span>
+                    <span className="everybody-label">{label}</span>
+                    <b>{offer}</b>
+                  </Link>
+                );
+              })}
+            </div>
+          </section>
+
+          {/* Brands in spotlight */}
+          <section className="section">
+            <SectionHead title="Brands in Spotlight" sub="Official stores, genuine products" to="/products" />
+            <div className="spotlight-grid">
+              {brands.slice(0, 4).map((b) => (
+                <Link key={b.name} to={`/products?brand=${encodeURIComponent(b.name)}`} className="spotlight-tile"
+                  aria-label={`Shop ${b.name} products`}>
+                  <span className="spotlight-img">{b.cover && <ProductImg p={b.cover} loading="lazy" />}</span>
+                  <span className="spotlight-name" style={brandStyles[b.name] || {}}>{b.name}</span>
+                  <small>{b.off > 0 ? `Up to ${b.off}% off` : 'Shop now'} · {b.count} {b.count === 1 ? 'product' : 'products'}</small>
+                </Link>
+              ))}
+            </div>
+          </section>
+
+          {/* Service icon row */}
+          <nav className="service-icon-row" aria-label="ShopKart services">
+            {[
+              ['card', 'Credit Card', '/services/loans'],
+              ['clock', 'Pay Later', '/services/loans'],
+              ['wallet', 'Loans', '/services/loans'],
+              ['plane', 'Flights', '/services/travel'],
+              ['gift', 'Gift Cards', '/services/value'],
+              ['activity', '2 Wheelers', '/products?q=bike'],
+              ['store', 'Sell on ShopKart', '/register'],
+              ['grid', 'Software', '/products?cat=Electronics'],
+            ].map(([icon, label, to]) => (
+              <Link key={label} to={to} className="service-icon-item">
+                <span className="service-icon-badge"><Icon name={icon} size={24} strokeWidth={1.6} /></span>
+                <span>{label}</span>
+              </Link>
+            ))}
+          </nav>
+          <div className="offer-strip">
+            <span><Icon name="tag" size={15} /><b>FIRST10</b> 10% off up to ₹500 on your first order</span>
+            <span><Icon name="bank" size={15} />10% instant discount on HDFC Bank cards*</span>
+            <span><Icon name="percent" size={15} /><b>FESTIVE20</b> 20% off up to ₹2,000</span>
+            <span><Icon name="truck" size={15} />Free delivery above {formatINR(499)}</span>
+          </div>
+
           {/* Masonry product feed */}
           <section className="section feed-section feed-first" ref={feedRef}>
             <SectionHead title={feedTitle}
@@ -374,52 +469,6 @@ export default function Home() {
           <Rail className="still-rail"
             title={firstName ? `${firstName}, still looking for these?` : 'Still looking for these?'}
             items={stillLooking} to="/products" />
-
-      {/* Hero sale banner carousel */}
-      <section className="hero"
-        onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)}
-        onFocus={() => setPaused(true)} onBlur={() => setPaused(false)}
-        aria-roledescription="carousel" aria-label="Featured offers">
-        {slides.map((sl, i) => (
-          <img key={sl.tag} className={`hero-bg ${i === slide ? 'active' : ''}`}
-            alt="" aria-hidden="true" src={slideBg(i)}
-            onError={(e) => { e.currentTarget.style.display = 'none'; }} />
-        ))}
-        <div className="hero-shade" aria-hidden="true" />
-        <button type="button" className="hero-arrow left" aria-label="Previous offer"
-          onClick={() => setSlide((slide - 1 + slides.length) % slides.length)}>
-          <Icon name="chevronLeft" size={22} />
-        </button>
-        <div className="hero-text" key={slide}>
-          <span className="hero-tag">{slides[slide].tag}</span>
-          <h1>{slides[slide].title}</h1>
-          <p>{slides[slide].sub}</p>
-          <div className="hero-price">{slides[slide].price}</div>
-          <div className="hero-actions">
-            <Link className="btn btn-primary" to={slides[slide].to}>{slides[slide].cta}</Link>
-          </div>
-        </div>
-        <button type="button" className="hero-arrow right" aria-label="Next offer"
-          onClick={() => setSlide((slide + 1) % slides.length)}>
-          <Icon name="chevronRight" size={22} />
-        </button>
-        <div className="hero-dots" role="tablist" aria-label="Offer slides">
-          {slides.map((sl, i) => (
-            <button key={sl.tag} type="button" role="tab" aria-selected={i === slide}
-              className={i === slide ? 'on' : ''} onClick={() => setSlide(i)}
-              aria-label={`Slide ${i + 1}: ${sl.tag}`} />
-          ))}
-        </div>
-      </section>
-
-      <div className="offer-strip">
-        <span><Icon name="tag" size={16} /><b>FIRST10</b> 10% off up to ₹500 on your first order</span>
-        <span><Icon name="bank" size={16} />10% instant discount on HDFC Bank cards*</span>
-        <span><Icon name="percent" size={16} /><b>FESTIVE20</b> 20% off up to ₹2,000</span>
-        <span><Icon name="truck" size={16} />Free delivery above {formatINR(499)}</span>
-      </div>
-
-
 
           {/* Deals countdown rail */}
           <section className="section">
@@ -438,10 +487,6 @@ export default function Home() {
             </ScrollRail>
           </section>
 
-          <ColorRail title="Beauty Picks" className="rail-beauty" to="/products?cat=Beauty"
-            labels={['Foundation', 'Concealer', 'Kajal', 'Eye Shadow', 'Lipstick', 'Serum']}
-            items={products.filter((p) => p.category === 'Beauty').concat(products.filter((p) => p.category === 'Fashion')).slice(0, 8)} />
-
           {/* Suggested for you */}
           <section className="section feed-section">
             <SectionHead title="Suggested For You" sub="Popular with shoppers like you" to="/products?sort=rating" />
@@ -450,20 +495,9 @@ export default function Home() {
             </div>
           </section>
 
-          {/* Brands in spotlight */}
-          <section className="section">
-            <SectionHead title="Brands in Spotlight" sub="Official stores, genuine products" to="/products" />
-            <div className="spotlight-grid">
-              {brands.slice(0, 8).map((b) => (
-                <Link key={b.name} to={`/products?brand=${encodeURIComponent(b.name)}`} className="spotlight-tile"
-                  aria-label={`Shop ${b.name} products`}>
-                  <span className="spotlight-img">{b.cover && <ProductImg p={b.cover} loading="lazy" />}</span>
-                  <span className="spotlight-name" style={brandStyles[b.name] || {}}>{b.name}</span>
-                  <small>{b.off > 0 ? `Up to ${b.off}% off` : 'Shop now'} · {b.count} {b.count === 1 ? 'product' : 'products'}</small>
-                </Link>
-              ))}
-            </div>
-          </section>
+          <ColorRail title="Beauty Picks" className="rail-beauty" to="/products?cat=Beauty"
+            labels={['Foundation', 'Concealer', 'Kajal', 'Eye Shadow', 'Lipstick', 'Serum']}
+            items={products.filter((p) => p.category === 'Beauty').concat(products.filter((p) => p.category === 'Fashion')).slice(0, 8)} />
 
           <ColorRail title="Appliances for your home" className="rail-appliances" to="/products?cat=Home%20%26%20Kitchen"
             labels={['Air Fryer', 'Mixer Grinder', 'Cookware', 'Office Chair', 'Bedsheet', 'Kitchen']}

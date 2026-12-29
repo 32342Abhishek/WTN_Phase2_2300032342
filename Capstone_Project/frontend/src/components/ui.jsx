@@ -314,7 +314,7 @@ export function Header() {
   const [listening, setListening] = useState(false);
   const scanVideoRef = useRef(null);
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 8);
+    const onScroll = () => setScrolled((prev) => (prev ? window.scrollY > 40 : window.scrollY > 90));
     onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
@@ -438,7 +438,7 @@ export function Header() {
             aria-current={pathname.startsWith('/services') ? undefined : 'page'}>
             <LogoMark size={24} /><span>ShopKart</span>
           </Link>
-          <Link to="/services/loans" className={`svc-tab${pathname === '/services/loans' ? ' on' : ''}`}>
+          <Link to="/services/loans" className={`svc-tab svc-tab-extra${pathname === '/services/loans' ? ' on' : ''}`}>
             <span className="svc-tab-icon"><Icon name="wallet" size={17} /></span>
             <span>Loans<small>EMI &amp; Pay Later</small></span>
           </Link>
@@ -446,7 +446,7 @@ export function Header() {
             <span className="svc-tab-icon"><Icon name="plane" size={17} /></span>
             <span>Travel<small>Trips &amp; stays</small></span>
           </Link>
-          <Link to="/services/value" className={`svc-tab${pathname === '/services/value' ? ' on' : ''}`}>
+          <Link to="/services/value" className={`svc-tab svc-tab-extra${pathname === '/services/value' ? ' on' : ''}`}>
             <span className="svc-tab-icon"><Icon name="percent" size={17} /></span>
             <span>Value Deals<small>Coupons &amp; offers</small></span>
           </Link>
@@ -566,6 +566,8 @@ export function Header() {
                 <button type="button" onClick={() => { setMoreOpen(false); toast('Notification settings saved for this device.', 'info'); }}><Icon name="info" size={15} /> Notification Settings</button>
                 <button type="button" onClick={() => { setMoreOpen(false); toast('24x7 Customer Care: 1800 419 0000 (toll-free)', 'info'); }}><Icon name="phone" size={15} /> 24x7 Customer Care</button>
                 <button type="button" onClick={() => { setMoreOpen(false); toast('Advertise on ShopKart — write to support@shopkart.in', 'info'); }}><Icon name="chart" size={15} /> Advertise</button>
+                <Link to="/services/loans" onClick={() => setMoreOpen(false)}><Icon name="wallet" size={15} /> Loans &amp; Pay Later</Link>
+                <Link to="/services/value" onClick={() => setMoreOpen(false)}><Icon name="percent" size={15} /> Value Deals</Link>
                 <Link to="/orders" onClick={() => setMoreOpen(false)}><Icon name="truck" size={15} /> Track Order</Link>
                 <Link to="/products?sort=discount" onClick={() => setMoreOpen(false)}><Icon name="percent" size={15} /> Deals</Link>
               </div>
@@ -583,7 +585,7 @@ export function Header() {
           const active = c.to === '/' ? pathname === '/' : (onProducts && (catParam === c.cat || (!c.cat && new URLSearchParams(locSearch).get('q') === c.q)));
           return (
             <Link key={c.label} to={c.to} className={`strip-item${active ? ' on' : ''}`} aria-current={active ? 'page' : undefined}>
-              <span className="strip-icon"><Icon name={c.icon} size={20} strokeWidth={1.7} /></span>
+              <span className="strip-icon"><Icon name={c.icon} size={25} strokeWidth={1.6} /></span>
               <span className="strip-label">{c.label}</span>
             </Link>
           );
