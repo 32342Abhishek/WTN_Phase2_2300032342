@@ -3073,3 +3073,136 @@ h1{font-size:18px} h2{font-size:15px}
   .category-hero{padding:22px 18px}.category-hero h1{font-size:26px}
 }
 .card-actions .card-action-btn,.card-actions .compare-btn{min-width:0;padding:8px 6px;font-size:12.5px;gap:4px}
+
+/* ===== Vibrant ShopKart layer (2026-12-29) =====
+   Colourful, attractive, professional: rich gradients, colourful tiles,
+   equal-height cards with hover lift. Own identity, no copied trade dress. */
+:root{--pink:#d81b60;--violet:#6d28d9;--blue:#1565c0;--teal2:#00897b;--orange:#ef6c00}
+body{background:linear-gradient(180deg,#fdf3e3 0,#f4f8f4 340px,#eef4f1 100%)}
+.page{padding-top:14px}
+/* Colourful top strip + header accents */
+.header{box-shadow:0 2px 14px rgba(6,46,40,.10)}
+.header::before{content:"";display:block;height:5px;background:linear-gradient(90deg,#0a5c4b,#12a150 22%,#f2a007 45%,#e4572e 65%,#d81b60 82%,#6d28d9)}
+.cat-strip14 a .icon,.cat-strip a .icon{transition:transform .15s}
+.cat-strip14 a:nth-child(4n+1) .icon{color:#d81b60}.cat-strip14 a:nth-child(4n+2) .icon{color:#ef6c00}
+.cat-strip14 a:nth-child(4n+3) .icon{color:#1565c0}.cat-strip14 a:nth-child(4n) .icon{color:#6d28d9}
+.cat-strip14 a:hover .icon{transform:translateY(-2px) scale(1.12)}
+/* Sections as soft colourful cards */
+.section{border-radius:18px;padding:20px 22px 22px;margin-top:16px;box-shadow:0 4px 18px rgba(6,46,40,.07);border:1px solid rgba(10,92,75,.06)}
+.section-head h2{font-size:22px;font-weight:800;color:#073f35;position:relative;padding-left:16px}
+.section-head h2::before{content:"";position:absolute;left:0;top:3px;bottom:3px;width:6px;border-radius:3px;background:linear-gradient(180deg,#f2a007,#e4572e)}
+.section-head .sub{font-size:13px}
+.btn-viewall{background:linear-gradient(90deg,#0a5c4b,#12a150);border:none;border-radius:999px;padding:9px 22px;box-shadow:0 4px 12px rgba(10,92,75,.28)}
+.btn-viewall:hover{background:linear-gradient(90deg,#073f35,#0a5c4b)}
+.btn-primary{background:linear-gradient(90deg,#0a5c4b,#12a150);border:none;box-shadow:0 4px 12px rgba(10,92,75,.25)}
+.btn-cart{background:linear-gradient(90deg,#f2a007,#ef6c00);border:none;color:#fff}
+.btn-buy{background:linear-gradient(90deg,#e4572e,#d81b60);border:none}
+/* Hero banners: richer, CTA pill, hover zoom */
+.promo-banner{border-radius:18px;height:225px;box-shadow:0 10px 26px rgba(6,46,40,.18)}
+.promo-banner-bg{transition:transform .6s ease}
+.promo-banner:hover .promo-banner-bg{transform:scale(1.06)}
+.promo-banner-text b{font-size:27px;font-weight:800;text-shadow:0 2px 10px rgba(0,0,0,.25)}
+.promo-banner-cta{justify-self:start;margin-top:8px;background:#fff;color:#073f35;font-weight:800;font-size:13px;padding:8px 16px;border-radius:999px;display:inline-flex;align-items:center;gap:4px;box-shadow:0 4px 12px rgba(0,0,0,.22)}
+.banner-dots button{transition:all .25s}.banner-dots button.on{background:linear-gradient(90deg,#f2a007,#e4572e);width:26px}
+/* Everybody's list */
+.everybody-list{background:linear-gradient(120deg,#ad1457,#d81b60 55%,#ef6c00);border-radius:18px;box-shadow:0 10px 26px rgba(216,27,96,.28);margin-top:16px}
+.everybody-card{transition:transform .18s}.everybody-card:hover{transform:translateY(-4px)}
+.everybody-img{height:160px;background:#fff}.everybody-img img{object-fit:contain;padding:10px}
+.everybody-label{font-weight:700;color:#073f35}.everybody-card b{color:#d81b60}
+/* Spotlight brand tiles: equal cards */
+.spotlight-tile{background:linear-gradient(180deg,#fff,#f2f8f5);border:1px solid rgba(10,92,75,.08);border-radius:16px;padding:16px 12px 14px;transition:transform .18s,box-shadow .18s}
+.spotlight-tile:hover{transform:translateY(-4px);box-shadow:0 12px 24px rgba(6,46,40,.14);text-decoration:none}
+.spotlight-img{height:150px;display:flex;align-items:center;justify-content:center;background:#fff;border-radius:12px;overflow:hidden}
+.spotlight-img img{max-height:140px;object-fit:contain;padding:8px}
+/* Service icons colourful */
+.service-icon-badge{transition:transform .15s}
+.service-icon-item:nth-child(4n+1) .service-icon-badge{background:#fde7f0;color:#d81b60}
+.service-icon-item:nth-child(4n+2) .service-icon-badge{background:#fff3e0;color:#ef6c00}
+.service-icon-item:nth-child(4n+3) .service-icon-badge{background:#e3f0fb;color:#1565c0}
+.service-icon-item:nth-child(4n) .service-icon-badge{background:#ede7f6;color:#6d28d9}
+.service-icon-item:hover .service-icon-badge{transform:translateY(-3px) scale(1.06)}
+.offer-strip{background:linear-gradient(90deg,#fff8e6,#fde7f0);border:1px solid #f6d9a8;border-radius:14px}
+/* Trending chips */
+.trending-chips{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-top:16px;background:#fff;border-radius:999px;padding:10px 16px;box-shadow:0 4px 14px rgba(6,46,40,.07)}
+.trending-label{font-weight:800;color:#e4572e;display:inline-flex;gap:5px;align-items:center}
+.trending-chip{background:#f2f8f5;border:1px solid #d7e8de;color:#073f35;font-weight:600;font-size:13px;padding:6px 14px;border-radius:999px;transition:all .15s}
+.trending-chip:hover{background:linear-gradient(90deg,#0a5c4b,#12a150);color:#fff;text-decoration:none;transform:translateY(-1px)}
+/* Shop by mood */
+.mood-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.mood-card{display:flex;justify-content:space-between;align-items:stretch;border-radius:18px;overflow:hidden;color:#fff;min-height:132px;transition:transform .18s,box-shadow .18s}
+.mood-card:hover{transform:translateY(-4px);box-shadow:0 14px 28px rgba(6,46,40,.22);text-decoration:none}
+.mood-text{display:grid;align-content:center;gap:3px;padding:18px 6px 18px 20px}
+.mood-text b{font-size:19px;font-weight:800}.mood-text small{opacity:.92;font-size:13px}
+.mood-cta{margin-top:9px;background:rgba(255,255,255,.94);color:#073f35;font-weight:800;font-size:12.5px;padding:6px 13px;border-radius:999px;justify-self:start;display:inline-flex;align-items:center;gap:3px}
+.mood-img{width:42%;background:#fff;display:flex;align-items:center;justify-content:center}
+.mood-img img{width:100%;height:100%;object-fit:contain;padding:10px}
+.mood-teal{background:linear-gradient(120deg,#00695c,#12a150)}.mood-coral{background:linear-gradient(120deg,#e4572e,#ef6c00)}
+.mood-pink{background:linear-gradient(120deg,#ad1457,#d81b60)}.mood-amber{background:linear-gradient(120deg,#b26a00,#f2a007)}
+.mood-violet{background:linear-gradient(120deg,#4a148c,#6d28d9)}.mood-blue{background:linear-gradient(120deg,#0d47a1,#1565c0)}
+/* Brand marquee */
+.brand-marquee{margin-top:16px;background:#073f35;border-radius:14px;overflow:hidden;padding:13px 0;box-shadow:0 8px 20px rgba(6,46,40,.2)}
+.brand-marquee-track{display:flex;gap:52px;width:max-content;animation:marquee 36s linear infinite}
+.brand-marquee:hover .brand-marquee-track{animation-play-state:paused}
+.brand-marquee-item{color:#ffd98a;font-size:18px;font-weight:700;white-space:nowrap}
+.brand-marquee-item:hover{color:#fff;text-decoration:none}
+@keyframes marquee{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+@media(prefers-reduced-motion:reduce){.brand-marquee-track{animation:none}}
+/* Product cards: equal height, contained photos, hover lift */
+.masonry{align-items:stretch}
+.m-card{background:#fff;border:1px solid rgba(10,92,75,.08);border-radius:16px;overflow:hidden;display:flex;flex-direction:column;transition:transform .18s,box-shadow .18s}
+.m-card:hover{transform:translateY(-5px);box-shadow:0 16px 30px rgba(6,46,40,.16)}
+.m-img{aspect-ratio:1/1!important;background:linear-gradient(180deg,#fff,#f7faf7);display:flex;align-items:center;justify-content:center}
+.m-img img{width:100%;height:100%;object-fit:contain;padding:14px;transition:transform .3s}
+.m-card:hover .m-img img{transform:scale(1.05)}
+.m-body{padding:12px 14px 15px;display:grid;gap:5px;align-content:start;flex:1}
+.m-name{font-weight:600;color:#1c2a26;line-height:1.35}
+.badge-best{background:linear-gradient(90deg,#d81b60,#e4572e);color:#fff;font-weight:800;border-radius:0 0 10px 0;padding:4px 10px;box-shadow:0 4px 10px rgba(216,27,96,.35)}
+.card{border-radius:16px;border:1px solid rgba(10,92,75,.08);transition:transform .18s,box-shadow .18s;height:100%}
+.card:hover{transform:translateY(-5px);box-shadow:0 16px 30px rgba(6,46,40,.16)}
+.card-img{background:linear-gradient(180deg,#fff,#f7faf7)}
+.card-img img{padding:10px;transition:transform .3s}.card:hover .card-img img{transform:scale(1.05)}
+.price-now{color:#073f35;font-weight:800}.price-off{color:#12805c;font-weight:800}
+.rating-pill{background:linear-gradient(90deg,#12805c,#12a150)}
+/* Colour rails + tiles */
+.color-rail{border-radius:18px}
+.rail-beauty{background:linear-gradient(120deg,#fce4ec,#fff)} .rail-appliances{background:linear-gradient(120deg,#e0f2f1,#fff)}
+.rail-exchange{background:linear-gradient(120deg,#fff3e0,#fff)}
+.color-card{border-radius:14px;transition:transform .16s}.color-card:hover{transform:translateY(-4px)}
+.color-card-img{background:#fff}.color-card-img img{object-fit:contain;padding:8px}
+.home-cat{transition:transform .16s}.home-cat:hover{transform:translateY(-4px)}
+.home-cat-img{border-radius:16px;box-shadow:0 6px 16px rgba(6,46,40,.10)}
+.home-cat-img img{object-fit:cover}
+.store-tile,.rr-card,.coupon-card{border-radius:16px}
+.coupon-card{background:linear-gradient(150deg,#fff8e6,#fde7f0);border:1.5px dashed #f2a007}
+.great-prices{background:linear-gradient(100deg,#073f35,#0a5c4b 55%,#d81b60);border-radius:18px;box-shadow:0 12px 26px rgba(6,46,40,.24)}
+.trust-strip{background:#fff;border-radius:16px;box-shadow:0 4px 16px rgba(6,46,40,.07)}
+.trust-item:nth-child(4n+1) .trust-icon{background:#e0f2f1;color:#00897b}.trust-item:nth-child(4n+2) .trust-icon{background:#fff3e0;color:#ef6c00}
+.trust-item:nth-child(4n+3) .trust-icon{background:#e3f0fb;color:#1565c0}.trust-item:nth-child(4n) .trust-icon{background:#fde7f0;color:#d81b60}
+/* Discover/deals heroes + coupons */
+.discover-hero,.deals-hero{background:linear-gradient(115deg,#073f35,#0a5c4b 45%,#d81b60 115%)!important;border-radius:20px}
+.category-hero{border-radius:20px}
+/* Auth colourful */
+.auth-page{background:radial-gradient(900px 480px at 15% 0,#fde7f0,transparent),radial-gradient(900px 520px at 90% 10%,#fff3e0,transparent)}
+.auth-split{border-radius:20px;overflow:hidden;box-shadow:0 22px 50px rgba(6,46,40,.20)}
+.auth-brand{background:linear-gradient(160deg,#073f35,#0a5c4b 55%,#d81b60 135%)}
+/* Footer colourful accents */
+.footer{background:linear-gradient(180deg,#073f35,#05241e);position:relative}
+.footer::before{content:"";position:absolute;top:0;left:0;right:0;height:5px;background:linear-gradient(90deg,#12a150,#f2a007 35%,#e4572e 60%,#d81b60 82%,#6d28d9)}
+.footer h4{color:#ffd98a}
+.footer a:hover{color:#ffd98a}
+/* Mobile */
+@media(max-width:900px){.mood-grid{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:640px){
+  .section{padding:16px 14px;border-radius:14px}
+  .mood-grid{grid-template-columns:1fr}.mood-card{min-height:118px}
+  .promo-banner{height:185px}.promo-banner-text b{font-size:21px}
+  .trending-chips{border-radius:16px}
+  .spotlight-img{height:110px}
+  .everybody-img{height:120px}
+}
+/* Vibrant iteration fixes from screenshot QA */
+.btn-viewall,.btn-viewall:hover{color:#fff!important}
+.mood-img{border-radius:0 18px 18px 0}
+.service-icon-row{background:#fff;border-radius:18px;padding:18px 10px;margin-top:16px;box-shadow:0 4px 18px rgba(6,46,40,.07)}
+.card-img-wrap{background:#fff}
+@media(max-width:640px){.service-icon-row{border-radius:14px;padding:14px 6px}}

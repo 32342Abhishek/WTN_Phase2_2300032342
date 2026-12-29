@@ -172,7 +172,10 @@ function normalizeProduct(p) {
     rating: Number(p.rating ?? base.rating ?? 4.2),
     ratingCount: Number(p.ratingCount ?? p.ratings ?? base.ratingCount ?? 100),
     stock: Number(p.stock ?? p.inventory ?? base.stock ?? 50),
-    image: cleanImage(p.image || p.imageUrl) || base.image || '',
+    // Seeded products (ids 1-24) always use the verified catalog photo:
+    // older backend rows can carry dark/mismatched image URLs that made
+    // cards look broken. Admin-added products keep their own photo.
+    image: base.image || cleanImage(p.image || p.imageUrl) || '',
     // Backend stores one imageUrl and no gallery: reuse the bundled views
     // when it is the same photo, otherwise derive views from that single
     // photo (transform fallback) so admin-added products still rotate.

@@ -95,7 +95,7 @@ export function MasonryCard({ p, index = 0 }) {
         aria-label={wished ? 'Remove from wishlist' : 'Add to wishlist'}>
         <Icon name="heart" size={17} filled={wished} />
       </button>
-      <span className="badge-best m-badge">Value Deals</span>
+      {discountPct(p) >= 40 && <span className="badge-best m-badge">{discountPct(p)}% OFF</span>}
       <Link to={`/product/${p.id}`} className="m-img" style={{ aspectRatio: ASPECTS[index % ASPECTS.length] }}>
         <ProductImg p={p} loading="lazy" />
       </Link>
@@ -378,6 +378,7 @@ export default function Home() {
                       <b>{sl.title}</b>
                       <small>{sl.sub}</small>
                       <span className="promo-banner-price">{sl.price}</span>
+                      <span className="promo-banner-cta">{sl.cta} <Icon name="chevronRight" size={14} /></span>
                     </span>
                   </Link>
                 );
@@ -397,12 +398,12 @@ export default function Home() {
             <h2>On everybody&apos;s list</h2>
             <div className="everybody-panel">
               {[
-                ['Comfy Feels', 'From ₹199', '/products?cat=Fashion'],
-                ['Top 10 Brands', 'Min. 50% Off', '/brands'],
-                ['Top Collection', 'Special offer', '/products?sort=rating'],
-                ['Best Deal', 'Under ₹499', '/deals'],
-              ].map(([label, offer, to], i) => {
-                const cover = [stillLooking, deals, topRated, suggested][i]?.[0] || products[i];
+                ['Comfy Feels', 'Fashion from ₹599', '/products?cat=Fashion', 8],
+                ['Top Brands', 'Up to 71% Off', '/brands', 3],
+                ['Top Collection', 'Rated 4.5 & above', '/products?sort=rating', 20],
+                ['Best Deal', 'Under ₹499', '/deals', 14],
+              ].map(([label, offer, to, coverId], i) => {
+                const cover = productById(coverId) || [stillLooking, deals, topRated, suggested][i]?.[0] || products[i];
                 return (
                   <Link key={label} to={to} className="everybody-card">
                     <span className="everybody-img">{cover && <ProductImg p={cover} loading="lazy" />}</span>
@@ -452,6 +453,48 @@ export default function Home() {
             <span><Icon name="bank" size={15} />10% instant discount on HDFC Bank cards*</span>
             <span><Icon name="percent" size={15} /><b>FESTIVE20</b> 20% off up to ₹2,000</span>
             <span><Icon name="truck" size={15} />Free delivery above {formatINR(499)}</span>
+          </div>
+
+          {/* Trending searches */}
+          <nav className="trending-chips" aria-label="Trending searches">
+            <span className="trending-label"><Icon name="bolt" size={15} /> Trending</span>
+            {['iPhone 15', 'Earbuds', 'Smartwatch', 'Running Shoes', 'Air Fryer', 'Lipstick', 'Yoga Mat', 'Atomic Habits'].map((q) => (
+              <Link key={q} to={`/products?q=${encodeURIComponent(q)}`} className="trending-chip">{q}</Link>
+            ))}
+          </nav>
+
+          {/* Shop by mood — colourful collections */}
+          <section className="section mood-section">
+            <SectionHead title="Shop by Mood" sub="Collections for every kind of day" to="/categories" />
+            <div className="mood-grid">
+              {[
+                ['Work From Home', 'Chair, laptop & more', '/products?q=chair', 'mood-teal', 13],
+                ['Fitness Morning', 'Mats, dumbbells, shoes', '/products?cat=Sports', 'mood-coral', 17],
+                ['Glow Up', 'Serums & lipsticks', '/products?cat=Beauty', 'mood-pink', 15],
+                ['Kitchen Upgrade', 'Fryers, mixers, cookware', '/category/appliances', 'mood-amber', 11],
+                ['Weekend Reads', 'Bestsellers under ₹499', '/products?cat=Books', 'mood-violet', 21],
+                ['Style Refresh', 'Denim, tees & dresses', '/products?cat=Fashion', 'mood-blue', 24],
+              ].map(([label, sub, to, cls, coverId]) => {
+                const cover = productById(coverId);
+                return (
+                  <Link key={label} to={to} className={`mood-card ${cls}`}>
+                    <span className="mood-text"><b>{label}</b><small>{sub}</small>
+                      <span className="mood-cta">Explore <Icon name="chevronRight" size={13} /></span></span>
+                    {cover && <span className="mood-img"><ProductImg p={cover} loading="lazy" /></span>}
+                  </Link>
+                );
+              })}
+            </div>
+          </section>
+
+          {/* Brand marquee */}
+          <div className="brand-marquee" aria-label="Top brands on ShopKart">
+            <div className="brand-marquee-track">
+              {[...brands, ...brands].map((b, i) => (
+                <Link key={`${b.name}-${i}`} to={`/products?brand=${encodeURIComponent(b.name)}`}
+                  className="brand-marquee-item" style={brandStyles[b.name] || {}}>{b.name}</Link>
+              ))}
+            </div>
           </div>
 
           {/* Masonry product feed */}

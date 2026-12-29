@@ -5,7 +5,7 @@ import { productSpecs } from './specs.js';
 // When GET /api/products succeeds, API products replace this list.
 // Real matching brand product photographs on bright white/light backgrounds
 // (manufacturer/retailer CDNs; credits in documentation/image-credits.md).
-// Every URL verified 2026-12-29: curl -fsSLI with browser UA + cross-origin
+// Every URL verified 2026-12-29 (re-audited same day: 34 catalog/category/hero URLs downloaded with cross-origin Referer, visually matched; smartwatch, air-fryer and hero-headphone photos replaced for dark/mismatched backgrounds): curl -fsSLI with browser UA + cross-origin
 // Referer returned HTTP 200 image/*, and key photos were visually checked.
 // If a photo fails to load, the UI shows a clean neutral ShopKart
 // placeholder (see PLACEHOLDER_IMG in components/ui.jsx) — never a cartoon.
@@ -14,13 +14,13 @@ export const productImages = {
   2: 'https://www.red-dot.org/fileadmin/_processed_/1/a/csm_50-03611-2021-3_1eb91f6703.jpg',
   3: 'https://images-na.ssl-images-amazon.com/images/I/71q7Fb5YPJL.jpg',
   4: 'https://images.lifestyleasia.com/wp-content/uploads/sites/7/2023/07/12175603/1-14.jpg',
-  5: 'https://media.tatacroma.com/Croma%20Assets/Communication/Wearable%20Devices/Images/302654_3_nyyyxf.png',
+  5: 'https://assets.myntassets.com/h_200,w_200,c_fill,g_auto/h_1440,q_75,w_1080/v1/assets/images/25743604/2023/11/20/e3df4b2c-d3d7-493c-bc05-c585b7df90961700473168920-Noise-ColorFit-Pro-5-44mm-Smartwatch---Midnight-Black-504170-1.jpg',
   6: 'https://images.bewakoof.com/original/men-s-half-sleeve-t-shirt-pack-of-3-black-blue-white-325725-1655930056-1.jpg',
   7: 'https://static.nike.com/a/images/t_web_pdp_936_v2/f_auto,u_9ddf04c7-2a9a-4d76-add1-d15af8f0263d,c_scale,fl_relative,w_1.0,h_1.0,fl_layer_apply/cd6dd402-923f-4db1-8b88-54ca099531b1/NIKE+REVOLUTION+7.png',
   8: 'https://assets.myntassets.com/h_200,w_200,c_fill,g_auto/h_1440,q_75,w_1080/v1/assets/images/2024/OCTOBER/14/z0H3F8Ak_b687d56eadc2478d867e0c8fd907d4f2.jpg',
   9: 'https://m.media-amazon.com/images/I/912ZGIQ-36L.jpg',
   10: 'https://www.homestoreandmore.ie/dw/image/v2/BCBN_PRD/on/demandware.static/-/Sites-master/default/images/Prestige-9x-Stronger-5-Piece-Cookware-Set-saucepan-sets-132218-hi-res-0.jpg',
-  11: 'https://rukmini1.flixcart.com/image/1200/1200/xif0q/air-fryer/v/p/d/green-4-2-1200-digital-air-fryer-4-2l-pegion-enriched-transparent-original-imah48fkassc6kw7.png?q=70',
+  11: 'https://media.tatacroma.com/Croma%20Assets/Small%20Appliances/Fryers%20and%20Grills/Images/274978_0_tbabfo.png',
   12: 'https://assets.myntassets.com/assets/images/20395002/2022/10/14/e781a76c-bae7-460a-8716-12eaba2ca1111665733458299BOMBAYDYEINGBlueWhiteGeometric180TCKingBedsheetwith2PillowCo1.jpg',
   13: 'https://m.media-amazon.com/images/I/81Jzxw-CVhL.jpg',
   14: 'https://assets.myntassets.com/h_720,q_90,w_540/v1/assets/images/27955566/2024/3/1/529bd56b-76cd-41c6-b4ac-bcfafe85be5d1709272145042MinimalistVitaminC10FaceSerumforForBrighterGlowingHealthyLoo1.jpg',
@@ -46,7 +46,7 @@ export const categoryImages = {
 export const heroImages = [
   'https://static.vecteezy.com/system/resources/previews/048/634/529/non_2x/mobile-device-mockup-with-screen-and-headphones-on-lemon-background-free-photo.jpg',
   'https://img.myloview.se/affischer/ung-beautfiul-rodharig-tjej-med-pasar-700-114043124.jpg',
-  'https://next-media.elkjop.com/resource/blob/6243582/4b3f1e10754cdc497d881d977f6ac26c/sony-wh-ch520-superb-sound-data.jpg?w=3840&q=75',
+  'https://m.media-amazon.com/images/I/81nCU08J28L._AC_UF1000,1000_QL80_.jpg',
   'https://www.boundlessnetwork.com/hs-fs/hubfs/headphones%20BL%20moment.jpg?width=1920&name=headphones%20BL%20moment.jpg',
 ];
 

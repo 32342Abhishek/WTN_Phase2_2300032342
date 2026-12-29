@@ -265,7 +265,7 @@ export function ProductCard({ p, showClaimed = false }) {
         aria-label={wished ? 'Remove from wishlist' : 'Add to wishlist'}>
         <Icon name="heart" size={18} filled={wished} />
       </button>
-      <span className="badge-best">Value Deals</span>
+      {discountPct(p) >= 40 && <span className="badge-best">{discountPct(p)}% OFF</span>}
       <div className="card-img-wrap">
         <Link to={`/product/${p.id}`} className="card-img"><ProductImg p={p} loading="lazy" /></Link>
       </div>
