@@ -3480,3 +3480,58 @@ body{background:linear-gradient(180deg,#fdf3e3 0,#f4f8f4 340px,#eef4f1 100%)}
   .callout-icon{display:none}
   .callout-text b{font-size:10px}
 }
+
+/* ================================================================== */
+/* Overlap fix (user video 2026-12-29): the arrangement layer above    */
+/* set .page{display:flex;flex-direction:column}, which silently       */
+/* overrode .listing{display:grid} (equal specificity, later wins).    */
+/* The sticky filter panel then stacked full-width ABOVE the results   */
+/* and slid over the sort bar / product cards while scrolling.         */
+/* Restore real two-column layouts; every sticky sidebar stays in its  */
+/* own column, below the sticky header, with its own scroll when tall. */
+/* ================================================================== */
+.page.listing{display:grid;grid-template-columns:248px minmax(0,1fr);gap:16px;align-items:start}
+.page.listing>.filters{position:sticky;top:196px;z-index:5;min-width:0;
+  max-height:calc(100vh - 210px);overflow-y:auto;overscroll-behavior:contain;
+  scrollbar-width:thin;scrollbar-color:#b9dccf transparent}
+.page.listing>.results{min-width:0;min-height:0;position:relative;z-index:0}
+.page.listing .grid{min-width:0}
+.page.listing .sort-bar{flex-wrap:wrap}
+.page.auth-page{display:grid;justify-items:center;align-items:start}
+/* Other sticky sidebars: own column, own scroll, never over content */
+.dash-side,.admin-side{max-height:calc(100vh - 210px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.cat-rail{max-height:calc(100vh - 210px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.dash-layout,.admin-layout{grid-template-columns:262px minmax(0,1fr)}
+.two-col{grid-template-columns:minmax(0,1fr) 380px}
+.two-col>*{min-width:0}
+.detail{grid-template-columns:460px minmax(0,1fr)}
+.detail>*{min-width:0}
+.admin-tabs{z-index:30}
+@media(min-width:1024px){
+  /* Scrolled compact header is ~94px tall */
+  .page.listing>.filters,.dash-side,.admin-side,.cat-rail{top:104px;max-height:calc(100vh - 118px)}
+  .admin-tabs{top:104px}
+  .two-col>.summary{position:sticky;top:104px;max-height:calc(100vh - 118px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+}
+@media(max-width:1023px){
+  .detail{grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:860px){
+  .dash-side,.admin-side{max-height:none;overflow:visible}
+  .two-col{grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:768px){
+  .page.listing{grid-template-columns:minmax(0,1fr);gap:10px}
+  .page.listing>.filters{display:none;position:static;max-height:none;overflow:visible}
+  .page.listing>.filters.open{display:block}
+  .cat-rail{top:212px;max-height:calc(100vh - 222px)}
+}
+
+/* Header flicker loop fix: browser scroll-anchoring kept re-adjusting
+   scrollY as the header changed height, re-crossing the shrink
+   threshold repeatedly. Anchoring off + instant (non-animated) height
+   change + wide JS hysteresis (180/50) = header settles, no ghosting. */
+html,body{overflow-anchor:none}
+@media(min-width:1024px){
+  .svc-tabs,.header-inner,.search,.strip-icon{transition:none}
+}

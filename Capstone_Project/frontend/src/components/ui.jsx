@@ -392,7 +392,12 @@ export function Header() {
   const [listening, setListening] = useState(false);
   const scanVideoRef = useRef(null);
   useEffect(() => {
-    const onScroll = () => setScrolled((prev) => (prev ? window.scrollY > 40 : window.scrollY > 90));
+    // Wide hysteresis: compacting removes ~100px of header height, which
+    // shifts scrollY by up to that much (scroll anchoring). The old 90/40
+    // band was narrower than the height change, so near the threshold the
+    // header oscillated full <-> compact forever (user video). Shrink only
+    // well past the delta, expand only near the very top.
+    const onScroll = () => setScrolled((prev) => (prev ? window.scrollY > 50 : window.scrollY > 180));
     onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
