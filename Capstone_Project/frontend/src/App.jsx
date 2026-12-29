@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { StoreProvider } from './context/StoreContext.jsx';
 import { BackToTop, BottomNav, Footer, Header, Toasts } from './components/ui.jsx';
@@ -9,6 +9,25 @@ import Admin from './pages/Admin.jsx';
 
 function Shell() {
   const location = useLocation();
+  // Scroll-reveal: sections fade/slide in once when they enter the viewport.
+  useEffect(() => {
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return undefined;
+    if (typeof IntersectionObserver === 'undefined') return undefined;
+    const els = document.querySelectorAll(
+      '.section, .promo-row, .offer-banner, .trust-strip, .panel, .summary, .order-card, .results, .detail, .auth-split, .empty');
+    const io = new IntersectionObserver((entries) => {
+      entries.forEach((e) => {
+        if (e.isIntersecting) { e.target.classList.add('revealed'); io.unobserve(e.target); }
+      });
+    }, { threshold: 0.06, rootMargin: '0px 0px -24px 0px' });
+    els.forEach((el) => { el.classList.add('reveal'); io.observe(el); });
+    // Safety: never leave content hidden if observation misses an element.
+    const t = setTimeout(() => els.forEach((el) => {
+      const r = el.getBoundingClientRect();
+      if (r.top < window.innerHeight && r.bottom > 0) el.classList.add('revealed');
+    }), 1600);
+    return () => { io.disconnect(); clearTimeout(t); };
+  }, [location.pathname]);
   return (
     <>
       <Header />

@@ -173,12 +173,23 @@ export default function Home() {
         </div>
       </section>
 
+      <div className="trust-strip" aria-label="Why shop on ShopKart">
+        {[
+          ['truck', 'Free Delivery', 'On all orders above ₹499'],
+          ['refresh', 'Easy 7-Day Returns', 'No-questions-asked returns'],
+          ['shield', 'Secure Payments', 'UPI, cards, netbanking & COD'],
+          ['checkCircle', '100% Genuine Products', 'From brand-authorised sellers'],
+        ].map(([icon, title, sub]) => (
+          <div className="trust-item" key={title}>
+            <span className="trust-icon"><Icon name={icon} size={21} /></span>
+            <span className="trust-text"><b>{title}</b><small>{sub}</small></span>
+          </div>
+        ))}
+      </div>
       <div className="offer-strip">
-        <span><Icon name="tag" size={17} /><b>FIRST10</b> 10% off up to ₹500</span>
-        <span><Icon name="bank" size={17} />10% instant discount on HDFC Bank cards*</span>
-        <span><Icon name="truck" size={17} />Free delivery above ₹499</span>
-        <span><Icon name="refresh" size={17} />Easy 7-day returns</span>
-        <span><Icon name="shield" size={17} />Secure UPI, Card &amp; COD payments</span>
+        <span><Icon name="tag" size={16} /><b>FIRST10</b> 10% off up to ₹500 on your first order</span>
+        <span><Icon name="bank" size={16} />10% instant discount on HDFC Bank cards*</span>
+        <span><Icon name="percent" size={16} /><b>FESTIVE20</b> 20% off up to ₹2,000</span>
       </div>
 
       {loadingProducts ? (

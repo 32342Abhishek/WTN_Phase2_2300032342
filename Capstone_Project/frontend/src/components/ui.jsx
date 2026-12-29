@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useStore } from '../context/StoreContext.jsx';
 import { catalogById, categoryImages, claimedPct, deliveryDateShort, discountPct, formatINR, matchesQuery } from '../data/catalog.js';
 
@@ -174,6 +174,7 @@ export function Price({ p, big }) {
 export function ProductCard({ p, showClaimed = false }) {
   const { toggleWishlist, inWishlist } = useStore();
   const wished = inWishlist(p.id);
+  const [pop, setPop] = useState(false);
   const claimed = claimedPct(p);
   const claimedRef = useRef(null);
   const [claimedInView, setClaimedInView] = useState(false);
@@ -189,7 +190,9 @@ export function ProductCard({ p, showClaimed = false }) {
   }, [showClaimed]);
   return (
     <article className="card">
-      <button type="button" className={`heart ${wished ? 'active' : ''}`} onClick={() => toggleWishlist(p.id)}
+      <button type="button" className={`heart ${wished ? 'active' : ''} ${pop ? 'pop' : ''}`}
+        onAnimationEnd={() => setPop(false)}
+        onClick={() => { setPop(true); toggleWishlist(p.id); }}
         aria-label={wished ? 'Remove from wishlist' : 'Add to wishlist'}>
         <Icon name="heart" size={18} filled={wished} />
       </button>
@@ -283,7 +286,17 @@ export function Header() {
   const [locOpen, setLocOpen] = useState(false);
   const [pin, setPin] = useState('');
   const [city, setCity] = useState('');
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 8);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
   const navigate = useNavigate();
+  const { pathname, search: locSearch } = useLocation();
+  const catParam = new URLSearchParams(locSearch).get('cat');
+  const sortParam = new URLSearchParams(locSearch).get('sort');
   const boxRef = useRef(null);
   const locRef = useRef(null);
   const activeOrders = myOrders.filter((o) => !['DELIVERED', 'CANCELLED'].includes(o.status)).length;
@@ -342,7 +355,7 @@ export function Header() {
             </div>
           </div>
         </div>
-      <header className="header">
+      <header className={`header ${scrolled ? 'header-scrolled' : ''}`}>
         <div className="header-inner" ref={boxRef}>
           <Link to="/" className="logo" aria-label="ShopKart home">
             <Logo />
@@ -406,11 +419,11 @@ export function Header() {
             </Link>
             <Link className="nav-btn hide-sm" to="/wishlist">
               <Icon name="heart" size={20} /><span>Wishlist</span>
-              {wishlist.length > 0 && <em className="count">{wishlist.length}</em>}
+              {wishlist.length > 0 && <em key={wishlist.length} className="count badge-bounce">{wishlist.length}</em>}
             </Link>
             <Link className="nav-btn nav-cart" to="/cart">
               <Icon name="cart" size={20} /><span className="hide-sm">Cart</span>
-              {cartCount > 0 && <em className="count">{cartCount}</em>}
+              {cartCount > 0 && <em key={cartCount} className="count badge-bounce">{cartCount}</em>}
             </Link>
           </nav>
         </div>
@@ -418,93 +431,160 @@ export function Header() {
 
       <div className="cat-strip-wrap">
         <nav className="cat-strip" aria-label="Categories">
-          <NavLink to="/products" end className="cat-item">
+          <Link to="/products" className={`cat-item ${pathname === '/products' && !catParam && !sortParam ? 'active' : ''}`}>
             <span className="cat-thumb cat-thumb-icon"><Icon name="menu" size={20} /></span>
             <span>All Products</span>
-          </NavLink>
+          </Link>
           {categoriesList.map((c) => {
             const cover = products.find((p) => p.category === c.name);
             const src = categoryImages[c.name] || cover?.image;
             return (
-              <NavLink key={c.id} to={`/products?cat=${encodeURIComponent(c.name)}`} className="cat-item">
+              <Link key={c.id} to={`/products?cat=${encodeURIComponent(c.name)}`} className={`cat-item ${pathname === '/products' && catParam === c.name ? 'active' : ''}`}>
                 <span className="cat-thumb">
                   {src
                     ? <img src={src} alt="" loading="lazy" onError={imgFallback(cover?.image)} />
                     : <Icon name="grid" size={20} />}
                 </span>
                 <span>{c.name}</span>
-              </NavLink>
+              </Link>
             );
           })}
-          <NavLink to="/products?sort=rating" className="cat-item">
+          <Link to="/products?sort=rating" className={`cat-item ${pathname === '/products' && sortParam === 'rating' ? 'active' : ''}`}>
             <span className="cat-thumb cat-thumb-icon"><Icon name="star" size={19} /></span>
             <span>Top Rated</span>
-          </NavLink>
-          <NavLink to="/products?sort=discount" className="cat-item">
+          </Link>
+          <Link to="/products?sort=discount" className={`cat-item ${pathname === '/products' && sortParam === 'discount' ? 'active' : ''}`}>
             <span className="cat-thumb cat-thumb-icon"><Icon name="percent" size={19} /></span>
             <span>Biggest Discounts</span>
-          </NavLink>
+          </Link>
         </nav>
       </div>
     </>
   );
 }
 
+const SOCIALS = [
+  { name: 'Facebook', path: 'M13.5 21v-7h2.4l.4-3h-2.8V9.1c0-.9.3-1.5 1.6-1.5h1.3V4.9c-.3 0-1.1-.1-2-.1-2 0-3.4 1.2-3.4 3.5V11H8.5v3H11v7h2.5z' },
+  { name: 'Instagram', path: 'M12 8.8A3.2 3.2 0 1 0 12 15.2 3.2 3.2 0 0 0 12 8.8zm0-2.1a5.3 5.3 0 1 1 0 10.6 5.3 5.3 0 0 1 0-10.6zm6.9-.3a1.24 1.24 0 1 1-2.48 0 1.24 1.24 0 0 1 2.48 0zM12 4.2c2.5 0 2.8 0 3.8.1 2.6.1 3.8 1.3 3.9 3.9 0 1 .1 1.3.1 3.8s0 2.8-.1 3.8c-.1 2.6-1.3 3.8-3.9 3.9-1 .1-1.3.1-3.8.1s-2.8 0-3.8-.1c-2.6-.1-3.8-1.3-3.9-3.9-.1-1-.1-1.3-.1-3.8s0-2.8.1-3.8c.1-2.6 1.3-3.8 3.9-3.9 1-.1 1.3-.1 3.8-.1M12 2.5c-2.6 0-2.9 0-3.9.1-3.4.2-5.2 2-5.4 5.4 0 1-.1 1.3-.1 4s0 3 .1 4c.2 3.4 2 5.2 5.4 5.4 1 .1 1.3.1 3.9.1s2.9 0 3.9-.1c3.4-.2 5.2-2 5.4-5.4.1-1 .1-1.3.1-4s0-3-.1-4c-.2-3.4-2-5.2-5.4-5.4-1-.1-1.3-.1-3.9-.1z' },
+  { name: 'YouTube', path: 'M21.6 7.2a2.5 2.5 0 0 0-1.8-1.8C18.3 5 12 5 12 5s-6.3 0-7.8.4A2.5 2.5 0 0 0 2.4 7.2 26.2 26.2 0 0 0 2 12a26.2 26.2 0 0 0 .4 4.8 2.5 2.5 0 0 0 1.8 1.8C5.7 19 12 19 12 19s6.3 0 7.8-.4a2.5 2.5 0 0 0 1.8-1.8A26.2 26.2 0 0 0 22 12a26.2 26.2 0 0 0-.4-4.8zM10 15.2V8.8L15.5 12 10 15.2z' },
+  { name: 'X', path: 'M17.9 3H21l-6.8 7.8L22.2 21h-6.3l-4.9-6.4L5.4 21H2.2l7.3-8.3L2 3h6.4l4.4 5.9L17.9 3zm-1.1 16.1h1.7L7.6 4.8H5.7l11.1 14.3z' },
+];
+
+function Newsletter() {
+  const { toast } = useStore();
+  const [email, setEmail] = useState(() => {
+    try { return localStorage.getItem('sk_newsletter_email') || ''; } catch { return ''; }
+  });
+  const [done, setDone] = useState(() => {
+    try { return Boolean(localStorage.getItem('sk_newsletter_email')); } catch { return false; }
+  });
+  const subscribe = (e) => {
+    e.preventDefault();
+    const value = email.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(value)) {
+      toast('Please enter a valid email address', 'error');
+      return;
+    }
+    try { localStorage.setItem('sk_newsletter_email', value); } catch { /* storage unavailable */ }
+    setDone(true);
+    toast('Subscribed — offers and new launches will reach your inbox');
+  };
+  if (done) {
+    return (
+      <p className="newsletter-done"><Icon name="checkCircle" size={15} /> You are subscribed for offers &amp; new launches.</p>
+    );
+  }
+  return (
+    <form className="newsletter" onSubmit={subscribe} noValidate>
+      <label className="sr-only" htmlFor="footer-newsletter">Email address for offers and new launches</label>
+      <div className="newsletter-row">
+        <input id="footer-newsletter" type="email" value={email} placeholder="Email for offers & new launches"
+          autoComplete="email" onChange={(e) => setEmail(e.target.value)} />
+        <button type="submit">Subscribe</button>
+      </div>
+    </form>
+  );
+}
+
 export function Footer() {
-  const { categoriesList, online } = useStore();
+  const { categoriesList, online, toast } = useStore();
+  const appSoon = (store) => toast(`ShopKart app on ${store} — coming soon. Shop on the web meanwhile.`, 'info');
   return (
     <footer className="footer">
       <div className="footer-grid">
         <div className="footer-brand">
-          <Logo light markSize={46} />
+          <Logo light markSize={34} />
           <p className="footer-tagline">Quality products, honest prices and fast delivery — shopping made simple for every home in India.</p>
-          <ul className="footer-trust">
-            <li><Icon name="truck" size={16} /> Fast, free delivery above {formatINR(499)}</li>
-            <li><Icon name="shield" size={16} /> Secure UPI, card, netbanking, wallet &amp; COD payments</li>
-            <li><Icon name="refresh" size={16} /> Easy 7-day returns</li>
-          </ul>
-          <span className="footer-social" aria-label="ShopKart on social media">
-            <b>Facebook</b><b>Instagram</b><b>YouTube</b><b>X</b>
-          </span>
+          <Newsletter />
+          <div className="footer-brand-row">
+            <span className="footer-social" aria-label="ShopKart on social media">
+              {SOCIALS.map((s) => (
+                <a key={s.name} href="#" aria-label={`ShopKart on ${s.name}`} title={s.name}
+                  onClick={(e) => { e.preventDefault(); toast(`Follow ShopKart on ${s.name} — @shopkart`, 'info'); }}>
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d={s.path} /></svg>
+                </a>
+              ))}
+            </span>
+            <span className="app-badges">
+              <button type="button" className="app-badge" onClick={() => appSoon('Google Play')} aria-label="Get the ShopKart app on Google Play">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M4 2.5v19l11-9.5L4 2.5zm12.6 8L8.9 4.1l9.7 5.5c.8.5.8 1.3 0 1.8l-2 .1zm0 3L18.6 15c.8.5.8 1.3 0 1.8l-9.7 3.1 7.7-6.4z" /></svg>
+                <span><small>GET IT ON</small>Google Play</span>
+              </button>
+              <button type="button" className="app-badge" onClick={() => appSoon('the App Store')} aria-label="Download the ShopKart app on the App Store">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16.7 12.9c0-2.4 2-3.6 2.1-3.7-1.1-1.7-2.9-1.9-3.5-1.9-1.5-.2-2.9.9-3.7.9-.8 0-1.9-.9-3.2-.9-1.6 0-3.1 1-4 2.4-1.7 2.9-.4 7.3 1.2 9.7.8 1.2 1.8 2.5 3 2.4 1.2 0 1.7-.8 3.1-.8s1.9.8 3.2.8c1.3 0 2.2-1.2 3-2.4.9-1.4 1.3-2.7 1.3-2.8-.1 0-2.5-1-2.5-3.7zM14.2 5.6c.7-.8 1.1-1.9 1-3-1 0-2.1.6-2.8 1.4-.6.7-1.2 1.9-1 3 1 .1 2.1-.6 2.8-1.4z" /></svg>
+                <span><small>Download on the</small>App Store</span>
+              </button>
+            </span>
+          </div>
         </div>
-        <div>
+        <nav className="footer-col" aria-label="About ShopKart">
           <h4>About</h4>
           <Link to="/products">Shop all products</Link>
           <Link to="/orders">Track your order</Link>
           <Link to="/wishlist">Your wishlist</Link>
           <Link to="/profile">Your account</Link>
           <Link to="/register">Become a Seller</Link>
-        </div>
-        <div>
+          <Link to="/products?sort=discount">Today's offers</Link>
+        </nav>
+        <nav className="footer-col" aria-label="Categories">
           <h4>Categories</h4>
           {categoriesList.map((c) => <Link key={c.id} to={`/products?cat=${encodeURIComponent(c.name)}`}>{c.name}</Link>)}
-        </div>
-        <div>
+        </nav>
+        <div className="footer-col">
           <h4>Help</h4>
           <span>Payments: UPI, Cards, Netbanking, Wallets, COD</span>
           <span>Easy 7-day returns</span>
           <span>Free delivery above {formatINR(499)}</span>
           <span>Coupons: FIRST10, FESTIVE20, FREESHIP</span>
+          <span>EMI &amp; exchange offers*</span>
         </div>
-        <div>
+        <div className="footer-col">
           <h4>Consumer Policy</h4>
           <span>Return Policy</span>
           <span>Terms of Use</span>
-          <span>Privacy</span>
+          <span>Privacy Policy</span>
           <span>Security</span>
-          <span>EMI &amp; Exchange Offers*</span>
+          <span>Grievance Redressal</span>
         </div>
-        <div>
+        <div className="footer-col footer-contact">
           <h4>Contact</h4>
-          <p>ShopKart Online Shopping Platform<br />Outer Ring Road, Bengaluru,<br />Karnataka 560103, India</p>
-          <p className="footer-note">Prices in INR, inclusive of all taxes.</p>
+          <p>ShopKart Internet Pvt. Ltd.<br />Outer Ring Road, Bengaluru,<br />Karnataka 560103, India</p>
+          <p className="footer-contact-line"><Icon name="mail" size={13} /> support@shopkart.in</p>
+          <p className="footer-contact-line"><Icon name="phone" size={13} /> 1800 419 0000 (toll-free)</p>
+          <p className="footer-note">GSTIN: 29AAKCS1234F1Z5 · Prices in INR, inclusive of all taxes.</p>
         </div>
+      </div>
+      <div className="footer-trust-row">
+        <span><Icon name="truck" size={15} /> Free delivery above {formatINR(499)}</span>
+        <span><Icon name="refresh" size={15} /> Easy 7-day returns</span>
+        <span><Icon name="shield" size={15} /> Secure payments</span>
+        <span><Icon name="checkCircle" size={15} /> 100% genuine products</span>
       </div>
       <div className="footer-bar">
         <span className="pay-badges" aria-label="Accepted payments">
           <b>UPI</b><b>VISA</b><b>Mastercard</b><b>RuPay</b><b>Net Banking</b><b>COD</b>
         </span>
-        <span>© 2026 ShopKart · Shop smart, live better</span>
+        <span className="footer-copy">© 2026 ShopKart · Shop smart, live better</span>
         <span className="footer-status" title="Backend connection status">
           <i className={online === null ? 'dot checking' : online ? 'dot on' : 'dot off'} />
           {online === null ? 'Connecting…' : online ? 'Server connected' : 'Server unreachable'}
@@ -536,9 +616,9 @@ export function BackToTop() {
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
-  if (!show) return null;
   return (
-    <button type="button" className="back-to-top" aria-label="Back to top"
+    <button type="button" className={`back-to-top ${show ? 'show' : ''}`} aria-label="Back to top"
+      tabIndex={show ? 0 : -1} aria-hidden={!show}
       onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>
       <Icon name="chevronUp" size={20} />
     </button>
