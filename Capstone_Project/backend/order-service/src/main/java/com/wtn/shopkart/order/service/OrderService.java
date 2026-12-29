@@ -94,7 +94,21 @@ public class OrderService {
         }
         Order order = getById(id);
         order.setStatus(status.trim().toUpperCase());
-        return orderRepository.save(order);
+        Order saved = orderRepository.save(order);
+        // Keep the delivery shipment in sync (admin status change / cancel
+        // from the Orders tab must not leave delivery_shipments stale).
+        // Best effort; delivery setStatus does not call back, so no loop.
+        try {
+            org.springframework.http.HttpHeaders headers = new org.springframework.http.HttpHeaders();
+            headers.setContentType(org.springframework.http.MediaType.APPLICATION_JSON);
+            org.springframework.http.HttpEntity<Map<String, String>> entity =
+                    new org.springframework.http.HttpEntity<>(Map.of("status", saved.getStatus()), headers);
+            restTemplate.exchange(deliveryUrl + "/api/delivery/order/" + id + "/status",
+                    org.springframework.http.HttpMethod.PUT, entity, Object.class);
+        } catch (Exception ex) {
+            log.warn("Delivery status sync failed for order {}: {}", id, ex.getMessage());
+        }
+        return saved;
     }
 
     public Order cancel(Long id) {

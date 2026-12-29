@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useStore } from '../context/StoreContext.jsx';
-import { categoryImages, claimedPct, deliveryDateShort, discountPct, formatINR, matchesQuery } from '../data/catalog.js';
+import { catalogById, categoryImages, claimedPct, deliveryDateShort, discountPct, formatINR, matchesQuery } from '../data/catalog.js';
 
 /* ------------------------------------------------------------------ */
 /* Inline SVG icon set (stroke style, currentColor). No emoji icons.  */
@@ -67,6 +67,33 @@ export function Icon({ name, size = 18, filled = false, className = '', strokeWi
   );
 }
 
+
+/* ------------------------------------------------------------------ */
+/* ShopKart's own logo: an original shopping-bag mark with an "S"     */
+/* drawn inside it, amber handle, on a deep pine rounded square.      */
+/* ------------------------------------------------------------------ */
+export function LogoMark({ size = 42 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 48 48" aria-hidden="true" focusable="false" className="logo-mark">
+      <rect width="48" height="48" rx="13" fill="#073f35" />
+      <circle cx="45" cy="45" r="14" fill="#f2a007" opacity="0.92" />
+      <path d="M19 18v-2.5a5 5 0 0 1 10 0V18" fill="none" stroke="#f2a007" strokeWidth="3" strokeLinecap="round" />
+      <path d="M13.5 18h21l-1.7 15.6a3.4 3.4 0 0 1-3.4 3H18.6a3.4 3.4 0 0 1-3.4-3z" fill="#fff" />
+      <path d="M27.4 24.6c-.9-1.2-2.4-1.9-3.9-1.9-2.1 0-3.6 1.1-3.6 2.8 0 3.9 7.7 2 7.7 5 0 1.8-1.6 3-3.9 3-1.8 0-3.4-.8-4.3-2.2"
+        fill="none" stroke="#0a5c4b" strokeWidth="2.5" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+export function Logo({ light = false, markSize = 42 }) {
+  return (
+    <span className={`logo-lockup${light ? ' logo-light' : ''}`}>
+      <LogoMark size={markSize} />
+      <span className="logo-word">Shop<span>Kart</span><small>Shop smart, live better</small></span>
+    </span>
+  );
+}
+
 export const Assured = ({ compact = false }) => (
   <span className="assured" title="ShopKart Assured — quality checked, fast delivery, easy returns">
     <Icon name="check" size={11} strokeWidth={3.2} />{compact ? <em>Assured</em> : <>ShopKart <em>Assured</em></>}
@@ -90,33 +117,48 @@ export function RatingPill({ rating }) {
   );
 }
 
-// Product photo with graceful fallback: retry the remote photo once, then
-// show a clean neutral placeholder (never a cartoon or broken-image icon).
-const PLACEHOLDER = 'data:image/svg+xml;utf8,' + encodeURIComponent(
-  '<svg xmlns="http://www.w3.org/2000/svg" width="600" height="600">' +
-  '<rect width="600" height="600" fill="#f5f7fa"/>' +
-  '<g fill="none" stroke="#b6c2d2" stroke-width="10" stroke-linecap="round" stroke-linejoin="round">' +
-  '<rect x="180" y="200" width="240" height="180" rx="8"/>' +
-  '<circle cx="240" cy="255" r="22"/><path d="M180 350l70-60 55 45 45-35 70 50"/></g>' +
-  '<text x="300" y="445" font-family="Arial" font-size="30" fill="#9aa9bd" text-anchor="middle">ShopKart</text></svg>');
-export function imgFallback() {
+// Product photo with graceful fallback: on any load error show a clean
+// neutral ShopKart placeholder (bag mark, no product name, no cartoon).
+// If a different real photo is supplied as `retrySrc` (e.g. the main product
+// photo behind a 360 detail view), that is tried once before the placeholder.
+export const PLACEHOLDER_IMG = 'data:image/svg+xml;utf8,' + encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" width="600" height="600" viewBox="0 0 600 600">' +
+  '<rect width="600" height="600" fill="#eef5f1"/>' +
+  '<circle cx="520" cy="70" r="150" fill="#f2a007" opacity="0.14"/>' +
+  '<circle cx="60" cy="545" r="120" fill="#0a5c4b" opacity="0.10"/>' +
+  '<g transform="translate(228,168) scale(3)">' +
+  '<rect width="48" height="48" rx="13" fill="#073f35"/>' +
+  '<circle cx="45" cy="45" r="14" fill="#f2a007" opacity="0.92"/>' +
+  '<path d="M19 18v-2.5a5 5 0 0 1 10 0V18" fill="none" stroke="#f2a007" stroke-width="3" stroke-linecap="round"/>' +
+  '<path d="M13.5 18h21l-1.7 15.6a3.4 3.4 0 0 1-3.4 3H18.6a3.4 3.4 0 0 1-3.4-3z" fill="#ffffff"/>' +
+  '<path d="M27.4 24.6c-.9-1.2-2.4-1.9-3.9-1.9-2.1 0-3.6 1.1-3.6 2.8 0 3.9 7.7 2 7.7 5 0 1.8-1.6 3-3.9 3-1.8 0-3.4-.8-4.3-2.2" fill="none" stroke="#0a5c4b" stroke-width="2.5" stroke-linecap="round"/>' +
+  '</g>' +
+  '<text x="300" y="392" font-family="Arial, sans-serif" font-size="34" font-weight="bold" fill="#073f35" text-anchor="middle">ShopKart</text>' +
+  '<text x="300" y="428" font-family="Arial, sans-serif" font-size="21" fill="#7d9c8e" text-anchor="middle">Image coming soon</text></svg>');
+const LEGACY_CARTOON = /\/products\/p\d+\.svg($|\?)/;
+export const isUsableImage = (src) => Boolean(src) && !LEGACY_CARTOON.test(String(src));
+export function imgFallback(retrySrc) {
   return (e) => {
     const el = e.currentTarget;
-    if (!el.dataset.retry) {
-      el.dataset.retry = '1';
-      const src = el.src;
-      setTimeout(() => { el.src = src; }, 1200);
+    if (el.dataset.fbk) return;
+    if (isUsableImage(retrySrc) && !el.dataset.retried && el.getAttribute('src') !== retrySrc) {
+      el.dataset.retried = '1';
+      el.src = retrySrc;
       return;
     }
-    if (el.dataset.fbk) return;
     el.dataset.fbk = '1';
-    el.src = PLACEHOLDER;
+    el.src = PLACEHOLDER_IMG;
   };
 }
 export function ProductImg({ p, src, id, alt = '', className, style, loading }) {
-  const pid = id ?? p?.id;
-  return <img src={src || p?.image || '/products/p1.svg'} alt={alt || p?.name || ''} className={className}
-    style={style} loading={loading} onError={imgFallback(pid)} />;
+  // Old cart/order rows may carry a legacy cartoon URL: recover the real
+  // catalog photo for that product id before giving up to the placeholder.
+  const catalogPhoto = catalogById[String(id ?? p?.id)]?.image;
+  const chosen = isUsableImage(src) ? src
+    : isUsableImage(p?.image) ? p.image
+    : isUsableImage(catalogPhoto) ? catalogPhoto : PLACEHOLDER_IMG;
+  return <img src={chosen} alt={alt || p?.name || ''} className={className}
+    style={style} loading={loading} onError={imgFallback(catalogPhoto)} />;
 }
 
 export function Price({ p, big }) {
@@ -184,8 +226,8 @@ export function ProductCard({ p, showClaimed = false }) {
   );
 }
 
-// Compact horizontal-rail tile used on Home section cards (Flipkart style:
-// white image area, one-line name, green price/discount line).
+// Compact horizontal-rail tile used on Home section cards:
+// white image area, one-line name, green price/discount line.
 export function ProductTile({ p }) {
   return (
     <Link to={`/product/${p.id}`} className="tile" title={p.name}>
@@ -269,16 +311,47 @@ export function Header() {
 
   return (
     <>
+      <div className="utility-bar">
+          <div className="utility-inner">
+            <span className="utility-offer"><Icon name="truck" size={14} /> Free delivery on orders above {formatINR(499)} · Easy 7-day returns</span>
+            <div className="utility-links">
+              <Link to="/orders"><Icon name="box" size={14} /> Track Order</Link>
+              <Link to="/products?sort=discount"><Icon name="percent" size={14} /> Today's Offers</Link>
+              <span className="deliver-to" ref={locRef}>
+                <button type="button" className="deliver-btn" onClick={() => setLocOpen((v) => !v)}>
+                  <Icon name="location" size={14} />
+                  <span>{hasLocation
+                    ? <>Deliver to <b>{location.city ? `${location.city} ` : ''}{location.pincode}</b></>
+                    : <>Deliver to <b>India</b> · Enter pincode</>}
+                  </span>
+                  <Icon name="chevronDown" size={12} />
+                </button>
+                {locOpen && (
+                  <div className="dropdown loc-pop">
+                    <b>Choose delivery location</b>
+                    <p className="muted small">Enter a pincode to see delivery dates for your area.</p>
+                    <label className="field">City (optional)
+                      <input value={city} onChange={(e) => setCity(e.target.value)} placeholder="Your city" /></label>
+                    <label className="field">Pincode (6 digits)
+                      <input value={pin} maxLength={6} inputMode="numeric" placeholder="Enter pincode"
+                        onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))} /></label>
+                    <button type="button" className="btn btn-primary full" onClick={saveLocation} disabled={!/^\d{6}$/.test(pin)}>Deliver here</button>
+                  </div>
+                )}
+              </span>
+            </div>
+          </div>
+        </div>
       <header className="header">
         <div className="header-inner" ref={boxRef}>
           <Link to="/" className="logo" aria-label="ShopKart home">
-            Shop<span>Kart</span><small>Online Shopping</small>
+            <Logo />
           </Link>
 
           <form className="search" onSubmit={search} role="search">
             <input value={q} onChange={(e) => { setQ(e.target.value); setShowSug(true); }} onFocus={() => setShowSug(true)}
               placeholder="Search for Products, Brands and More" aria-label="Search products" />
-            <button type="submit" aria-label="Search"><Icon name="search" size={20} /></button>
+            <button type="submit" aria-label="Search"><Icon name="search" size={18} /><span className="hide-md">Search</span></button>
             {showSug && suggestions.length > 0 && (
               <div className="suggestions">
                 {q.trim().length < 2 && <div className="sug-head">Trending on ShopKart</div>}
@@ -335,7 +408,7 @@ export function Header() {
               <Icon name="heart" size={20} /><span>Wishlist</span>
               {wishlist.length > 0 && <em className="count">{wishlist.length}</em>}
             </Link>
-            <Link className="nav-btn" to="/cart">
+            <Link className="nav-btn nav-cart" to="/cart">
               <Icon name="cart" size={20} /><span className="hide-sm">Cart</span>
               {cartCount > 0 && <em className="count">{cartCount}</em>}
             </Link>
@@ -356,7 +429,7 @@ export function Header() {
               <NavLink key={c.id} to={`/products?cat=${encodeURIComponent(c.name)}`} className="cat-item">
                 <span className="cat-thumb">
                   {src
-                    ? <img src={src} alt="" loading="lazy" onError={(e) => { if (cover) e.currentTarget.src = cover.image; }} />
+                    ? <img src={src} alt="" loading="lazy" onError={imgFallback(cover?.image)} />
                     : <Icon name="grid" size={20} />}
                 </span>
                 <span>{c.name}</span>
@@ -372,28 +445,6 @@ export function Header() {
             <span>Biggest Discounts</span>
           </NavLink>
         </nav>
-          <div className="deliver-to" ref={locRef}>
-            <button type="button" className="deliver-btn" onClick={() => setLocOpen((v) => !v)}>
-              <Icon name="location" size={16} />
-              <span>{hasLocation
-                ? <>Deliver to <b>{location.city ? `${location.city} ` : ''}{location.pincode}</b></>
-                : <>Deliver to <b>India</b> · Enter pincode</>}
-              </span>
-              <Icon name="chevronDown" size={13} />
-            </button>
-            {locOpen && (
-              <div className="dropdown loc-pop">
-                <b>Choose delivery location</b>
-                <p className="muted small">Enter a pincode to see delivery dates for your area.</p>
-                <label className="field">City (optional)
-                  <input value={city} onChange={(e) => setCity(e.target.value)} placeholder="Your city" /></label>
-                <label className="field">Pincode (6 digits)
-                  <input value={pin} maxLength={6} inputMode="numeric" placeholder="Enter pincode"
-                    onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))} /></label>
-                <button type="button" className="btn btn-primary full" onClick={saveLocation} disabled={!/^\d{6}$/.test(pin)}>Deliver here</button>
-              </div>
-            )}
-          </div>
       </div>
     </>
   );
@@ -404,6 +455,18 @@ export function Footer() {
   return (
     <footer className="footer">
       <div className="footer-grid">
+        <div className="footer-brand">
+          <Logo light markSize={46} />
+          <p className="footer-tagline">Quality products, honest prices and fast delivery — shopping made simple for every home in India.</p>
+          <ul className="footer-trust">
+            <li><Icon name="truck" size={16} /> Fast, free delivery above {formatINR(499)}</li>
+            <li><Icon name="shield" size={16} /> Secure UPI, card &amp; COD payments</li>
+            <li><Icon name="refresh" size={16} /> Easy 7-day returns</li>
+          </ul>
+          <span className="footer-social" aria-label="ShopKart on social media">
+            <b>Facebook</b><b>Instagram</b><b>YouTube</b><b>X</b>
+          </span>
+        </div>
         <div>
           <h4>About</h4>
           <Link to="/products">Shop all products</Link>
@@ -432,14 +495,7 @@ export function Footer() {
           <span>EMI &amp; Exchange Offers*</span>
         </div>
         <div>
-          <h4>Social</h4>
-          <span>Facebook</span>
-          <span>Instagram</span>
-          <span>YouTube</span>
-          <span>X (Twitter)</span>
-        </div>
-        <div>
-          <h4>ShopKart Internet</h4>
+          <h4>Contact</h4>
           <p>ShopKart Online Shopping Platform<br />Outer Ring Road, Bengaluru,<br />Karnataka 560103, India</p>
           <p className="footer-note">Prices in INR, inclusive of all taxes.</p>
         </div>
@@ -448,7 +504,7 @@ export function Footer() {
         <span className="pay-badges" aria-label="Accepted payments">
           <b>UPI</b><b>VISA</b><b>Mastercard</b><b>RuPay</b><b>Net Banking</b><b>COD</b>
         </span>
-        <span>© 2026 ShopKart</span>
+        <span>© 2026 ShopKart · Shop smart, live better</span>
         <span className="footer-status" title="Backend connection status">
           <i className={online === null ? 'dot checking' : online ? 'dot on' : 'dot off'} />
           {online === null ? 'Connecting…' : online ? 'Server connected' : 'Server unreachable'}

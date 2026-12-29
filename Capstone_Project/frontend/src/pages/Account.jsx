@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { STAGES, stageLabel, useStore } from '../context/StoreContext.jsx';
-import { EmptyState, Icon, ProductCard, ProductImg } from '../components/ui.jsx';
+import { EmptyState, Icon, Logo, ProductCard, ProductImg } from '../components/ui.jsx';
 import OtpScreen from '../components/Otp.jsx';
 import { coupons, deliveryDate, emiPerMonth, formatINR, heroImages } from '../data/catalog.js';
 
@@ -335,13 +335,14 @@ export function OrderDetail() {
 }
 
 
-// Flipkart-style split auth layout: blue brand panel + white form card.
+// ShopKart split auth layout: deep-pine brand panel + white form card.
 function AuthShell({ title, sub, wide, children }) {
   return (
     <main className="page auth-page">
       <div className={wide ? 'auth-split auth-split-wide' : 'auth-split'}>
         <aside className="auth-brand">
           <div>
+            <Logo light />
             <h2>{title}</h2>
             <p>{sub}</p>
             <ul className="auth-benefits">

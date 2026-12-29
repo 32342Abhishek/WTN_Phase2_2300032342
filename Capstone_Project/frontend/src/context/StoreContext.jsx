@@ -3,6 +3,14 @@ import api, { probeBackend } from '../api.js';
 import { buildViews, catalog, categories as staticCategories, demoTrioIds, OLD_FAKE_BRANDS, OLD_FAKE_NAMES } from '../data/catalog.js';
 
 const StoreCtx = createContext(null);
+
+// Legacy cartoon product SVGs (/products/p<id>.svg) must never reach the UI:
+// treat them (and empty values) as "no photo" so the catalog photo or the
+// neutral ShopKart placeholder is shown instead.
+export const cleanImage = (src) => {
+  const s = String(src || '').trim();
+  return !s || /\/products\/p\d+\.svg($|\?)/.test(s) ? '' : s;
+};
 export const useStore = () => useContext(StoreCtx);
 
 const load = (key, fallback) => {
@@ -163,7 +171,7 @@ function normalizeProduct(p) {
     rating: Number(p.rating ?? base.rating ?? 4.2),
     ratingCount: Number(p.ratingCount ?? p.ratings ?? base.ratingCount ?? 100),
     stock: Number(p.stock ?? p.inventory ?? base.stock ?? 50),
-    image: p.image || p.imageUrl || base.image || `/products/p${id}.svg`,
+    image: cleanImage(p.image || p.imageUrl) || base.image || '',
     // Backend stores one imageUrl and no gallery: reuse the bundled views
     // when it is the same photo, otherwise derive views from that single
     // photo (transform fallback) so admin-added products still rotate.
@@ -637,17 +645,21 @@ export function StoreProvider({ children }) {
   }, [online, user, clearCart, toast]);
 
   const advanceOrder = useCallback((id) => {
-    let next = null;
-    setOrders((list) => list.map((o) => {
-      if (String(o.id) !== String(id) || o.status === 'CANCELLED') return o;
-      const idx = STAGES.indexOf(o.status);
-      if (idx < 0 || idx >= STAGES.length - 1) return o;
-      next = STAGES[idx + 1];
-      return { ...o, status: next, history: [...(o.history || []), { stage: next, at: new Date().toISOString() }] };
-    }));
+    // Compute the next stage from current state first: a cancelled or
+    // delivered order must not advance locally OR on the delivery service.
+    const current = orders.find((o) => String(o.id) === String(id));
+    const idx = current ? STAGES.indexOf(current.status) : -1;
+    if (!current || current.status === 'CANCELLED' || idx < 0 || idx >= STAGES.length - 1) {
+      toast(current?.status === 'CANCELLED' ? 'This order was cancelled' : 'Order already delivered', 'info');
+      return;
+    }
+    const next = STAGES[idx + 1];
+    setOrders((list) => list.map((o) => (String(o.id) === String(id)
+      ? { ...o, status: next, history: [...(o.history || []), { stage: next, at: new Date().toISOString() }] }
+      : o)));
     if (numericId(id)) mirror(() => api.put(`/api/delivery/order/${id}/advance`));
-    setTimeout(() => toast(next ? `Delivery updated: ${stageLabel(next)}` : 'Order already delivered', 'info'), 0);
-  }, [mirror, toast]);
+    toast(`Delivery updated: ${stageLabel(next)}`, 'info');
+  }, [orders, mirror, toast]);
 
   const cancelOrder = useCallback((id) => {
     setOrders((list) => list.map((o) => (String(o.id) === String(id) ? { ...o, status: 'CANCELLED', history: [...(o.history || []), { stage: 'CANCELLED', at: new Date().toISOString() }] } : o)));
@@ -667,7 +679,7 @@ export function StoreProvider({ children }) {
   const saveProduct = useCallback((p, opts = {}) => {
     const isNew = !p.id;
     const id = p.id || Math.max(0, ...products.map((x) => +x.id || 0)) + 1;
-    const record = { ...p, id, image: p.image || p.imageUrl || `/products/p${id}.svg` };
+    const record = { ...p, id, image: cleanImage(p.image || p.imageUrl) || '' };
     setProducts((list) => (list.some((x) => String(x.id) === String(id))
       ? list.map((x) => (String(x.id) === String(id) ? normalizeProduct({ ...x, ...record }) : x))
       : [normalizeProduct(record), ...list]));

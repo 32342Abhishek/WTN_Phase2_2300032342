@@ -3,6 +3,7 @@
 | Module | Endpoint | Description |
 |---|---|---|
 | Auth | POST /api/auth/register | Register as CUSTOMER or ADMIN (admin needs adminCode); sends OTP, returns demoOtp in demo mode |
+| Auth | POST /api/auth/request-otp | Request OTP {channel: EMAIL\|PHONE, identifier, purpose: REGISTER\|LOGIN} |
 | Auth | POST /api/auth/verify-otp | Verify registration OTP -> JWT |
 | Auth | POST /api/auth/resend-otp | Resend OTP |
 | Auth | POST /api/auth/login-otp/request | Request login OTP |
@@ -34,5 +35,6 @@
 | Delivery | GET /api/delivery | All shipments (admin) |
 | Delivery | GET /api/delivery/order/{orderId} | Tracking timeline |
 | Delivery | PUT /api/delivery/order/{orderId}/advance | Simulate next delivery stage |
+| Delivery | PUT /api/delivery/order/{orderId}/status | Set shipment status (order-service sync on admin status change/cancel) |
 
 > OTP delivery: real Email OTP (Gmail SMTP) and real Phone OTP (MSG91/Twilio) when env vars are set; otherwise demo mode returns/shows the OTP. Login UI tabs: Password | Email OTP | Phone OTP. Setup: `documentation/otp-setup.md`.

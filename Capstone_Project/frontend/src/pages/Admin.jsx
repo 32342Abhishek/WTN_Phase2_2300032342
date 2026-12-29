@@ -245,7 +245,10 @@ export default function Admin() {
   };
   const deleteCategory = async (cat) => {
     const count = products.filter((p) => p.category === cat.name).length;
-    if (!window.confirm(`Delete category "${cat.name}"?${count ? ` ${count} product(s) use it and will keep the label until edited.` : ''}`)) return;
+    // Backend rejects deleting a category that products still use, so
+    // block it here too instead of removing it locally and diverging.
+    if (count) { toast(`Cannot delete "${cat.name}": ${count} product(s) use it. Move or delete those products first.`, 'error'); return; }
+    if (!window.confirm(`Delete category "${cat.name}"?`)) return;
     persistCategories(categoriesList.filter((c) => c.id !== cat.id));
     if (/^\d+$/.test(String(cat.id))) await apiCall(() => api.delete(`/api/categories/${cat.id}`), 'Category delete failed on server');
     toast(`Category "${cat.name}" deleted`, 'info');
@@ -268,6 +271,10 @@ export default function Admin() {
 
   const advanceShipment = async (sh) => {
     if (sh.status === 'DELIVERED') { toast('Already delivered', 'info'); return; }
+    if (sh.status === 'CANCELLED'
+      || mergedOrders.some((o) => String(o.id) === String(sh.orderId) && o.status === 'CANCELLED')) {
+      toast('This order was cancelled', 'info'); return;
+    }
     if (orders.some((x) => String(x.id) === String(sh.orderId))) advanceOrder(sh.orderId); // local + API mirror
     else {
       await apiCall(() => api.put(`/api/delivery/order/${sh.orderId}/advance`), 'Delivery advance failed on server');

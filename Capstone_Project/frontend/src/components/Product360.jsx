@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { buildViews } from '../data/catalog.js';
-import { Icon } from './ui.jsx';
+import { Icon, imgFallback } from './ui.jsx';
 
 // 360° product viewer. Honest simulation: we have 1-3 real photos per
 // product (front + optional side/detail), so rotation crossfades between
@@ -110,11 +110,9 @@ export default function Product360({ product, children }) {
     else if (!zoom) inertia();
   };
 
-  const imgErr = (e) => {
-    const el = e.currentTarget;
-    if (el.dataset.stage === 'main') { el.dataset.stage = 'svg'; el.src = `/products/p${/^\d+$/.test(String(p.id)) ? p.id : 1}.svg`; }
-    else if (!el.dataset.stage) { el.dataset.stage = 'main'; el.src = p.image; }
-  };
+  // Any view photo that fails falls back to the main product photo once,
+  // then to the clean neutral ShopKart placeholder — never a cartoon SVG.
+  const imgErr = imgFallback(p.image);
 
   const a = norm(angle);
   const rad = (a * Math.PI) / 180;

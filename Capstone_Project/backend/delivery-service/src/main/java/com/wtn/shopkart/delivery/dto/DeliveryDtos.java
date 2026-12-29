@@ -12,4 +12,9 @@ public final class DeliveryDtos {
             Long userId,
             String address) {
     }
+
+    /** Direct status set, used by order-service to keep the shipment in
+     *  sync when an admin changes/cancels the order status. */
+    public record StatusRequest(String status) {
+    }
 }

@@ -1,6 +1,7 @@
 package com.wtn.shopkart.delivery.controller;
 
 import com.wtn.shopkart.delivery.dto.DeliveryDtos.CreateShipmentRequest;
+import com.wtn.shopkart.delivery.dto.DeliveryDtos.StatusRequest;
 import com.wtn.shopkart.delivery.entity.Shipment;
 import com.wtn.shopkart.delivery.service.DeliveryService;
 import jakarta.validation.Valid;
@@ -44,5 +45,10 @@ public class DeliveryController {
     @PutMapping("/order/{orderId}/advance")
     public Shipment advance(@PathVariable Long orderId) {
         return deliveryService.advance(orderId);
+    }
+
+    @PutMapping("/order/{orderId}/status")
+    public Shipment setStatus(@PathVariable Long orderId, @RequestBody StatusRequest request) {
+        return deliveryService.setStatus(orderId, request.status());
     }
 }

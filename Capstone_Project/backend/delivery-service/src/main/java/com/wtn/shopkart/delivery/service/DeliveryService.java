@@ -61,10 +61,44 @@ public class DeliveryService {
                 .orElseThrow(() -> new ResourceNotFoundException("Shipment not found for order: " + orderId));
     }
 
+    /**
+     * Set the shipment status directly (admin order-status change or
+     * cancellation synced from order-service). Idempotent and does NOT
+     * call back to order-service, so the two sync directions cannot loop.
+     */
+    public Shipment setStatus(Long orderId, String status) {
+        if (status == null || status.isBlank()) {
+            throw new IllegalArgumentException("status is required");
+        }
+        String next = status.trim().toUpperCase();
+        if (!STAGES.contains(next) && !"CANCELLED".equals(next)) {
+            throw new IllegalArgumentException("Invalid delivery status: " + status);
+        }
+        Shipment shipment = getByOrder(orderId);
+        if (next.equals(shipment.getStatus())) {
+            return shipment;
+        }
+        String location = switch (next) {
+            case "CONFIRMED" -> "ShopKart Fulfilment Centre, Bengaluru";
+            case "SHIPPED" -> "ShopKart Sortation Hub, Bengaluru";
+            case "OUT_FOR_DELIVERY" -> "Nearest delivery station";
+            case "DELIVERED" -> "Customer address";
+            case "CANCELLED" -> shipment.getCurrentLocation();
+            default -> shipment.getCurrentLocation();
+        };
+        String note = "CANCELLED".equals(next)
+                ? "Order cancelled"
+                : "Status updated to " + next;
+        shipment.setStatus(next);
+        shipment.setCurrentLocation(location);
+        shipment.addEvent(new DeliveryEvent(next, note, location));
+        return shipmentRepository.save(shipment);
+    }
+
     public Shipment advance(Long orderId) {
         Shipment shipment = getByOrder(orderId);
         int index = STAGES.indexOf(shipment.getStatus());
-        if (index < 0 || index >= STAGES.size() - 1) {
+        if ("CANCELLED".equals(shipment.getStatus()) || index < 0 || index >= STAGES.size() - 1) {
             return shipment;
         }
         String next = STAGES.get(index + 1);

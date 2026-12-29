@@ -1,11 +1,12 @@
 // Bundled catalog of real-brand products (ids 1-24) — used when the backend
-// API is unreachable (Offline demo mode) and to de-stale old seeded rows.
+// API is unreachable and to de-stale old seeded rows.
 // When GET /api/products succeeds, API products replace this list.
 // Real matching brand product photographs on bright white/light backgrounds
 // (manufacturer/retailer CDNs; credits in documentation/image-credits.md).
 // Every URL verified 2026-12-29: curl -fsSLI with browser UA + cross-origin
 // Referer returned HTTP 200 image/*, and key photos were visually checked.
-// Local /products/p<id>.svg files remain only as an <img> onError fallback.
+// If a photo fails to load, the UI shows a clean neutral ShopKart
+// placeholder (see PLACEHOLDER_IMG in components/ui.jsx) — never a cartoon.
 export const productImages = {
   1: 'https://online.citizencard.com/discount-images/offer/get-the-apple-iphone-15-for-gbp29-99-month-with-10gb-of-data.jpg',
   2: 'https://www.red-dot.org/fileadmin/_processed_/1/a/csm_50-03611-2021-3_1eb91f6703.jpg',
@@ -110,7 +111,6 @@ export const catalog = raw.map(([id, name, category, brand, price, mrp, rating, 
   views: buildViews({ id, image: productImages[id], category }),
   assured: rating >= 4.3,
   seller: 'ShopKart Retail',
-  fallbackImage: `/products/p${id}.svg`,
   badge: ratingCount > 20000 ? 'Bestseller' : null,
   description: `${name} by ${brand}. ${highlights}. Shop genuine ${brand} ${category.toLowerCase()} on ShopKart with easy returns, secure payments and doorstep delivery across India.`,
   reviews: reviewers.map(([author, text], i) => ({
@@ -124,7 +124,7 @@ export const categories = ['Electronics', 'Fashion', 'Home & Kitchen', 'Beauty',
 export const formatINR = (n) => '₹' + Number(n || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 });
 export const discountPct = (p) => (p.mrp > p.price ? Math.round(((p.mrp - p.price) / p.mrp) * 100) : 0);
 
-// Affordable trio used by the "Demo: Buy 3 products" case-study helper.
+// Affordable trio used by the "buy 3 products" helper.
 export const demoTrioIds = [3, 17, 20];
 
 export const coupons = {
