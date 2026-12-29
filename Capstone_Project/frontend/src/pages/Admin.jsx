@@ -10,6 +10,21 @@ import { formatINR } from '../data/catalog.js';
 
 const ORDER_STATUSES = [...STAGES, 'CANCELLED'];
 const TABS = ['Dashboard', 'Products', 'Categories', 'Inventory', 'Orders', 'Payments', 'Delivery', 'Users', 'Reviews'];
+const TAB_ICONS = {
+  Dashboard: 'chart', Products: 'box', Categories: 'layers', Inventory: 'list',
+  Orders: 'truck', Payments: 'card', Delivery: 'location', Users: 'users', Reviews: 'star',
+};
+const TAB_SUBTITLES = {
+  Dashboard: 'Store overview, recent orders and stock alerts',
+  Products: 'Add, edit and remove products in the catalogue',
+  Categories: 'Organise the catalogue into categories',
+  Inventory: 'Stock levels and low-stock alerts',
+  Orders: 'Every customer order and its status',
+  Payments: 'Transactions and collected revenue',
+  Delivery: 'Shipments and delivery stages',
+  Users: 'Customer and admin accounts',
+  Reviews: 'Customer ratings and reviews',
+};
 const blankProduct = {
   id: '', name: '', category: 'Electronics', brand: '', price: '', mrp: '', stock: '',
   rating: 4.2, ratingCount: 100, image: '', description: '', highlights: '',
@@ -342,6 +357,35 @@ export default function Admin() {
     toast('Review deleted', 'info');
   };
 
+  const categoryBars = categoriesList
+    .map((c) => ({ label: c.name, value: products.filter((x) => x.category === c.name).length }))
+    .sort((a, b) => b.value - a.value);
+  const statusBars = ORDER_STATUSES.map((st) => ({
+    label: stageLabel(st), value: mergedOrders.filter((o) => o.status === st).length,
+  }));
+  const barRows = (rows) => {
+    const max = Math.max(1, ...rows.map((r) => r.value));
+    return (
+      <div className="admin-bars">
+        {rows.map((r) => (
+          <div key={r.label} className="admin-bar-row">
+            <span className="admin-bar-label">{r.label}</span>
+            <span className="admin-bar-track">
+              <i className="admin-bar-fill" style={{ width: `${Math.round((r.value / max) * 100)}%` }} />
+            </span>
+            <b className="admin-bar-value">{r.value}</b>
+          </div>
+        ))}
+      </div>
+    );
+  };
+  const serverStatus = (
+    <span className={`chip admin-server-status ${online ? '' : 'chip-warn'}`}>
+      <i className={online === null ? 'dot checking' : online ? 'dot on' : 'dot off'} />
+      {online === null ? 'Connecting to server…' : online ? 'Connected to server' : 'Server unreachable — local data'}
+    </span>
+  );
+
   const statusBadge = (s) => <span className={`status-badge st-${String(s).toLowerCase()}`}>{stageLabel(s)}</span>;
   const counts = {
     Products: products.length, Categories: categoriesList.length, Inventory: inventory.length,
@@ -351,31 +395,55 @@ export default function Admin() {
 
   return (
     <main className="page admin-page">
-      <div className="admin-head">
-        <h1><Icon name="chart" size={24} /> Admin Dashboard</h1>
-        <span className={`chip ${online ? '' : 'chip-warn'}`}><i className={online === null ? 'dot checking' : online ? 'dot on' : 'dot off'} />{online === null ? 'Connecting to server…' : online ? 'Connected to server' : 'Server unreachable — local data'}</span>
-        <button className="btn btn-small" onClick={() => fetchAll(true)} disabled={loading}>{loading ? 'Refreshing…' : <><Icon name="refresh" size={14} /> Refresh data</>}</button>
-      </div>
-
-      <nav className="admin-tabs" role="tablist">
-        {TABS.map((t) => (
-          <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? 'on' : ''} onClick={() => setTab(t)}>
-            {t}{counts[t] != null && <em>{counts[t]}</em>}
-          </button>
-        ))}
-      </nav>
+      <div className="admin-layout">
+        <aside className="admin-side">
+          <div className="admin-brand">
+            <span className="admin-brand-icon"><Icon name="chart" size={22} /></span>
+            <span className="admin-brand-text">
+              <b>Admin Dashboard</b>
+              <small>{user.name} · {user.email}</small>
+            </span>
+          </div>
+          <nav className="admin-nav" role="tablist" aria-label="Admin sections">
+            {TABS.map((t) => (
+              <button key={t} type="button" role="tab" aria-selected={tab === t}
+                className={`admin-nav-item${tab === t ? ' on' : ''}`} onClick={() => setTab(t)}>
+                <Icon name={TAB_ICONS[t]} size={18} />
+                <span>{t}</span>
+                {counts[t] != null && <em className="admin-nav-count">{counts[t]}</em>}
+              </button>
+            ))}
+          </nav>
+          <div className="admin-side-foot">
+            {serverStatus}
+            <Link className="admin-back-store" to="/"><Icon name="store" size={17} /> Back to store</Link>
+            <Link className="admin-back-store" to="/account"><Icon name="user" size={17} /> My account</Link>
+          </div>
+        </aside>
+        <section className="admin-main">
+          <div className="admin-topbar">
+            <div className="admin-topbar-title">
+              <p className="admin-eyebrow">ShopKart Admin</p>
+              <h1>{tab === 'Dashboard' ? 'Overview' : tab}</h1>
+              <p className="muted">{TAB_SUBTITLES[tab]}</p>
+            </div>
+            <button className="btn btn-small admin-refresh" type="button" onClick={() => fetchAll(true)} disabled={loading}>
+              {loading ? 'Refreshing…' : <><Icon name="refresh" size={14} /> Refresh data</>}
+            </button>
+          </div>
+          <div className="admin-content">
 
       {tab === 'Dashboard' && (
         <>
           <div className="stat-grid">
-            <div className="stat"><span className="stat-icon"><Icon name="users" size={20} /></span><b>{users.length}</b><small>Total Users</small></div>
-            <div className="stat"><span className="stat-icon"><Icon name="box" size={20} /></span><b>{products.length}</b><small>Total Products</small></div>
-            <div className="stat"><span className="stat-icon"><Icon name="list" size={20} /></span><b>{mergedOrders.length}</b><small>Total Orders</small></div>
-            <div className="stat"><span className="stat-icon"><Icon name="cash" size={20} /></span><b>{formatINR(revenue)}</b><small>Revenue</small></div>
-            <div className="stat warn"><span className="stat-icon"><Icon name="alert" size={20} /></span><b>{lowStockRows.length}</b><small>Low Stock Alerts</small></div>
-            <div className="stat"><span className="stat-icon"><Icon name="layers" size={20} /></span><b>{categoriesList.length}</b><small>Categories</small></div>
-            <div className="stat"><span className="stat-icon"><Icon name="star" size={20} /></span><b>{reviews.length}</b><small>Reviews</small></div>
-            <div className="stat"><span className="stat-icon"><Icon name="truck" size={20} /></span><b>{shipments.filter((s) => s.status !== 'DELIVERED').length}</b><small>Active Deliveries</small></div>
+            <div className="stat admin-stat"><span className="stat-icon"><Icon name="users" size={20} /></span><b>{users.length}</b><small>Total Users</small></div>
+            <div className="stat admin-stat"><span className="stat-icon"><Icon name="box" size={20} /></span><b>{products.length}</b><small>Total Products</small></div>
+            <div className="stat admin-stat"><span className="stat-icon"><Icon name="list" size={20} /></span><b>{mergedOrders.length}</b><small>Total Orders</small></div>
+            <div className="stat admin-stat"><span className="stat-icon"><Icon name="cash" size={20} /></span><b>{formatINR(revenue)}</b><small>Revenue</small></div>
+            <div className="stat admin-stat warn"><span className="stat-icon"><Icon name="alert" size={20} /></span><b>{lowStockRows.length}</b><small>Low Stock Alerts</small></div>
+            <div className="stat admin-stat"><span className="stat-icon"><Icon name="layers" size={20} /></span><b>{categoriesList.length}</b><small>Categories</small></div>
+            <div className="stat admin-stat"><span className="stat-icon"><Icon name="star" size={20} /></span><b>{reviews.length}</b><small>Reviews</small></div>
+            <div className="stat admin-stat"><span className="stat-icon"><Icon name="truck" size={20} /></span><b>{shipments.filter((s) => s.status !== 'DELIVERED').length}</b><small>Active Deliveries</small></div>
           </div>
           <div className="two-col admin-cols">
             <section className="panel">
@@ -399,14 +467,16 @@ export default function Admin() {
               <button type="button" className="btn btn-small" onClick={() => setTab('Inventory')}>Manage inventory</button>
             </section>
           </div>
-          <section className="panel">
-            <h2>Orders by Status</h2>
-            <div className="row">
-              {ORDER_STATUSES.map((s) => (
-                <span key={s} className="chip">{stageLabel(s)}: {mergedOrders.filter((o) => o.status === s).length}</span>
-              ))}
-            </div>
-          </section>
+          <div className="two-col admin-cols">
+            <section className="panel admin-bars-panel">
+              <h2>Products by Category</h2>
+              {categoryBars.length ? barRows(categoryBars) : <p className="muted">No categories yet.</p>}
+            </section>
+            <section className="panel admin-bars-panel">
+              <h2>Orders by Status</h2>
+              {barRows(statusBars)}
+            </section>
+          </div>
         </>
       )}
 
@@ -632,6 +702,9 @@ export default function Admin() {
           )}
         </section>
       )}
+          </div>
+        </section>
+      </div>
     </main>
   );
 }

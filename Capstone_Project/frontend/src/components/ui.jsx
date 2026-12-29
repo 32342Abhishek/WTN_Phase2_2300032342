@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useStore } from '../context/StoreContext.jsx';
-import { catalogById, categoryImages, claimedPct, deliveryDateShort, discountPct, formatINR, matchesQuery } from '../data/catalog.js';
+import { catalogById, claimedPct, deliveryDateShort, discountPct, formatINR, matchesQuery } from '../data/catalog.js';
 
 /* ------------------------------------------------------------------ */
 /* Inline SVG icon set (stroke style, currentColor). No emoji icons.  */
@@ -283,6 +283,7 @@ export function Header() {
   const [q, setQ] = useState('');
   const [showSug, setShowSug] = useState(false);
   const [menu, setMenu] = useState(false);
+  const [catOpen, setCatOpen] = useState(false);
   const [locOpen, setLocOpen] = useState(false);
   const [pin, setPin] = useState('');
   const [city, setCity] = useState('');
@@ -299,8 +300,10 @@ export function Header() {
   const sortParam = new URLSearchParams(locSearch).get('sort');
   const boxRef = useRef(null);
   const locRef = useRef(null);
+  const catRef = useRef(null);
   const activeOrders = myOrders.filter((o) => !['DELIVERED', 'CANCELLED'].includes(o.status)).length;
   const hasLocation = Boolean(location?.pincode);
+  const isAdmin = user?.role === 'ADMIN';
 
   const suggestions = useMemo(() => {
     const t = q.trim();
@@ -308,11 +311,33 @@ export function Header() {
     return products.filter((p) => matchesQuery(p, t)).slice(0, 6);
   }, [q, products]);
 
+  const catCounts = useMemo(() => {
+    const counts = {};
+    products.forEach((p) => { counts[p.category] = (counts[p.category] || 0) + 1; });
+    return counts;
+  }, [products]);
+
   useEffect(() => {
-    const close = (e) => { const inBox = boxRef.current?.contains(e.target); const inLoc = locRef.current?.contains(e.target); if (!inBox) { setShowSug(false); setMenu(false); } if (!inLoc) setLocOpen(false); };
+    const close = (e) => {
+      if (!boxRef.current?.contains(e.target)) { setShowSug(false); setMenu(false); }
+      if (!locRef.current?.contains(e.target)) setLocOpen(false);
+      if (!catRef.current?.contains(e.target)) setCatOpen(false);
+    };
+    const onKey = (e) => {
+      if (e.key === 'Escape') { setShowSug(false); setMenu(false); setLocOpen(false); setCatOpen(false); }
+    };
     document.addEventListener('mousedown', close);
-    return () => document.removeEventListener('mousedown', close);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', close);
+      document.removeEventListener('keydown', onKey);
+    };
   }, []);
+
+  // Close every popover whenever the route changes.
+  useEffect(() => {
+    setShowSug(false); setMenu(false); setLocOpen(false); setCatOpen(false);
+  }, [pathname, locSearch]);
 
   const search = (e) => {
     e.preventDefault(); setShowSug(false);
@@ -322,144 +347,147 @@ export function Header() {
     if (/^\d{6}$/.test(pin)) { setLocation({ city: city.trim(), pincode: pin }); setLocOpen(false); }
   };
 
+  const onProducts = pathname === '/products';
+  const navLink = (active) => `main-nav-link${active ? ' active' : ''}`;
+
   return (
-    <>
-      <div className="utility-bar">
-          <div className="utility-inner">
-            <span className="utility-offer"><Icon name="truck" size={14} /> Free delivery on orders above {formatINR(499)} · Easy 7-day returns</span>
-            <div className="utility-links">
-              <Link to="/orders"><Icon name="box" size={14} /> Track Order</Link>
-              <Link to="/products?sort=discount"><Icon name="percent" size={14} /> Today's Offers</Link>
-              <span className="deliver-to" ref={locRef}>
-                <button type="button" className="deliver-btn" onClick={() => setLocOpen((v) => !v)}>
-                  <Icon name="location" size={14} />
-                  <span>{hasLocation
-                    ? <>Deliver to <b>{location.city ? `${location.city} ` : ''}{location.pincode}</b></>
-                    : <>Deliver to <b>India</b> · Enter pincode</>}
-                  </span>
-                  <Icon name="chevronDown" size={12} />
+    <header className={`header ${scrolled ? 'header-scrolled' : ''}`}>
+      <div className="header-inner" ref={boxRef}>
+        <Link to="/" className="logo" aria-label="ShopKart home">
+          <Logo />
+        </Link>
+
+        <form className="search" onSubmit={search} role="search">
+          <input value={q} onChange={(e) => { setQ(e.target.value); setShowSug(true); }} onFocus={() => setShowSug(true)}
+            placeholder="Search for Products, Brands and More" aria-label="Search products" />
+          <button type="submit" aria-label="Search"><Icon name="search" size={18} /><span className="hide-md">Search</span></button>
+          {showSug && suggestions.length > 0 && (
+            <div className="suggestions">
+              {q.trim().length < 2 && <div className="sug-head">Trending on ShopKart</div>}
+              {suggestions.map((p) => (
+                <button type="button" key={p.id} onClick={() => { setShowSug(false); navigate(`/product/${p.id}`); }}>
+                  <Icon name="search" size={15} className="sug-icon" />
+                  <ProductImg p={p} />
+                  <span>{p.name}<small>{p.brand} · {p.category} · {formatINR(p.price)}</small></span>
                 </button>
-                {locOpen && (
-                  <div className="dropdown loc-pop">
-                    <b>Choose delivery location</b>
-                    <p className="muted small">Enter a pincode to see delivery dates for your area.</p>
-                    <label className="field">City (optional)
-                      <input value={city} onChange={(e) => setCity(e.target.value)} placeholder="Your city" /></label>
-                    <label className="field">Pincode (6 digits)
-                      <input value={pin} maxLength={6} inputMode="numeric" placeholder="Enter pincode"
-                        onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))} /></label>
-                    <button type="button" className="btn btn-primary full" onClick={saveLocation} disabled={!/^\d{6}$/.test(pin)}>Deliver here</button>
-                  </div>
-                )}
-              </span>
+              ))}
+              {q.trim() && (
+                <button type="button" className="sug-all" onClick={search}>
+                  See all results for &ldquo;{q}&rdquo; <Icon name="chevronRight" size={15} />
+                </button>
+              )}
             </div>
-          </div>
-        </div>
-      <header className={`header ${scrolled ? 'header-scrolled' : ''}`}>
-        <div className="header-inner" ref={boxRef}>
-          <Link to="/" className="logo" aria-label="ShopKart home">
-            <Logo />
-          </Link>
+          )}
+        </form>
 
-          <form className="search" onSubmit={search} role="search">
-            <input value={q} onChange={(e) => { setQ(e.target.value); setShowSug(true); }} onFocus={() => setShowSug(true)}
-              placeholder="Search for Products, Brands and More" aria-label="Search products" />
-            <button type="submit" aria-label="Search"><Icon name="search" size={18} /><span className="hide-md">Search</span></button>
-            {showSug && suggestions.length > 0 && (
-              <div className="suggestions">
-                {q.trim().length < 2 && <div className="sug-head">Trending on ShopKart</div>}
-                {suggestions.map((p) => (
-                  <button type="button" key={p.id} onClick={() => { setShowSug(false); navigate(`/product/${p.id}`); }}>
-                    <Icon name="search" size={15} className="sug-icon" />
-                    <ProductImg p={p} />
-                    <span>{p.name}<small>{p.brand} · {p.category} · {formatINR(p.price)}</small></span>
-                  </button>
-                ))}
-                {q.trim() && (
-                  <button type="button" className="sug-all" onClick={search}>
-                    See all results for &ldquo;{q}&rdquo; <Icon name="chevronRight" size={15} />
-                  </button>
-                )}
-              </div>
-            )}
-          </form>
-
-          <nav className="header-nav">
-            {user ? (
-              <div className="account">
-                <button type="button" className="nav-btn account-btn" onClick={() => setMenu((m) => !m)} aria-expanded={menu}>
-                  <Icon name="user" size={19} />
-                  <span className="hide-sm">{user.name.split(' ')[0]}</span>
-                  <Icon name="chevronDown" size={14} className="hide-sm" />
-                </button>
-                {menu && (
-                  <div className="dropdown">
-                    <div className="dropdown-head">
-                      <b>{user.name}</b><small>{user.email}</small>
-                      <small className="conn-line">
-                        <i className={online === null ? 'dot checking' : online ? 'dot on' : 'dot off'} />
-                        {online === null ? 'Connecting to server…' : online ? 'Connected to server' : 'Server unreachable'}
-                      </small>
-                    </div>
-                    <Link to="/profile" onClick={() => setMenu(false)}><Icon name="user" size={16} /> My Profile</Link>
-                    <Link to="/orders" onClick={() => setMenu(false)}><Icon name="box" size={16} /> My Orders{activeOrders ? ` (${activeOrders} active)` : ''}</Link>
-                    <Link to="/wishlist" onClick={() => setMenu(false)}><Icon name="heart" size={16} /> My Wishlist ({wishlist.length})</Link>
-                    {user.role === 'ADMIN' && <Link to="/admin" onClick={() => setMenu(false)}><Icon name="chart" size={16} /> Admin Dashboard</Link>}
-                    <button type="button" onClick={() => { setMenu(false); logout(); navigate('/'); }}>
-                      <Icon name="lock" size={16} /> Logout
-                    </button>
+        <nav className="header-nav" aria-label="Account, wishlist and cart">
+          {user ? (
+            <div className="account">
+              <button type="button" className="nav-btn account-btn" onClick={() => setMenu((m) => !m)} aria-expanded={menu} aria-haspopup="true">
+                <Icon name="user" size={19} />
+                <span className="hide-sm">{user.name.split(' ')[0]}</span>
+                <Icon name="chevronDown" size={14} className="hide-sm" />
+              </button>
+              {menu && (
+                <div className="dropdown">
+                  <div className="dropdown-head">
+                    <b>{user.name}</b><small>{user.email}</small>
+                    <small className="conn-line">
+                      <i className={online === null ? 'dot checking' : online ? 'dot on' : 'dot off'} />
+                      {online === null ? 'Connecting to server…' : online ? 'Connected to server' : 'Server unreachable'}
+                    </small>
                   </div>
-                )}
-              </div>
-            ) : (
-              <Link className="btn btn-login" to="/login">Login</Link>
-            )}
-            <Link className="nav-btn hide-md" to={user?.role === 'ADMIN' ? '/admin' : '/register'}>
-              <Icon name="store" size={19} /><span>{user?.role === 'ADMIN' ? 'Admin' : 'Become a Seller'}</span>
-            </Link>
-            <Link className="nav-btn hide-sm" to="/wishlist">
-              <Icon name="heart" size={20} /><span>Wishlist</span>
-              {wishlist.length > 0 && <em key={wishlist.length} className="count badge-bounce">{wishlist.length}</em>}
-            </Link>
-            <Link className="nav-btn nav-cart" to="/cart">
-              <Icon name="cart" size={20} /><span className="hide-sm">Cart</span>
-              {cartCount > 0 && <em key={cartCount} className="count badge-bounce">{cartCount}</em>}
-            </Link>
-          </nav>
-        </div>
-      </header>
-
-      <div className="cat-strip-wrap">
-        <nav className="cat-strip" aria-label="Categories">
-          <Link to="/products" className={`cat-item ${pathname === '/products' && !catParam && !sortParam ? 'active' : ''}`}>
-            <span className="cat-thumb cat-thumb-icon"><Icon name="menu" size={20} /></span>
-            <span>All Products</span>
+                  <Link to="/account" onClick={() => setMenu(false)}><Icon name="user" size={16} /> My Account</Link>
+                  <Link to="/account/orders" onClick={() => setMenu(false)}><Icon name="box" size={16} /> My Orders{activeOrders ? ` (${activeOrders} active)` : ''}</Link>
+                  <Link to="/account/wishlist" onClick={() => setMenu(false)}><Icon name="heart" size={16} /> My Wishlist ({wishlist.length})</Link>
+                  {isAdmin && <Link to="/admin" onClick={() => setMenu(false)}><Icon name="chart" size={16} /> Admin Dashboard</Link>}
+                  <button type="button" onClick={() => { setMenu(false); logout(); navigate('/'); }}>
+                    <Icon name="lock" size={16} /> Logout
+                  </button>
+                </div>
+              )}
+            </div>
+          ) : (
+            <Link className="btn btn-login" to="/login"><Icon name="user" size={17} /> Login</Link>
+          )}
+          <Link className="nav-btn hide-sm" to="/wishlist">
+            <Icon name="heart" size={20} /><span>Wishlist</span>
+            {wishlist.length > 0 && <em key={wishlist.length} className="count badge-bounce">{wishlist.length}</em>}
           </Link>
-          {categoriesList.map((c) => {
-            const cover = products.find((p) => p.category === c.name);
-            const src = categoryImages[c.name] || cover?.image;
-            return (
-              <Link key={c.id} to={`/products?cat=${encodeURIComponent(c.name)}`} className={`cat-item ${pathname === '/products' && catParam === c.name ? 'active' : ''}`}>
-                <span className="cat-thumb">
-                  {src
-                    ? <img src={src} alt="" loading="lazy" onError={imgFallback(cover?.image)} />
-                    : <Icon name="grid" size={20} />}
-                </span>
-                <span>{c.name}</span>
-              </Link>
-            );
-          })}
-          <Link to="/products?sort=rating" className={`cat-item ${pathname === '/products' && sortParam === 'rating' ? 'active' : ''}`}>
-            <span className="cat-thumb cat-thumb-icon"><Icon name="star" size={19} /></span>
-            <span>Top Rated</span>
-          </Link>
-          <Link to="/products?sort=discount" className={`cat-item ${pathname === '/products' && sortParam === 'discount' ? 'active' : ''}`}>
-            <span className="cat-thumb cat-thumb-icon"><Icon name="percent" size={19} /></span>
-            <span>Biggest Discounts</span>
+          <Link className="nav-btn nav-cart" to="/cart">
+            <Icon name="cart" size={20} /><span className="hide-sm">Cart</span>
+            {cartCount > 0 && <em key={cartCount} className="count badge-bounce">{cartCount}</em>}
           </Link>
         </nav>
       </div>
-    </>
+
+      <nav className="main-nav" aria-label="Main">
+        <div className="main-nav-inner">
+          <Link to="/" className={navLink(pathname === '/')}>Home</Link>
+          <Link to="/products" className={navLink(onProducts && !catParam && sortParam !== 'discount' && sortParam !== 'rating')}>Shop</Link>
+          <div className={`main-nav-dropdown${catOpen ? ' open' : ''}`} ref={catRef}>
+            <button type="button" className={navLink(onProducts && Boolean(catParam))}
+              onClick={() => setCatOpen((v) => !v)} aria-expanded={catOpen} aria-haspopup="true">
+              Categories <Icon name="chevronDown" size={14} className="main-nav-chevron" />
+            </button>
+            {catOpen && (
+              <div className="main-nav-dropdown-panel">
+                <Link to="/products" className={`main-nav-cat-link${onProducts && !catParam ? ' active' : ''}`}
+                  onClick={() => setCatOpen(false)}>
+                  <span className="main-nav-cat-name"><Icon name="grid" size={16} /> All Products</span>
+                  <span className="main-nav-cat-count">{products.length}</span>
+                </Link>
+                {categoriesList.map((c) => (
+                  <Link key={c.id} to={`/products?cat=${encodeURIComponent(c.name)}`}
+                    className={`main-nav-cat-link${onProducts && catParam === c.name ? ' active' : ''}`}
+                    onClick={() => setCatOpen(false)}>
+                    <span className="main-nav-cat-name">{c.name}</span>
+                    <span className="main-nav-cat-count">{catCounts[c.name] || 0}</span>
+                  </Link>
+                ))}
+              </div>
+            )}
+          </div>
+          <Link to="/products?sort=discount" className={navLink(onProducts && sortParam === 'discount')}>
+            <Icon name="percent" size={15} /> Deals
+          </Link>
+          <Link to="/products?sort=rating" className={navLink(onProducts && sortParam === 'rating')}>
+            <Icon name="star" size={15} /> Top Rated
+          </Link>
+          <Link to="/orders" className={navLink(pathname.startsWith('/orders'))}>
+            <Icon name="box" size={15} /> Track Order
+          </Link>
+
+          <div className="main-nav-right">
+            <Link className="main-nav-link main-nav-seller" to={isAdmin ? '/admin' : '/register'}>
+              <Icon name="store" size={15} /> {isAdmin ? 'Admin' : 'Become a Seller'}
+            </Link>
+            <span className="deliver-to main-nav-deliver" ref={locRef}>
+              <button type="button" className="deliver-btn" onClick={() => setLocOpen((v) => !v)} aria-expanded={locOpen} aria-haspopup="true">
+                <Icon name="location" size={14} />
+                <span>{hasLocation
+                  ? <>Deliver to <b>{location.city ? `${location.city} ` : ''}{location.pincode}</b></>
+                  : <>Deliver to <b>India</b> · Enter pincode</>}
+                </span>
+                <Icon name="chevronDown" size={12} />
+              </button>
+              {locOpen && (
+                <div className="dropdown loc-pop">
+                  <b>Choose delivery location</b>
+                  <p className="muted small">Enter a pincode to see delivery dates for your area.</p>
+                  <label className="field">City (optional)
+                    <input value={city} onChange={(e) => setCity(e.target.value)} placeholder="Your city" /></label>
+                  <label className="field">Pincode (6 digits)
+                    <input value={pin} maxLength={6} inputMode="numeric" placeholder="Enter pincode"
+                      onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))} /></label>
+                  <button type="button" className="btn btn-primary full" onClick={saveLocation} disabled={!/^\d{6}$/.test(pin)}>Deliver here</button>
+                </div>
+              )}
+            </span>
+          </div>
+        </div>
+      </nav>
+    </header>
   );
 }
 
@@ -540,9 +568,11 @@ export function Footer() {
         <nav className="footer-col" aria-label="About ShopKart">
           <h4>About</h4>
           <Link to="/products">Shop all products</Link>
+          <Link to="/account">Your account</Link>
+          <Link to="/account/orders">Your orders</Link>
           <Link to="/orders">Track your order</Link>
-          <Link to="/wishlist">Your wishlist</Link>
-          <Link to="/profile">Your account</Link>
+          <Link to="/account/wishlist">Your wishlist</Link>
+          <Link to="/cart">Your cart</Link>
           <Link to="/register">Become a Seller</Link>
           <Link to="/products?sort=discount">Today's offers</Link>
         </nav>
@@ -626,13 +656,14 @@ export function BackToTop() {
 }
 
 export function BottomNav() {
-  const { cartCount } = useStore();
+  const { cartCount, wishlist } = useStore();
   const { pathname } = useLocation();
   const items = [
     { to: '/', label: 'Home', icon: 'home', active: pathname === '/' },
     { to: '/products', label: 'Shop', icon: 'grid', active: pathname.startsWith('/products') || pathname.startsWith('/product/') },
-    { to: '/cart', label: 'Cart', icon: 'cart', active: pathname === '/cart', badge: cartCount },
-    { to: '/profile', label: 'Account', icon: 'user', active: ['/profile', '/orders', '/login', '/register'].some((p) => pathname.startsWith(p)) },
+    { to: '/wishlist', label: 'Wishlist', icon: 'heart', active: pathname === '/wishlist' || pathname.startsWith('/account/wishlist'), badge: wishlist.length },
+    { to: '/cart', label: 'Cart', icon: 'cart', active: pathname === '/cart' || pathname === '/checkout', badge: cartCount },
+    { to: '/account', label: 'Account', icon: 'user', active: ['/account', '/profile', '/orders', '/login', '/register'].some((p) => pathname.startsWith(p)) && !pathname.startsWith('/account/wishlist') },
   ];
   return (
     <nav className="bottom-nav" aria-label="Primary">

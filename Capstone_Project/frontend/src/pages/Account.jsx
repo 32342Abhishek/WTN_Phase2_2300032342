@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { Link, NavLink, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { normalizePhone, STAGES, stageLabel, useStore } from '../context/StoreContext.jsx';
 import { EmptyState, Icon, Logo, ProductCard, ProductImg } from '../components/ui.jsx';
 import OtpScreen from '../components/Otp.jsx';
@@ -103,7 +103,7 @@ function LiveUpdates({ active, updatedAt }) {
   );
 }
 
-export function Cart() {
+function CartContent({ embedded = false }) {
   const { cartDetailed, setQty, removeFromCart, toggleWishlist, toast } = useStore();
   const [couponInput, setCouponInput] = useState('');
   const [couponCode, setCouponCode] = useState(() => localStorage.getItem('sk_coupon') || '');
@@ -117,18 +117,17 @@ export function Cart() {
     setCouponCode(code); localStorage.setItem('sk_coupon', code); toast(`Coupon ${code} applied`);
   };
 
+  const Heading = embedded ? 'h2' : 'h1';
   if (!cartDetailed.length) return (
-    <main className="page">
-      <EmptyState icon="cart" title="Your cart is empty">
-        <p>Add items to it now.</p>
-        <Link className="btn btn-primary" to="/products">Shop Now</Link>
-      </EmptyState>
-    </main>
+    <EmptyState icon="cart" title="Your cart is empty">
+      <p>Add items to it now.</p>
+      <Link className="btn btn-primary" to="/products">Shop Now</Link>
+    </EmptyState>
   );
 
   return (
-    <main className="page">
-      <h1>My Cart ({cartDetailed.reduce((n, i) => n + i.qty, 0)} items)</h1>
+    <>
+      <Heading>My Cart ({cartDetailed.reduce((n, i) => n + i.qty, 0)} items)</Heading>
       <div className="two-col">
         <section className="panel">
           {cartDetailed.map(({ product: p, qty }) => (
@@ -159,22 +158,31 @@ export function Cart() {
           <button className="btn btn-buy big full" onClick={() => navigate('/checkout')}>Place Order →</button>
         </aside>
       </div>
-    </main>
+    </>
   );
 }
 
-export function Wishlist() {
+export function Cart() {
+  return <main className="page"><CartContent /></main>;
+}
+
+function WishlistContent({ embedded = false }) {
   const { wishlist, productById, addToCart, toggleWishlist } = useStore();
   const items = wishlist.map(productById).filter(Boolean);
+  const Heading = embedded ? 'h2' : 'h1';
   return (
-    <main className="page"><h1>My Wishlist ({items.length})</h1>
+    <><Heading>My Wishlist ({items.length})</Heading>
       {!items.length ? <EmptyState icon="heart" title="Nothing saved yet"><p>Tap the heart on any product to save it here.</p><Link className="btn btn-primary" to="/products">Browse Products</Link></EmptyState>
       : <div className="grid">{items.map((p) => (
         <div key={p.id} className="wish-wrap"><ProductCard p={p} />
           <div className="row-center"><button className="btn btn-small" onClick={() => { addToCart(p.id); toggleWishlist(p.id); }}>Move to Cart</button></div>
         </div>))}</div>}
-    </main>
+    </>
   );
+}
+
+export function Wishlist() {
+  return <main className="page"><WishlistContent /></main>;
 }
 
 const emptyAddress = { name: '', phone: '', pincode: '', city: '', state: '', line: '' };
@@ -604,13 +612,14 @@ export function OrderSuccess() {
 
 const statusClass = (s) => `status-badge st-${s.toLowerCase()}`;
 
-export function Orders() {
+function OrdersContent({ embedded = false }) {
   const { user, myOrders, addToCart } = useStore();
   const live = useLiveOrders();
-  if (!user) return <main className="page"><EmptyState icon="box" title="Login to see your orders"><p>Your orders and delivery tracking will appear here.</p><Link className="btn btn-primary" to="/login">Login</Link></EmptyState></main>;
+  const Heading = embedded ? 'h2' : 'h1';
+  if (!user) return <EmptyState icon="box" title="Login to see your orders"><p>Your orders and delivery tracking will appear here.</p><Link className="btn btn-primary" to="/login">Login</Link></EmptyState>;
   return (
-    <main className="page">
-      <div className="page-head"><h1>My Orders ({myOrders.length})</h1><LiveUpdates {...live} /></div>
+    <>
+      <div className="page-head"><Heading>My Orders ({myOrders.length})</Heading><LiveUpdates {...live} /></div>
       {!myOrders.length ? <EmptyState icon="box" title="No orders yet"><p>When you place an order, it will show up here.</p><Link className="btn btn-primary" to="/products">Start Shopping</Link></EmptyState>
       : myOrders.map((o) => (
         <article key={o.id} className="order-card">
@@ -624,8 +633,12 @@ export function Orders() {
             <Link className="btn btn-small" to={`/orders/${o.id}`}>Track / Details</Link></div>
         </article>
       ))}
-    </main>
+    </>
   );
+}
+
+export function Orders() {
+  return <main className="page"><OrdersContent /></main>;
 }
 
 export function OrderDetail() {
@@ -956,28 +969,341 @@ export function Register() {
   );
 }
 
-export function Profile() {
-  const { user, logout, myOrders, wishlist } = useStore();
-  const navigate = useNavigate();
-  const addresses = useMemo(() => { try { return JSON.parse(localStorage.getItem('sk_addresses') || '[]'); } catch { return []; } }, []);
-  if (!user) return <main className="page"><EmptyState icon="user" title="Please login"><Link className="btn btn-primary" to="/login">Login</Link></EmptyState></main>;
+/* ------------------------------------------------------------------ */
+/* Customer dashboard: /account and its sub-views.                     */
+/* Layout: .dash-layout > aside.dash-side + section.dash-main.         */
+/* On mobile the sidebar becomes a top tab bar (handled in CSS).       */
+/* ------------------------------------------------------------------ */
+
+const DASH_NAV = [
+  ['/account', 'Overview', 'grid', true],
+  ['/account/orders', 'My Orders', 'box'],
+  ['/account/wishlist', 'Wishlist', 'heart'],
+  ['/account/cart', 'My Cart', 'cart'],
+  ['/account/addresses', 'Addresses', 'location'],
+  ['/account/payments', 'Payments', 'card'],
+  ['/account/settings', 'Settings', 'user'],
+];
+
+const readAddresses = () => {
+  try { const v = JSON.parse(localStorage.getItem('sk_addresses') || '[]'); return Array.isArray(v) ? v : []; }
+  catch { return []; }
+};
+
+const orderDate = (v) => (v
+  ? new Date(v).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
+  : '—');
+
+function paymentState(o) {
+  const raw = String(o.paymentStatus || '').toUpperCase();
+  if (raw === 'PAID' || raw === 'SUCCESS' || raw === 'COMPLETED') return ['Paid', 'paid'];
+  if (raw === 'FAILED' || raw === 'REFUNDED') return [raw === 'FAILED' ? 'Failed' : 'Refunded', 'failed'];
+  if (o.status === 'CANCELLED') return ['Cancelled', 'failed'];
+  if (/cash|cod/i.test(o.payment || '')) return o.status === 'DELIVERED' ? ['Paid', 'paid'] : ['Pay on delivery', 'pending'];
+  return raw ? ['Payment pending', 'pending'] : ['Paid', 'paid'];
+}
+
+function DashOverview({ user, myOrders, wishlist, cartCount }) {
+  const active = myOrders.filter((o) => !['DELIVERED', 'CANCELLED'].includes(o.status));
+  const spent = myOrders.filter((o) => o.status !== 'CANCELLED')
+    .reduce((sum, o) => sum + (Number(o.total) || 0), 0);
+  const saved = myOrders.filter((o) => o.status !== 'CANCELLED').reduce((sum, o) => sum
+    + (o.items || []).reduce((n, i) => n + Math.max(0, (i.mrp || i.price || 0) - (i.price || 0)) * (i.qty || 1), 0)
+    + (o.couponDiscount || 0), 0);
+  const recent = [...myOrders]
+    .sort((a, b) => new Date(b.placedAt || 0) - new Date(a.placedAt || 0)).slice(0, 3);
+  const hour = new Date().getHours();
+  const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
+  const firstName = (user.name || 'there').trim().split(/\s+/)[0];
+  const stats = [
+    ['box', myOrders.length, 'Total orders', '/account/orders'],
+    ['truck', active.length, 'Active orders', '/account/orders'],
+    ['heart', wishlist.length, 'Wishlist items', '/account/wishlist'],
+    ['cart', cartCount, 'Cart items', '/account/cart'],
+    ['cash', formatINR(spent), 'Total spent', '/account/payments'],
+    ['percent', formatINR(saved), 'Total saved', '/account/orders'],
+  ];
+  const quick = [
+    ['store', 'Continue Shopping', 'Browse products and today’s offers', '/products'],
+    ['location', 'Track Order', active.length ? `${active.length} order${active.length > 1 ? 's' : ''} on the way` : 'See delivery status for your orders',
+      active.length ? `/orders/${active[0].id}` : '/account/orders'],
+    ['heart', 'My Wishlist', wishlist.length ? `${wishlist.length} saved item${wishlist.length > 1 ? 's' : ''}` : 'Items you save appear here', '/account/wishlist'],
+    ['tag', 'Coupons & Offers', 'FIRST10 · FESTIVE20 · FREESHIP', '/products'],
+  ];
   return (
-    <main className="page"><h1>My Profile</h1>
-      <div className="two-col">
-        <section className="panel profile-card">
-          <div className="avatar">{user.name.charAt(0).toUpperCase()}</div>
-          <h2>{user.name}</h2><p className="muted">{user.email}{user.phone ? <> · <Icon name="phone" size={13} /> {user.phone}</> : ''}</p>
-          <span className="chip">{user.role}</span>
-          <div className="row-center"><Link className="btn btn-small" to="/orders"><Icon name="box" size={15} /> Orders ({myOrders.length})</Link>
-          <Link className="btn btn-small" to="/wishlist"><Icon name="heart" size={15} /> Wishlist ({wishlist.length})</Link>
-          {user.role === 'ADMIN' && <Link className="btn btn-small" to="/admin"><Icon name="chart" size={15} /> Admin</Link>}</div>
-          <button className="btn btn-danger" onClick={() => { logout(); navigate('/'); }}>Logout</button>
+    <>
+      <div className="dash-hero">
+        <div className="dash-hero-text">
+          <p className="dash-eyebrow">My Account</p>
+          <h1>{greeting}, {firstName}</h1>
+          <p>{active.length
+            ? `You have ${active.length} active order${active.length > 1 ? 's' : ''} being prepared or delivered.`
+            : 'Track orders, manage your wishlist, addresses and payments — all in one place.'}</p>
+          <div className="dash-hero-actions">
+            <Link className="btn btn-yellow" to="/products"><Icon name="store" size={16} /> Shop Now</Link>
+            <Link className="btn dash-hero-ghost" to="/account/orders"><Icon name="box" size={16} /> My Orders</Link>
+          </div>
+        </div>
+        <span className="dash-hero-badge"><Icon name="shield" size={18} /> {user.role === 'ADMIN' ? 'Admin account' : 'ShopKart member'}</span>
+      </div>
+
+      <div className="dash-stats">
+        {stats.map(([icon, value, label, to]) => (
+          <Link key={label} to={to} className="dash-stat">
+            <span className="dash-stat-icon"><Icon name={icon} size={20} /></span>
+            <b>{value}</b><small>{label}</small>
+          </Link>
+        ))}
+      </div>
+
+      <section className="panel dash-panel">
+        <div className="dash-panel-head">
+          <h2>Recent Orders</h2>
+          <Link className="link" to="/account/orders">View all orders</Link>
+        </div>
+        {!recent.length ? (
+          <div className="dash-empty">
+            <p>No orders yet. When you place an order, it will show up here with live delivery tracking.</p>
+            <Link className="btn btn-primary" to="/products">Start Shopping</Link>
+          </div>
+        ) : (
+          <div className="dash-recent">
+            {recent.map((o) => (
+              <article key={o.id} className="dash-recent-row">
+                <span className="dash-recent-thumbs">
+                  {(o.items || []).slice(0, 3).map((i) => <ProductImg key={i.id} src={i.image} id={i.id} />)}
+                </span>
+                <span className="dash-recent-info">
+                  <b>Order {o.id}</b>
+                  <small>{orderDate(o.placedAt)} · {(o.items || []).reduce((n, i) => n + (i.qty || 1), 0)} item(s) · {formatINR(o.total)}</small>
+                </span>
+                <span className={statusClass(o.status)}>{stageLabel(o.status)}</span>
+                <Link className="btn btn-small" to={`/orders/${o.id}`}>Track / Details</Link>
+              </article>
+            ))}
+          </div>
+        )}
+      </section>
+
+      <div className="dash-quick">
+        {quick.map(([icon, title, sub, to]) => (
+          <Link key={title} to={to} className="dash-quick-card">
+            <span className="dash-quick-icon"><Icon name={icon} size={22} /></span>
+            <b>{title}</b><small>{sub}</small>
+            <span className="dash-quick-arrow"><Icon name="chevronRight" size={16} /></span>
+          </Link>
+        ))}
+      </div>
+    </>
+  );
+}
+
+function DashAddresses() {
+  const [addresses, setAddresses] = useState(readAddresses);
+  const persist = (list) => { setAddresses(list); localStorage.setItem('sk_addresses', JSON.stringify(list)); };
+  const makeDefault = (i) => persist([addresses[i], ...addresses.filter((_, j) => j !== i)]);
+  const remove = (i) => persist(addresses.filter((_, j) => j !== i));
+  return (
+    <>
+      <div className="dash-panel-head dash-view-head">
+        <h2>Saved Addresses ({addresses.length})</h2>
+        <Link className="btn btn-small btn-primary" to="/checkout"><Icon name="plus" size={14} /> Add at Checkout</Link>
+      </div>
+      {!addresses.length ? (
+        <EmptyState icon="location" title="No saved addresses yet">
+          <p>Addresses you use at checkout are saved here automatically for faster ordering.</p>
+          <Link className="btn btn-primary" to="/products">Continue Shopping</Link>
+        </EmptyState>
+      ) : (
+        <div className="dash-address-grid">
+          {addresses.map((a, i) => (
+            <article key={`${a.name}-${a.pincode}-${i}`} className="panel dash-address-card">
+              <div className="dash-address-head">
+                <b><Icon name="home" size={16} /> {a.name}</b>
+                {i === 0 && <span className="chip">Default</span>}
+              </div>
+              <p>{a.line}<br />{a.city}, {a.state} — {a.pincode}</p>
+              <p className="muted"><Icon name="phone" size={14} /> {a.phone}</p>
+              <div className="row">
+                {i !== 0 && <button type="button" className="btn btn-small" onClick={() => makeDefault(i)}>Set as default</button>}
+                <button type="button" className="btn btn-small btn-danger" onClick={() => remove(i)}>Remove</button>
+              </div>
+            </article>
+          ))}
+        </div>
+      )}
+    </>
+  );
+}
+
+function DashPayments({ myOrders }) {
+  const rows = [...myOrders].sort((a, b) => new Date(b.placedAt || 0) - new Date(a.placedAt || 0));
+  const paidTotal = rows.filter((o) => paymentState(o)[1] === 'paid')
+    .reduce((sum, o) => sum + (Number(o.total) || 0), 0);
+  return (
+    <>
+      <div className="dash-panel-head dash-view-head">
+        <h2>Payments</h2>
+        <span className="chip"><Icon name="shield" size={14} /> Paid so far: {formatINR(paidTotal)}</span>
+      </div>
+      {!rows.length ? (
+        <EmptyState icon="card" title="No payments yet">
+          <p>Payments for your orders — UPI, card, Razorpay or Cash on Delivery — will appear here.</p>
+          <Link className="btn btn-primary" to="/products">Start Shopping</Link>
+        </EmptyState>
+      ) : (
+        <section className="panel dash-panel">
+          <div className="table-wrap"><table className="table dash-payments-table">
+            <thead><tr><th>Order</th><th>Method</th><th>Amount</th><th>Status</th><th>Date</th><th /></tr></thead>
+            <tbody>{rows.map((o) => {
+              const [label, tone] = paymentState(o);
+              return (
+                <tr key={o.id}>
+                  <td><Link to={`/orders/${o.id}`}><b>{o.id}</b></Link>
+                    {o.transactionId && <><br /><small className="muted">Txn {o.transactionId}</small></>}</td>
+                  <td>{o.payment || '—'}</td>
+                  <td><b>{formatINR(o.total)}</b></td>
+                  <td><span className={`pay-status ${tone}`}>{label}</span></td>
+                  <td>{orderDate(o.placedAt)}</td>
+                  <td><Link className="btn btn-small" to={`/orders/${o.id}`}>Details</Link></td>
+                </tr>
+              );
+            })}</tbody>
+          </table></div>
+          <p className="muted small"><Icon name="lock" size={14} /> Payments are verified securely. Card details are never stored on ShopKart.</p>
         </section>
-        <section className="panel"><h2>Saved Addresses</h2>
-          {!addresses.length ? <p className="muted">No saved addresses yet — they are saved automatically at checkout.</p>
-          : addresses.map((a, i) => <div key={i} className="address-card"><b>{a.name}</b><br />{a.line}<br />{a.city}, {a.state} — {a.pincode}<br /><Icon name="phone" size={14} /> {a.phone}</div>)}
+      )}
+    </>
+  );
+}
+
+function DashSettings({ user, myOrders, wishlist, addresses }) {
+  const { logout } = useStore();
+  const navigate = useNavigate();
+  const details = [
+    ['user', 'Full name', user.name],
+    ['mail', 'Email', user.email],
+    ['phone', 'Phone', user.phone || 'Not added'],
+    ['shield', 'Account role', user.role === 'ADMIN' ? 'Admin' : 'Customer'],
+  ];
+  return (
+    <>
+      <h2 className="dash-view-title">Account Settings</h2>
+      <div className="dash-settings-grid">
+        <section className="panel dash-panel dash-profile-card">
+          <div className="avatar dash-avatar">{(user.name || 'S').charAt(0).toUpperCase()}</div>
+          <h3>{user.name}</h3>
+          <p className="muted">{user.email}{user.phone ? <> · <Icon name="phone" size={13} /> {user.phone}</> : ''}</p>
+          <span className="chip">{user.role}</span>
+          <div className="row-center">
+            <Link className="btn btn-small" to="/account/orders"><Icon name="box" size={15} /> Orders ({myOrders.length})</Link>
+            <Link className="btn btn-small" to="/account/wishlist"><Icon name="heart" size={15} /> Wishlist ({wishlist.length})</Link>
+            {user.role === 'ADMIN' && <Link className="btn btn-small" to="/admin"><Icon name="chart" size={15} /> Admin Dashboard</Link>}
+          </div>
+          <button type="button" className="btn btn-danger" onClick={() => { logout(); navigate('/'); }}>
+            <Icon name="lock" size={15} /> Logout
+          </button>
+        </section>
+        <section className="panel dash-panel">
+          <h3>Profile Information</h3>
+          <dl className="dash-detail-list">
+            {details.map(([icon, label, value]) => (
+              <div key={label} className="dash-detail-row">
+                <dt><Icon name={icon} size={16} /> {label}</dt><dd>{value}</dd>
+              </div>
+            ))}
+          </dl>
+          <h3>Manage</h3>
+          <div className="dash-manage-links">
+            <Link to="/account/addresses"><Icon name="location" size={16} /> Saved addresses ({addresses.length})<Icon name="chevronRight" size={15} /></Link>
+            <Link to="/account/payments"><Icon name="card" size={16} /> Payment history<Icon name="chevronRight" size={15} /></Link>
+            <Link to="/login" state={{ from: '/account/settings' }}><Icon name="lock" size={16} /> Sign-in &amp; OTP verification<Icon name="chevronRight" size={15} /></Link>
+            <Link to="/register"><Icon name="user" size={16} /> Create another account<Icon name="chevronRight" size={15} /></Link>
+          </div>
+          <p className="muted small">To update your name, email or phone, sign in again with OTP verification, or contact ShopKart support from the footer.</p>
+        </section>
+      </div>
+    </>
+  );
+}
+
+export function Dashboard({ view = 'overview' }) {
+  const { user, logout, myOrders, wishlist, cartCount } = useStore();
+  const navigate = useNavigate();
+  const addresses = useMemo(readAddresses, [view]);
+
+  if (!user) return (
+    <main className="page dash-page">
+      <div className="dash-login panel">
+        <span className="dash-login-icon"><Icon name="user" size={30} strokeWidth={1.6} /></span>
+        <h1>Login to your ShopKart account</h1>
+        <p className="muted">Your dashboard brings together your orders, delivery tracking, wishlist, cart, saved addresses and payments.</p>
+        <ul className="dash-login-benefits">
+          <li><Icon name="box" size={16} /> Live order &amp; delivery tracking</li>
+          <li><Icon name="heart" size={16} /> Wishlist and cart, saved for you</li>
+          <li><Icon name="tag" size={16} /> Coupons, offers and No-Cost EMI</li>
+        </ul>
+        <div className="row-center">
+          <Link className="btn btn-buy" to="/login" state={{ from: '/account' }}>Login</Link>
+          <Link className="btn btn-yellow" to="/register">Create an account</Link>
+        </div>
+      </div>
+    </main>
+  );
+
+  const badges = {
+    '/account/orders': myOrders.length,
+    '/account/wishlist': wishlist.length,
+    '/account/cart': cartCount,
+    '/account/addresses': addresses.length,
+  };
+
+  return (
+    <main className="page dash-page">
+      <div className="dash-layout">
+        <aside className="dash-side">
+          <div className="dash-side-user">
+            <span className="avatar dash-side-avatar">{(user.name || 'S').charAt(0).toUpperCase()}</span>
+            <span className="dash-side-identity">
+              <b>{user.name}</b>
+              <small>{user.email}</small>
+              <span className="chip dash-role-chip">{user.role === 'ADMIN' ? 'Admin' : 'Customer'}</span>
+            </span>
+          </div>
+          <nav className="dash-nav" aria-label="Account">
+            {DASH_NAV.map(([to, label, icon, end]) => (
+              <NavLink key={to} to={to} end={!!end}
+                className={({ isActive }) => `dash-nav-link${isActive ? ' on' : ''}`}>
+                <Icon name={icon} size={18} />
+                <span>{label}</span>
+                {badges[to] > 0 && <em className="dash-nav-badge">{badges[to]}</em>}
+              </NavLink>
+            ))}
+            {user.role === 'ADMIN' && (
+              <NavLink to="/admin" className={({ isActive }) => `dash-nav-link${isActive ? ' on' : ''}`}>
+                <Icon name="chart" size={18} /><span>Admin Dashboard</span>
+              </NavLink>
+            )}
+          </nav>
+          <button type="button" className="dash-logout" onClick={() => { logout(); navigate('/'); }}>
+            <Icon name="lock" size={17} /> Logout
+          </button>
+        </aside>
+        <section className="dash-main">
+          {view === 'overview' && <DashOverview user={user} myOrders={myOrders} wishlist={wishlist} cartCount={cartCount} />}
+          {view === 'orders' && <div className="dash-embed"><OrdersContent embedded /></div>}
+          {view === 'wishlist' && <div className="dash-embed"><WishlistContent embedded /></div>}
+          {view === 'cart' && <div className="dash-embed"><CartContent embedded /></div>}
+          {view === 'addresses' && <DashAddresses />}
+          {view === 'payments' && <DashPayments myOrders={myOrders} />}
+          {view === 'settings' && <DashSettings user={user} myOrders={myOrders} wishlist={wishlist} addresses={addresses} />}
         </section>
       </div>
     </main>
   );
+}
+
+// Legacy /profile now opens the dashboard settings view.
+export function Profile() {
+  return <Dashboard view="settings" />;
 }

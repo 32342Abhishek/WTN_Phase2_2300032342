@@ -4,7 +4,7 @@ import { StoreProvider } from './context/StoreContext.jsx';
 import { BackToTop, BottomNav, Footer, Header, Toasts } from './components/ui.jsx';
 import Home from './pages/Home.jsx';
 import { Listing, ProductDetail } from './pages/Shop.jsx';
-import { Cart, Checkout, Login, OrderDetail, OrderSuccess, Orders, Profile, Register, Wishlist } from './pages/Account.jsx';
+import { Cart, Checkout, Dashboard, Login, OrderDetail, OrderSuccess, Orders, Register, Wishlist } from './pages/Account.jsx';
 import Admin from './pages/Admin.jsx';
 
 function Shell() {
@@ -14,7 +14,7 @@ function Shell() {
     if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return undefined;
     if (typeof IntersectionObserver === 'undefined') return undefined;
     const els = document.querySelectorAll(
-      '.section, .promo-row, .offer-banner, .trust-strip, .panel, .summary, .order-card, .results, .detail, .auth-split, .empty');
+      '.section, .promo-row, .offer-banner, .trust-strip, .panel, .summary, .order-card, .results, .detail, .auth-split, .empty, .dash-hero, .dash-stat, .dash-quick-card, .dash-panel, .dash-side, .admin-side, .admin-topbar, .admin-stat, .admin-bars-panel');
     const io = new IntersectionObserver((entries) => {
       entries.forEach((e) => {
         if (e.isIntersecting) { e.target.classList.add('revealed'); io.unobserve(e.target); }
@@ -45,7 +45,14 @@ function Shell() {
           <Route path="/orders/:id" element={<OrderDetail />} />
           <Route path="/login" element={<Login />} />
           <Route path="/register" element={<Register />} />
-          <Route path="/profile" element={<Profile />} />
+          <Route path="/account" element={<Dashboard view="overview" />} />
+          <Route path="/account/orders" element={<Dashboard view="orders" />} />
+          <Route path="/account/wishlist" element={<Dashboard view="wishlist" />} />
+          <Route path="/account/cart" element={<Dashboard view="cart" />} />
+          <Route path="/account/addresses" element={<Dashboard view="addresses" />} />
+          <Route path="/account/payments" element={<Dashboard view="payments" />} />
+          <Route path="/account/settings" element={<Dashboard view="settings" />} />
+          <Route path="/profile" element={<Navigate to="/account/settings" replace />} />
           <Route path="/admin" element={<Admin />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

@@ -44,6 +44,7 @@ export function Listing() {
   const [assuredOnly, setAssuredOnly] = useState(false);
   const [freeDeliveryOnly, setFreeDeliveryOnly] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
+  const [visibleCount, setVisibleCount] = useState(12);
 
   useEffect(() => { if (params.get('sort')) setSort(params.get('sort')); }, [params]);
   // Brand deep-link from Home "Shop by Brand" (/products?brand=Apple).
@@ -57,6 +58,24 @@ export function Listing() {
     setParams(next);
   };
   const brands = useMemo(() => [...new Set(products.map((p) => p.brand))].sort(), [products]);
+  const catCounts = useMemo(() => {
+    const counts = {};
+    products.forEach((p) => { counts[p.category] = (counts[p.category] || 0) + 1; });
+    return counts;
+  }, [products]);
+  // Brand counts reflect the current category/search so they stay truthful.
+  const brandCounts = useMemo(() => {
+    const counts = {};
+    products.forEach((p) => {
+      if (cat && p.category !== cat) return;
+      if (q && !matchesQuery(p, q)) return;
+      counts[p.brand] = (counts[p.brand] || 0) + 1;
+    });
+    return counts;
+  }, [products, cat, q]);
+  // Pagination restarts whenever any filter or the sort changes.
+  useEffect(() => { setVisibleCount(12); },
+    [cat, q, brand, maxPrice, minRating, minDiscount, inStockOnly, assuredOnly, freeDeliveryOnly, sort]);
 
   const results = useMemo(() => {
     let list = products.filter((p) => {
@@ -91,23 +110,55 @@ export function Listing() {
     ['discount', 'Discount'],
   ];
 
+  const keepParams = (overrides = {}) => {
+    const next = {};
+    if (q) next.q = q;
+    if (cat) next.cat = cat;
+    if (brand) next.brand = brand;
+    Object.assign(next, overrides);
+    Object.keys(next).forEach((k) => { if (!next[k]) delete next[k]; });
+    return next;
+  };
+  const chips = [
+    q && { key: 'q', label: `Search: "${q}"`, clear: () => setParams(keepParams({ q: '' })) },
+    cat && { key: 'cat', label: cat, clear: () => setParams(keepParams({ cat: '' })) },
+    brand && { key: 'brand', label: brand, clear: () => setBrandAndParam('') },
+    minRating > 0 && { key: 'rating', label: `Rated ${minRating.toFixed(1)} & above`, clear: () => setMinRating(0) },
+    minDiscount > 0 && { key: 'discount', label: `${minDiscount}% or more off`, clear: () => setMinDiscount(0) },
+    maxPrice < 70000 && { key: 'price', label: `Up to ${formatINR(maxPrice)}`, clear: () => setMaxPrice(70000) },
+    assuredOnly && { key: 'assured', label: 'ShopKart Assured', clear: () => setAssuredOnly(false) },
+    freeDeliveryOnly && { key: 'freedelivery', label: 'Free delivery', clear: () => setFreeDeliveryOnly(false) },
+    inStockOnly && { key: 'instock', label: 'In stock only', clear: () => setInStockOnly(false) },
+  ].filter(Boolean);
+  const visible = results.slice(0, visibleCount);
+
   return (
     <main className="page listing">
       <button type="button" className="btn btn-small filters-toggle" onClick={() => setShowFilters((s) => !s)}>
         <Icon name="filter" size={15} /> Filters
       </button>
       <aside className={`filters ${showFilters ? 'open' : ''}`}>
-        <div className="filters-head"><h3>Filters</h3><button type="button" className="link" onClick={clear}>Clear all</button></div>
+        <div className="filters-head">
+          <div className="filters-head-text">
+            <h3>Filters</h3>
+            <span className="filters-sub">{chips.length ? `${chips.length} active` : 'Refine your results'}</span>
+          </div>
+          <button type="button" className="link filters-clear" onClick={clear}>Clear all</button>
+        </div>
 
         <div className="filter-section">
           <h4>Categories</h4>
-          <label><input type="checkbox" checked={!cat} onChange={() => setParams({ ...(q ? { q } : {}), ...(brand ? { brand } : {}) })} /> All categories</label>
+          <label className="filter-option">
+            <input type="checkbox" checked={!cat} onChange={() => setParams(keepParams({ cat: '' }))} />
+            <span className="filter-label">All categories</span>
+            <span className="filter-count">{products.length}</span>
+          </label>
           {categoriesList.map((c) => (
-            <label key={c.id}>
+            <label key={c.id} className="filter-option">
               <input type="checkbox" checked={cat === c.name}
-                onChange={() => setParams(cat === c.name
-                  ? { ...(q ? { q } : {}), ...(brand ? { brand } : {}) }
-                  : { cat: c.name, ...(brand ? { brand } : {}) })} /> {c.name}
+                onChange={() => setParams(keepParams({ cat: cat === c.name ? '' : c.name }))} />
+              <span className="filter-label">{c.name}</span>
+              <span className="filter-count">{catCounts[c.name] || 0}</span>
             </label>
           ))}
         </div>
@@ -122,9 +173,12 @@ export function Listing() {
         <div className="filter-section">
           <h4>Customer Ratings</h4>
           {[4.5, 4.3, 4].map((r) => (
-            <label key={r}>
+            <label key={r} className="filter-option">
               <input type="checkbox" checked={minRating === r} onChange={() => setMinRating(minRating === r ? 0 : r)} />
-              <span className="rating-pill">{r.toFixed(1)}<Icon name="star" size={11} filled strokeWidth={1} /></span> &amp; above
+              <span className="filter-label">
+                <span className="rating-pill">{r.toFixed(1)}<Icon name="star" size={11} filled strokeWidth={1} /></span> &amp; above
+              </span>
+              <span className="filter-count">{products.filter((p) => p.rating >= r).length}</span>
             </label>
           ))}
         </div>
@@ -133,8 +187,10 @@ export function Listing() {
           <h4>Brand</h4>
           <div className="brand-list">
             {brands.map((b) => (
-              <label key={b}>
-                <input type="checkbox" checked={brand === b} onChange={() => setBrandAndParam(brand === b ? '' : b)} /> {b}
+              <label key={b} className="filter-option">
+                <input type="checkbox" checked={brand === b} onChange={() => setBrandAndParam(brand === b ? '' : b)} />
+                <span className="filter-label">{b}</span>
+                <span className="filter-count">{brandCounts[b] || 0}</span>
               </label>
             ))}
           </div>
@@ -143,48 +199,76 @@ export function Listing() {
         <div className="filter-section">
           <h4>Discount</h4>
           {[60, 50, 30].map((d) => (
-            <label key={d}>
+            <label key={d} className="filter-option">
               <input type="checkbox" checked={minDiscount === d} onChange={() => setMinDiscount(minDiscount === d ? 0 : d)} />
-              {d}% or more
+              <span className="filter-label">{d}% or more</span>
+              <span className="filter-count">{products.filter((p) => discountPct(p) >= d).length}</span>
             </label>
           ))}
         </div>
 
         <div className="filter-section">
           <h4>Availability &amp; Offers</h4>
-          <label><input type="checkbox" checked={assuredOnly} onChange={(e) => setAssuredOnly(e.target.checked)} /> <Assured /></label>
-          <label><input type="checkbox" checked={freeDeliveryOnly} onChange={(e) => setFreeDeliveryOnly(e.target.checked)} /> Free delivery</label>
-          <label><input type="checkbox" checked={inStockOnly} onChange={(e) => setInStockOnly(e.target.checked)} /> In stock only</label>
+          <label className="filter-option"><input type="checkbox" checked={assuredOnly} onChange={(e) => setAssuredOnly(e.target.checked)} /> <span className="filter-label"><Assured /></span></label>
+          <label className="filter-option"><input type="checkbox" checked={freeDeliveryOnly} onChange={(e) => setFreeDeliveryOnly(e.target.checked)} /> <span className="filter-label">Free delivery</span></label>
+          <label className="filter-option"><input type="checkbox" checked={inStockOnly} onChange={(e) => setInStockOnly(e.target.checked)} /> <span className="filter-label">In stock only</span></label>
         </div>
       </aside>
 
       <section className="results">
-        <p className="breadcrumb"><Link to="/">Home</Link> › {cat || 'All Products'}{brand ? ` › ${brand}` : ''}{q ? ` › "${q}"` : ''}</p>
+        <p className="breadcrumb">
+          <Link to="/">Home</Link> › <Link to="/products">Shop</Link>
+          {cat && <> › <span>{cat}</span></>}
+          {brand && <> › <span>{brand}</span></>}
+          {q && <> › <span>&ldquo;{q}&rdquo;</span></>}
+          {!cat && !brand && !q && <> › <span>All Products</span></>}
+        </p>
         <div className="results-head">
           <h1>{q ? `Results for "${q}"` : brand ? `${brand} Store` : cat || 'All Products'}
-            {' '}<span className="muted">(Showing {results.length} of {products.length} products)</span></h1>
-          {(brand || cat) && (
-            <div>
-              {cat && <span className="active-filter">{cat}
-                <button type="button" aria-label="Clear category" onClick={() => setParams({ ...(q ? { q } : {}), ...(brand ? { brand } : {}) })}><Icon name="x" size={13} /></button></span>}
-              {brand && <span className="active-filter">{brand}
-                <button type="button" aria-label="Clear brand" onClick={() => setBrandAndParam('')}><Icon name="x" size={13} /></button></span>}
-            </div>
-          )}
+            {' '}<span className="muted results-count">(Showing {visible.length} of {results.length} products)</span></h1>
         </div>
-        <div className="sort-tabs" role="tablist" aria-label="Sort products">
-          <span>Sort By</span>
+        {chips.length > 0 && (
+          <div className="filter-chips" aria-label="Active filters">
+            {chips.map((chip) => (
+              <span key={chip.key} className="filter-chip active-filter">
+                {chip.label}
+                <button type="button" className="filter-chip-x" aria-label={`Clear filter ${chip.label}`} onClick={chip.clear}>
+                  <Icon name="x" size={13} />
+                </button>
+              </span>
+            ))}
+            <button type="button" className="filter-chip-clear link" onClick={clear}>Clear all</button>
+          </div>
+        )}
+        <div className="sort-tabs sort-bar" role="tablist" aria-label="Sort products">
+          <span className="sort-label">Sort By</span>
           {sortOptions.map(([value, label]) => (
             <button key={value} type="button" role="tab" aria-selected={sort === value}
               className={sort === value ? 'on' : ''} onClick={() => setSort(value)}>{label}</button>
           ))}
+          <span className="sort-count">{results.length} {results.length === 1 ? 'product' : 'products'}</span>
         </div>
         {loadingProducts ? <SkeletonGrid /> : results.length === 0 ? (
           <EmptyState icon="search" title="No products found">
             <p>Try a different search or clear the filters.</p>
             <button type="button" className="btn btn-primary" onClick={clear}>Clear filters</button>
           </EmptyState>
-        ) : <div className="grid">{results.map((p) => <ProductCard key={p.id} p={p} />)}</div>}
+        ) : (
+          <>
+            <div className="grid">{visible.map((p) => <ProductCard key={p.id} p={p} />)}</div>
+            {visibleCount < results.length ? (
+              <div className="load-more-wrap">
+                <button type="button" className="btn load-more" onClick={() => setVisibleCount((n) => n + 12)}>
+                  Load More Products
+                  <span className="load-more-count">({results.length - visibleCount} remaining)</span>
+                </button>
+                <span className="load-more-note">Showing {visible.length} of {results.length} products</span>
+              </div>
+            ) : results.length > 12 && (
+              <p className="load-more-end">You have seen all {results.length} products</p>
+            )}
+          </>
+        )}
       </section>
     </main>
   );
@@ -271,7 +355,7 @@ export function ProductDetail() {
 
   return (
     <main className="page">
-      <p className="breadcrumb"><Link to="/">Home</Link> › <Link to={`/products?cat=${encodeURIComponent(p.category)}`}>{p.category}</Link> › <Link to={`/products?brand=${encodeURIComponent(p.brand)}`}>{p.brand}</Link> › {p.name}</p>
+      <p className="breadcrumb"><Link to="/">Home</Link> › <Link to="/products">Shop</Link> › <Link to={`/products?cat=${encodeURIComponent(p.category)}`}>{p.category}</Link> › <Link to={`/products?brand=${encodeURIComponent(p.brand)}`}>{p.brand}</Link> › <span>{p.name}</span></p>
       <section className="detail">
         <div className="gallery">
           <Product360 product={p}>

@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useStore } from '../context/StoreContext.jsx';
-import { Icon, ProductCard, ProductImg, ProductTile, ScrollRail, SkeletonGrid } from '../components/ui.jsx';
+import { Icon, imgFallback, ProductCard, ProductImg, ProductTile, ScrollRail, SkeletonGrid } from '../components/ui.jsx';
 import { categoryImages, coupons, discountPct, formatINR, heroImages } from '../data/catalog.js';
 
 const SLIDE_MS = 4500;
@@ -103,7 +103,7 @@ function CouponCards() {
 }
 
 export default function Home() {
-  const { products, loadingProducts, recent, productById, user } = useStore();
+  const { products, loadingProducts, recent, productById, user, categoriesList } = useStore();
   const [slide, setSlide] = useState(0);
   const [paused, setPaused] = useState(false);
   const countdown = useCountdown();
@@ -173,6 +173,43 @@ export default function Home() {
         </div>
       </section>
 
+      <section className="section home-cats" aria-label="Shop by category">
+        <SectionHead title="Shop by Category" sub="Find exactly what you need" to="/products" />
+        <div className="home-cats-row">
+          <Link to="/products" className="home-cat">
+            <span className="home-cat-img home-cat-icon"><Icon name="grid" size={26} /></span>
+            <span className="home-cat-label">All Products</span>
+            <span className="home-cat-count">{products.length} products</span>
+          </Link>
+          {categoriesList.map((c) => {
+            const cover = products.find((p) => p.category === c.name);
+            const src = categoryImages[c.name] || cover?.image;
+            const count = products.filter((p) => p.category === c.name).length;
+            return (
+              <Link key={c.id} to={`/products?cat=${encodeURIComponent(c.name)}`} className="home-cat">
+                <span className="home-cat-img">
+                  {src
+                    ? <img src={src} alt="" loading="lazy" onError={imgFallback(cover?.image)} />
+                    : <Icon name="grid" size={26} />}
+                </span>
+                <span className="home-cat-label">{c.name}</span>
+                <span className="home-cat-count">{count} {count === 1 ? 'product' : 'products'}</span>
+              </Link>
+            );
+          })}
+          <Link to="/products?sort=discount" className="home-cat">
+            <span className="home-cat-img home-cat-icon home-cat-deals"><Icon name="percent" size={26} /></span>
+            <span className="home-cat-label">Deals</span>
+            <span className="home-cat-count">Biggest discounts</span>
+          </Link>
+          <Link to="/products?sort=rating" className="home-cat">
+            <span className="home-cat-img home-cat-icon home-cat-rated"><Icon name="star" size={26} /></span>
+            <span className="home-cat-label">Top Rated</span>
+            <span className="home-cat-count">Customer favourites</span>
+          </Link>
+        </div>
+      </section>
+
       <div className="trust-strip" aria-label="Why shop on ShopKart">
         {[
           ['truck', 'Free Delivery', 'On all orders above ₹499'],
@@ -228,7 +265,7 @@ export default function Home() {
             })}
           </div>
 
-          <Rail title="Fashion Top Deals" sub="Shoes, tees, dresses and more" items={fashion} to="/products?cat=Fashion" />
+          <Rail title="Fashion Picks" sub="Shoes, tees, dresses and more" items={fashion} to="/products?cat=Fashion" />
 
           <Link to="/products?cat=Electronics" className="offer-banner">
             <span className="banner-icon"><Icon name="card" size={24} /></span>
@@ -255,22 +292,31 @@ export default function Home() {
             </ScrollRail>
           </section>
 
-          <CouponCards />
-
-          <Link to="/products?sort=discount" className="offer-banner">
-            <span className="banner-icon"><Icon name="refresh" size={24} /></span>
-            <span className="banner-text">
-              <b>Exchange &amp; Upgrade</b>
-              <small>Extra up to 15% off when you exchange an old product*</small>
-              <small className="bank-names">Bank offers and No-Cost EMI inside</small>
-            </span>
-            <span className="banner-cta">See Offers</span>
-          </Link>
+          <section className="section bank-offers">
+            <SectionHead title="Bank Offers & EMI" sub="Extra savings at checkout" to="/products?sort=discount" />
+            <div className="bank-offers-row">
+              {[
+                ['bank', 'HDFC Bank Cards', '10% instant discount up to ₹1,500*', '/products?sort=discount'],
+                ['card', 'No-Cost EMI', 'Easy monthly instalments on electronics*', '/products?cat=Electronics'],
+                ['percent', 'Exchange & Upgrade', 'Extra up to 15% off with exchange*', '/products?sort=discount'],
+                ['cash', 'Cash on Delivery', 'Pay at your doorstep, UPI and cards accepted', '/products'],
+              ].map(([icon, title, sub, to]) => (
+                <Link key={title} to={to} className="bank-offer-card">
+                  <span className="bank-offer-icon"><Icon name={icon} size={22} /></span>
+                  <span className="bank-offer-text"><b>{title}</b><small>{sub}</small></span>
+                  <Icon name="chevronRight" size={17} className="bank-offer-arrow" />
+                </Link>
+              ))}
+            </div>
+          </section>
 
           {recentItems.length > 0 && (
             <Rail title={user ? `Recently viewed by ${user.name.split(' ')[0]}` : 'Recently viewed'}
               items={recentItems} to="/products" />
           )}
+
+          <CouponCards />
+
           <Rail title="Top Rated by Customers" sub="Highest rated products on ShopKart" items={topRated} to="/products?sort=rating" />
         </>
       )}
