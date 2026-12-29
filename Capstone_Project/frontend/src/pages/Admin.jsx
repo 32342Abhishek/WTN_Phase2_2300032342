@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import api from '../api.js';
 import {
   STAGES, loadLocal, loadRegisteredUsers, localUsers, reviewKey, saveLocal,
@@ -51,14 +51,29 @@ export default function Admin() {
   const isAdmin = user?.role === 'ADMIN';
 
   const [searchParams, setSearchParams] = useSearchParams();
+  const location = useLocation();
   const tabParam = searchParams.get('tab');
+  const editId = searchParams.get('edit');
   const [tab, setTabState] = useState(TABS.includes(tabParam) ? tabParam : 'Dashboard');
   const setTab = (t) => { setTabState(t); setSearchParams(t === 'Dashboard' ? {} : { tab: t }, { replace: true }); };
-  useEffect(() => { if (TABS.includes(tabParam)) setTabState(tabParam); }, [tabParam]);
   const [remote, setRemote] = useState({}); // users/payments/delivery/inventory/lowStock/reviews/orders (null = API unreachable)
   const [loading, setLoading] = useState(false);
   const [form, setForm] = useState(blankProduct);
   const [editing, setEditing] = useState(false);
+  const editApplied = React.useRef(null);
+  // Sync tab/edit state with the URL on EVERY navigation (location.key
+  // changes even for same-URL strip/logo clicks). Previously a missing
+  // ?tab= left the old tab mounted, so Dashboard/logo after editing a
+  // product still showed the product form instead of the overview.
+  useEffect(() => {
+    setTabState(TABS.includes(tabParam) ? tabParam : 'Dashboard');
+    if (!editId) {
+      editApplied.current = null;
+      setEditing(false);
+      setForm(blankProduct);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [location.key]);
   const [stockEdits, setStockEdits] = useState({});
   const [newCategory, setNewCategory] = useState('');
   const [catEdits, setCatEdits] = useState({});
@@ -232,8 +247,6 @@ export default function Admin() {
     });
     setForm(blankProduct); setEditing(false);
   };
-  const editId = searchParams.get('edit');
-  const editApplied = React.useRef(null);
   useEffect(() => {
     if (!editId || editApplied.current === editId) return;
     const p = products.find((x) => String(x.id) === String(editId));

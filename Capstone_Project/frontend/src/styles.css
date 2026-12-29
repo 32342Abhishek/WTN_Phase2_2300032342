@@ -3595,15 +3595,14 @@ html,body{overflow-anchor:none}
   .page.auth-page{min-height:0}
 }
 
-/* Admin / account dashboard: wide centered container (user screenshot
-   2026-12-29 — everything looked pushed left with empty right side at
-   1918px, and the sidebar profile block scrolled under the header).
-   Dashboards use a wider column than the storefront (1600px) and the
-   header/footer inner rows align to the same edges on those pages.
+/* Admin / account dashboard: centered middle column with white side
+   margins (user 2026-12-29: 1600px looked too expanded, covering the
+   whole page at 1918px). 1360px column; header/strip/footer inner
+   rows align to the same edges on those pages.
    Sidebar sticks below the real header height (full header at top,
    compact header once scrolled) so the profile block stays visible. */
 @media(min-width:1024px){
-  .page.admin-page,.page.dash-page{width:min(1600px,calc(100vw - 48px))}
+  .page.admin-page,.page.dash-page{width:min(1360px,calc(100vw - 48px))}
   body:has(.admin-page) .svc-tabs-inner,
   body:has(.admin-page) .header-inner,
   body:has(.admin-page) .footer-grid,
@@ -3612,7 +3611,7 @@ html,body{overflow-anchor:none}
   body:has(.dash-page) .header-inner,
   body:has(.dash-page) .cat-strip14,
   body:has(.dash-page) .footer-grid,
-  body:has(.dash-page) .footer-bar{width:min(1600px,calc(100vw - 48px))}
+  body:has(.dash-page) .footer-bar{width:min(1360px,calc(100vw - 48px))}
   .admin-layout,.dash-layout{width:100%;grid-template-columns:262px minmax(0,1fr)}
   .admin-main,.dash-main,.admin-content{width:100%;min-width:0}
   .admin-main .table-wrap,.dash-main .table-wrap{width:100%}
@@ -3639,7 +3638,7 @@ html,body{overflow-anchor:none}
 .admin-topbar .admin-server-status{margin-left:auto}
 .admin-topbar .admin-refresh{margin-left:0}
 @media(min-width:1024px){
-  body:has(.admin-page) .cat-strip14{width:min(1600px,calc(100vw - 48px));margin:0 auto}
+  body:has(.admin-page) .cat-strip14{width:min(1360px,calc(100vw - 48px));margin:0 auto}
 }
 @media(max-width:1023px){
   .admin-strip{overflow-x:auto;scrollbar-width:none;justify-content:flex-start}
